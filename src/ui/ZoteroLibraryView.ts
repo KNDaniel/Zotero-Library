@@ -1,3 +1,4 @@
+import type { LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
 import { attachmentFilePath } from "../template/context";
 import { Floating } from "./floating";
@@ -31,6 +32,9 @@ export interface ViewHost {
   version: string;
   settings: ZoteroLibrarySettings;
   getIndex(): LibraryIndex | null;
+  captureLibraryOperation(): LibraryOperationToken;
+  isCurrentLibraryOperation(token: LibraryOperationToken): boolean;
+  onLibraryInvalidated(listener: () => void): () => void;
   loadLibrary(announce: boolean, onProgress?: (loaded: number, total: number) => void): Promise<LibraryIndex | null>;
   /** Abre la biblioteca desde la copia en disco (null si no hay) */
   loadFromCache(): Promise<LibraryIndex | null>;
@@ -77,6 +81,8 @@ export class ZoteroLibraryView extends ItemView {
   private origin!: HTMLElement;
   private status!: HTMLElement;
   private syncing = false;
+  private sourceEpoch = 0;
+  private unsubscribeSource: (() => void) | null = null;
   /** Cómo se abrió la biblioteca; se mantiene a la vista junto al estado de la sincronización */
   private refreshes = 0;
   private lastDeriveMs = 0;
@@ -124,6 +130,23 @@ export class ZoteroLibraryView extends ItemView {
 
   async onOpen(): Promise<void> {
     trace.log("vista: onOpen empieza");
+    this.unsubscribeSource?.();
+    this.unsubscribeSource = this.host.onLibraryInvalidated(() => {
+      this.sourceEpoch++;
+      this.syncing = false;
+      window.clearTimeout(this.resultsTimer);
+      this.index = null;
+      this.items = null;
+      this.tags = null;
+      this.results = null;
+      this.rowCache.clear();
+      Object.assign(this.state, { selectedItems: [], selectedTags: [], collections: [], markedItems: [], markedAnnotations: [] });
+      this.phase = "failed";
+      this.panelTabs.addClass("is-hidden");
+      this.setOrigin("other", 0);
+      this.setStatus("Sin sincronizar todavía");
+      this.message("La conexión cambió. Sincroniza para cargar la biblioteca.");
+    });
     const root = this.contentEl;
     root.empty();
     root.addClass("zl-view");
@@ -153,6 +176,9 @@ export class ZoteroLibraryView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.sourceEpoch++;
+    this.unsubscribeSource?.();
+    this.unsubscribeSource = null;
     Floating.sweep(this.contentEl);
     window.clearTimeout(this.resultsTimer);
     window.clearTimeout(this.saveTimer);
@@ -202,6 +228,7 @@ export class ZoteroLibraryView extends ItemView {
    * internos, que TypeScript no ve). Sobrescribir `open()` rompió la vista en la 0.5.0.
    */
   private async openLibrary(): Promise<void> {
+    const epoch = this.sourceEpoch;
     const t0 = Date.now();
     let index = this.host.getIndex();
     trace.log(`vista: openLibrary() — índice en memoria: ${index ? "sí" : "no"}`);
@@ -209,6 +236,7 @@ export class ZoteroLibraryView extends ItemView {
     if (!index) {
       this.message("Abriendo la biblioteca desde la copia en disco…");
       index = await this.host.loadFromCache();
+      if (epoch !== this.sourceEpoch) return;
       from = "cache";
     }
     if (!index) {
@@ -220,6 +248,7 @@ export class ZoteroLibraryView extends ItemView {
       const tick = window.setInterval(() => render(`${progress}${Math.round((Date.now() - t0) / 1000)} s`), 1000);
       try {
         index = await this.host.loadLibrary(false, (loaded, total) => (progress = `${loaded}/${total} · `));
+        if (epoch !== this.sourceEpoch) return;
       } finally {
         window.clearInterval(tick);
       }
@@ -251,9 +280,11 @@ export class ZoteroLibraryView extends ItemView {
   private async sync(): Promise<void> {
     if (this.syncing) return;
     this.syncing = true;
+    const epoch = this.sourceEpoch;
     this.setStatus("Sincronizando con Zotero…");
     try {
       const r = await this.host.syncLibrary();
+      if (epoch !== this.sourceEpoch) return;
       if (r.status === "incremental" || r.status === "full") {
         if (r.index) {
           // Mantén los paneles montados: conservan scroll, secciones plegadas y
@@ -271,7 +302,7 @@ export class ZoteroLibraryView extends ItemView {
         this.setStatus(`No se pudo sincronizar: ${r.message ?? "error desconocido"}`);
       }
     } finally {
-      this.syncing = false;
+      if (epoch === this.sourceEpoch) this.syncing = false;
     }
   }
 

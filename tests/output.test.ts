@@ -1,3 +1,4 @@
+import { LibraryOperationInvalidatedError } from "../src/source/identity";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
 import { LibraryIndex } from "../src/index/LibraryIndex";
@@ -292,4 +293,13 @@ describe("copia de imágenes al vault", () => {
     expect(r.failed).toEqual([{ path: img("IMGAAAA1").relativePath, error: "La ruta de origen de imagen no pertenece a cache/library de Zotero." }]);
     expect(t.written).toEqual([]);
   });
+});
+
+it("detiene la copia de imágenes al invalidar la biblioteca", async () => {
+  let reads = 0;
+  const io: ImageIO = { vaultExists: async () => false, diskExists: async () => true, realpath: async p => p,
+    readDisk: async () => { reads++; throw new LibraryOperationInvalidatedError(); }, ensureFolder: async () => {}, writeVault: async () => {} };
+  const images = ["IMGAAAA1", "IMGAAAA2"].map(key => ({ relativePath: `Images/${key}.png`, absolutePath: `C:/Z/cache/library/${key}.png` }));
+  await expect(copyImages(images, io, "Images", "C:/Z")).rejects.toThrow(/conexión cambió/);
+  expect(reads).toBe(1);
 });

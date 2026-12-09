@@ -5,3 +5,9 @@ import { validateLibraryPath, validateZoteroBaseUrl } from "./endpoint";
 export function sourceIdentity(settings: Pick<ZoteroLibrarySettings, "baseUrl" | "libraryPath" | "allowRemoteHost">): string {
   return `${validateZoteroBaseUrl(settings.baseUrl, settings.allowRemoteHost)}/api/${validateLibraryPath(settings.libraryPath)}`;
 }
+
+export interface LibraryOperationToken { sourceId: string; generation: number; }
+
+export class LibraryOperationInvalidatedError extends Error {
+  constructor() { super("La conexión cambió. Vuelve a generar la operación con la biblioteca actual."); this.name = "LibraryOperationInvalidatedError"; }
+}

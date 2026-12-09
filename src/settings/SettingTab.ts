@@ -5,6 +5,7 @@ import { BUILTIN_PREFIX, ROW_FORMATS } from "../template/rowFormats";
 import { validateZoteroBaseUrl } from "../source/endpoint";
 import { validateLibraryPath } from "../source/endpoint";
 import { normalizeVaultFolder } from "../vaultPaths";
+import { sourceIdentity } from "../source/identity";
 import { isAbsolute } from "node:path";
 export class ZoteroLibrarySettingTab extends PluginSettingTab {
   constructor(
@@ -19,6 +20,11 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {
+    const connection = () => {
+      try { return `${sourceIdentity(this.plugin.settings)}|${this.plugin.settings.allowRemoteHost}`; }
+      catch { return `${this.plugin.settings.baseUrl}|${this.plugin.settings.libraryPath}|${this.plugin.settings.allowRemoteHost}`; }
+    };
+    const previous = connection();
     const settings = this.plugin.settings as unknown as Record<string, unknown>;
     const normalized = typeof value === "string" ? value.trim() : value;
     settings[key] = key === "zoteroDataDir" && typeof normalized === "string"
@@ -26,6 +32,7 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
       : ["templatesFolder", "newNoteFolder", "imagesFolder"].includes(key) && typeof normalized === "string"
         ? normalized.replace(/^\/+|\/+$/g, "")
         : normalized;
+    if (["baseUrl", "libraryPath", "allowRemoteHost"].includes(key) && connection() !== previous) this.plugin.invalidateLibrary();
     await this.plugin.saveSettings();
     this.refreshDomState();
   }

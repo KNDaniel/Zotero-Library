@@ -1,3 +1,4 @@
+import { LibraryOperationInvalidatedError } from "../source/identity";
 import type { PreviewImage } from "../markdown";
 import { isImagePathInsideFolder } from "../vaultPaths";
 import { isZoteroLibraryCacheImagePath } from "../zoteroImagePaths";
@@ -57,6 +58,7 @@ export async function copyImages(images: PreviewImage[], io: ImageIO, imagesFold
       await io.writeVault(img.relativePath, await io.readDisk(realSource));
       result.copied.push(img.relativePath);
     } catch (e) {
+      if (e instanceof LibraryOperationInvalidatedError) throw e;
       result.failed.push({ path: img.relativePath, error: (e as Error).message });
     }
   }

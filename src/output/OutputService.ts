@@ -1,3 +1,4 @@
+import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
 import { TFile, normalizePath, type App, type MarkdownView } from "obsidian";
 import type { LibraryIndex } from "../index/LibraryIndex";
@@ -23,6 +24,8 @@ export interface OutputHost {
   createEngine(): Promise<{ engine: TemplateEngine; templates: Map<string, string> }>;
   contextOptions(engine: TemplateEngine): ContextOptions;
   createSource(): LocalApiSource;
+  captureLibraryOperation(): LibraryOperationToken;
+  isCurrentLibraryOperation(token: LibraryOperationToken): boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -44,53 +47,68 @@ export class OutputService {
 
   async run(action: OutputAction, request: OutputRequest, scope: OutputScope, d: Derived): Promise<string> {
     const { host } = this;
+    const token = host.captureLibraryOperation();
+    const assertCurrent = () => { if (!host.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError(); };
+    const source = host.createSource();
     const index = host.getIndex();
     if (!index) throw new Error("La biblioteca todavía no está cargada.");
     if (!d.selectedItems.length) throw new Error("Selecciona uno o más ítems para sacar su contenido.");
-    const s = host.settings;
+    const s = { ...host.settings };
+    let effectsStarted = false;
+    try {
+      const { engine, templates } = await host.createEngine();
+      assertCurrent();
+      const built = await buildOutput(d, request, scope, {
+        index,
+        engine,
+        templates,
+        opts: { ...host.contextOptions(engine), dataDir: s.zoteroDataDir, imagesFolder: s.imagesFolder, imageNameTemplate: s.imageNameTemplate },
+        settings: {
+          defaultTemplates: { full: s.defaultPrintFull, meta: s.defaultPrintMeta, annotations: s.defaultPrintAnnotations, bibliography: s.defaultPrintBibliography, link: s.defaultPrintLink },
+          defaultStyle: s.bibliographyStyle,
+          stripFrontmatterMulti: s.stripFrontmatterMulti,
+          groupHeaders: s.groupHeaders,
+        },
+        fetchBibliography: async (keys, style) => {
+          assertCurrent();
+          const r = await source.fetchBibliography(keys, style);
+          assertCurrent();
+          return { entries: r.entries, failed: r.failed };
+        },
+      });
+      assertCurrent();
+      if (!built.text.trim()) throw new Error("La plantilla no produjo ningún texto.");
 
-    const { engine, templates } = await host.createEngine();
-    const built = await buildOutput(d, request, scope, {
-      index,
-      engine,
-      templates,
-      opts: host.contextOptions(engine),
-      settings: {
-        defaultTemplates: { full: s.defaultPrintFull, meta: s.defaultPrintMeta, annotations: s.defaultPrintAnnotations, bibliography: s.defaultPrintBibliography, link: s.defaultPrintLink },
-        defaultStyle: s.bibliographyStyle,
-        stripFrontmatterMulti: s.stripFrontmatterMulti,
-        groupHeaders: s.groupHeaders,
-      },
-      fetchBibliography: async (keys, style) => {
-        const r = await host.createSource().fetchBibliography(keys, style);
-        return { entries: r.entries, failed: r.failed };
-      },
-    });
-    if (!built.text.trim()) throw new Error("La plantilla no produjo ningún texto.");
+      const notes = [...built.warnings];
+      if (s.copyImagesOnOutput && built.images.length) {
+        const copied = await copyImages(built.images, this.imageIO(s.zoteroDataDir, assertCurrent, () => { effectsStarted = true; }), s.imagesFolder, s.zoteroDataDir);
+        notes.push(...describeImages(copied));
+        if (copied.missingKeys.length) trace.log(`imágenes sin PNG en la caché de Zotero (${copied.missingKeys.length}): ${copied.missingKeys.join(", ")}`);
+      }
 
-    const notes = [...built.warnings];
-    if (s.copyImagesOnOutput && built.images.length) {
-      const copied = await copyImages(built.images, this.imageIO(), s.imagesFolder, s.zoteroDataDir);
-      notes.push(...describeImages(copied));
-      if (copied.missingKeys.length) trace.log(`imágenes sin PNG en la caché de Zotero (${copied.missingKeys.length}): ${copied.missingKeys.join(", ")}`);
+      assertCurrent();
+      let done: string;
+      effectsStarted = true;
+      if (action === "copy") {
+        await writeClipboardText(built.text);
+        done = "Copiado";
+      } else if (action === "insert") {
+        done = `Insertado en «${await this.insertIntoActiveNote(built.text, assertCurrent)}»`;
+      } else {
+        done = `Nota creada: «${await this.createNote(built, engine, s, assertCurrent)}»`;
+      }
+
+      const what = [`${built.items} ítem(s)`, ...(built.annotations ? [`${built.annotations} anotación(es)`] : [])].join(" · ");
+      return [`${done}: ${what}`, ...notes].join(" · ");
+    } catch (error) {
+      if (error instanceof LibraryOperationInvalidatedError && effectsStarted) throw new Error(`${error.message} Las acciones ya iniciadas pueden haberse completado.`);
+      throw error;
     }
-
-    let done: string;
-    if (action === "copy") {
-      await writeClipboardText(built.text);
-      done = "Copiado";
-    } else if (action === "insert") {
-      done = `Insertado en «${await this.insertIntoActiveNote(built.text)}»`;
-    } else {
-      done = `Nota creada: «${await this.createNote(built, engine)}»`;
-    }
-
-    const what = [`${built.items} ítem(s)`, ...(built.annotations ? [`${built.annotations} anotación(es)`] : [])].join(" · ");
-    return [`${done}: ${what}`, ...notes].join(" · ");
   }
 
   /** Inserta en el cursor si la nota está abierta en un editor; si no, al final del archivo. */
-  private async insertIntoActiveNote(text: string): Promise<string> {
+  private async insertIntoActiveNote(text: string, assertCurrent: () => void): Promise<string> {
+    assertCurrent();
     const { app } = this.host;
     const file = app.workspace.getActiveFile();
     if (!(file instanceof TFile) || file.extension !== "md") {
@@ -103,10 +121,11 @@ export class OutputService {
     return file.path;
   }
 
-  private async createNote(built: BuiltOutput, engine: TemplateEngine): Promise<string> {
-    const { app, settings } = this.host;
+  private async createNote(built: BuiltOutput, engine: TemplateEngine, settings: ZoteroLibrarySettings, assertCurrent: () => void): Promise<string> {
+    assertCurrent();
+    const { app } = this.host;
     const folder = normalizePath(settings.newNoteFolder.trim() || "/");
-    if (folder !== "/") await this.ensureFolder(folder);
+    if (folder !== "/") await this.ensureFolder(folder, assertCurrent);
     const dir = folder === "/" ? "" : `${folder}/`;
     // El nombre sale de la plantilla de ítems o de anotaciones; si ya existe se le añade la clave de Zotero
     const base = noteBaseName(engine, {
@@ -116,23 +135,26 @@ export class OutputService {
       count: built.entity === "annotation" ? built.annotations : built.items,
     });
     const path = normalizePath(await uniqueNotePath(dir, base, built.singleKey, (p) => app.vault.adapter.exists(normalizePath(p))));
+    assertCurrent();
     const file = await app.vault.create(path, built.text);
+    assertCurrent();
     if (settings.openNewNote) await app.workspace.getLeaf(true).openFile(file);
     return path;
   }
 
-  private async ensureFolder(path: string): Promise<void> {
+  private async ensureFolder(path: string, assertCurrent: () => void): Promise<void> {
     const { vault } = this.host.app;
     let current = "";
     for (const part of normalizePath(path).split("/")) {
       current = current ? `${current}/${part}` : part;
-      if (!(await vault.adapter.exists(current))) await vault.createFolder(current).catch(() => undefined);
+      const exists = await vault.adapter.exists(current);
+      assertCurrent();
+      if (!exists) await vault.createFolder(current).catch(() => undefined);
     }
   }
 
-  private imageIO(): ImageIO {
+  private imageIO(zoteroDataDir: string, assertCurrent: () => void, beforeWrite: () => void): ImageIO {
     const { vault } = this.host.app;
-    const { zoteroDataDir } = this.host.settings;
     const checkedRealPath = async (path: string): Promise<string> => {
       if (!isZoteroLibraryCacheImagePath(path, zoteroDataDir)) {
         throw new Error("La ruta de origen de imagen no pertenece a cache/library de Zotero.");
@@ -159,8 +181,8 @@ export class OutputService {
         const b = await fsp.readFile(realPath);
         return Uint8Array.from(b).buffer;
       },
-      ensureFolder: (p) => this.ensureFolder(p),
-      writeVault: async (p, data) => void (await vault.createBinary(normalizePath(p), data)),
+      ensureFolder: (p) => { assertCurrent(); beforeWrite(); return this.ensureFolder(p, assertCurrent); },
+      writeVault: async (p, data) => { assertCurrent(); beforeWrite(); await vault.createBinary(normalizePath(p), data); },
     };
   }
 }
