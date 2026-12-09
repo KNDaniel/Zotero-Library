@@ -96,7 +96,7 @@ function harness(index: LibraryIndex, initial: Partial<ViewState> = {}, renderer
   const tags = new TagsPanel(root, host);
   const results = new ResultsPanel(root, host);
   void refresh();
-  return { root, state, items, tags, results, host, outputCalls, localCalls, exploreCalls, failOutput: (e: Error) => (outputResult = e), settle: async () => pending };
+  return { root, state, items, tags, results, host, outputCalls, localCalls, exploreCalls, replaceIndex: async (next: LibraryIndex) => { index = next; return refresh(); }, failOutput: (e: Error) => (outputResult = e), settle: async () => pending };
 }
 
 /** Filas de ítems de la lista principal (sin las de la sección «Seleccionados») */
@@ -1368,4 +1368,56 @@ describe("archivo ausente en adjuntos sin contenedor", () => {
     expect(missing?.textContent).toContain("adjunto");
     expect(rows.filter((r) => r.textContent?.includes("Sin archivo"))).toHaveLength(1);
   });
+});
+
+
+describe("sugerencias canónicas de campos traducidos", () => {
+  const index = () => LibraryIndex.fromRaw({ entities: [
+    item("FIELD001", { title: "Primero", itemType: "book", originalDate: "1901", originalPlace: "Bogotá", originalPublisher: "Editorial prueba", issue: "10", number: "20" }),
+    item("FIELD002", { title: "Segundo", itemType: "report", originalDate: "1902", originalPlace: "Cali", originalPublisher: "Otra editorial", issue: "30", number: "40" }),
+  ], collections: [], total: 2, truncated: false, libraryVersion: 1 });
+  it.each([
+    ["Fecha original", "originalDate", "1901"], ["Lugar original", "originalPlace", "Bogotá"],
+    ["Editorial original", "originalPublisher", "Editorial prueba"], ["Tipo de elemento", "itemType", "book"],
+    ["Número (issue)", "issue", "10"], ["Número (number)", "number", "20"],
+  ])("elegir %s conserva el identificador y filtra los datos", async (label, id, value) => {
+    const h = harness(index(), { searchMode: "complex", complexConditions: [{ field: "*", op: "contains", value: "", negate: false }] });
+    await h.settle();
+    const field = h.root.querySelector<HTMLInputElement>(".zl-cond-field")!;
+    type(field, label.startsWith("Número") ? "Núm" : label === "Tipo de elemento" ? "tip" : "original");
+    field.dispatchEvent(new window.Event("focus"));
+    const menu = [...document.querySelectorAll(".zl-float-suggest")].pop()!;
+    const option = [...menu.querySelectorAll(".zl-suggest-item")].find(e => e.textContent === label);
+    expect(option, `opción ${label}`).toBeDefined();
+    option!.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    type(h.root.querySelector<HTMLInputElement>(".zl-cond-value")!, value);
+    await h.settle();
+    expect(mainRows(h.root)).toHaveLength(1);
+    expect(mainRows(h.root)[0].textContent).toContain("Primero");
+    expect(h.state.complexConditions[0].field).toBe(id);
+  });
+  it("conserva alias e identificadores escritos a mano", async () => {
+    const h = harness(index(), { searchMode: "complex", complexConditions: [{ field: "*", op: "contains", value: "", negate: false }] });
+    const field = h.root.querySelector<HTMLInputElement>(".zl-cond-field")!;
+    type(field, "originalDate"); type(h.root.querySelector<HTMLInputElement>(".zl-cond-value")!, "1901");
+    await h.settle(); expect(mainRows(h.root)).toHaveLength(1);
+    type(field, "tipo"); type(h.root.querySelector<HTMLInputElement>(".zl-cond-value")!, "report");
+    await h.settle(); expect(mainRows(h.root)).toHaveLength(1); expect(mainRows(h.root)[0].textContent).toContain("Segundo");
+  });
+});
+
+it("actualiza las sugerencias cuando una sincronización incorpora campos nuevos", async () => {
+  const h = harness(sampleIndex(), { searchMode: "complex", complexConditions: [{ field: "*", op: "contains", value: "", negate: false }] });
+  const field = h.root.querySelector<HTMLInputElement>(".zl-cond-field")!;
+  type(field, "aut");
+  await h.replaceIndex(LibraryIndex.fromRaw({ entities: [item("NEWFIELD", { title: "Campo nuevo", customNew: "Único" })], collections: [], total: 1, truncated: false, libraryVersion: 2 }));
+  type(field, "custom");
+  const menu = [...document.querySelectorAll(".zl-float-suggest")].pop()!;
+  const option = [...menu.querySelectorAll(".zl-suggest-item")].find(e => e.textContent === "CustomNew");
+  expect(option).toBeDefined();
+  option!.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  type(h.root.querySelector<HTMLInputElement>(".zl-cond-value")!, "Único");
+  await h.settle();
+  expect(mainRows(h.root)).toHaveLength(1);
+  expect(h.state.complexConditions[0].field).toBe("customNew");
 });

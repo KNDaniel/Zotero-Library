@@ -1,4 +1,4 @@
-import { ANY_FIELD, FIELD_SUGGESTIONS, fieldLabel } from "../filter/fields";
+import { ANY_FIELD, FIELD_SUGGESTIONS, fieldLabel, resolveFieldName } from "../filter/fields";
 import type { Condition } from "../filter/query";
 import { parseQuery } from "../filter/query";
 import { primaryCreator } from "../filter/sortGroup";
@@ -354,24 +354,36 @@ export class ItemsPanel {
     this.collFloat.place();
   }
 
-  private fieldNames: string[] | null = null;
+  private fieldNames: Array<{ id: string; label: string }> = [];
+  private fieldIndex: LibraryIndex | null = null;
 
   /** Lista flotante de campos bajo el cuadro de texto, filtrada por lo escrito; elegir uno lo pone en el cuadro. */
-  private suggestFields(input: HTMLInputElement): void {
+  private suggestFields(input: HTMLInputElement, choose: (id: string) => void): void {
     this.fieldFloat?.destroy();
     this.fieldFloat = null;
-    this.fieldNames ??= [...new Set([...FIELD_SUGGESTIONS, ...realFieldNames(this.host.index())])];
-    const typed = input.value.trim().toLowerCase();
-    const matches = [...new Set(this.fieldNames.map(fieldLabel))].filter((f) => f.toLowerCase().includes(typed) && f.toLowerCase() !== typed).slice(0, 60);
+    const index = this.host.index();
+    if (index !== this.fieldIndex) {
+      const byId = new Map<string, { id: string; label: string }>();
+      for (const name of [...FIELD_SUGGESTIONS, ...realFieldNames(index)]) {
+        const id = resolveFieldName(name);
+        byId.set(id, { id, label: fieldLabel(id) });
+      }
+      const counts = new Map<string, number>();
+      for (const option of byId.values()) counts.set(option.label, (counts.get(option.label) ?? 0) + 1);
+      this.fieldNames = [...byId.values()].map(option => ({ ...option, label: counts.get(option.label)! > 1 ? `${option.label} (${option.id})` : option.label }));
+      this.fieldIndex = index;
+    }
+    const typed = input.value.trim().toLocaleLowerCase("es");
+    const matches = this.fieldNames.filter(f => f.label.toLocaleLowerCase("es").includes(typed) || f.id.toLowerCase().includes(typed)).slice(0, 60);
     if (matches.length === 0) return;
     const box = this.el.createDiv({ cls: "zl-suggest" });
     for (const f of matches) {
-      const opt = box.createDiv({ cls: "zl-suggest-item", text: fieldLabel(f) });
+      const opt = box.createDiv({ cls: "zl-suggest-item", text: f.label });
       // mousedown (no click) y sin quitar el foco al cuadro de texto
       opt.addEventListener("mousedown", (e) => {
         e.preventDefault();
-        input.value = fieldLabel(f);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.value = f.label;
+        choose(fieldFromText(f.id));
         this.fieldFloat?.destroy();
         this.fieldFloat = null;
       });
@@ -412,11 +424,12 @@ export class ItemsPanel {
 
     const field = row.createEl("input", { type: "text", cls: "zl-input zl-cond-field", placeholder: "(cualquier campo)" });
     field.value = c.field === ANY_FIELD ? "" : fieldLabel(c.field);
+    const suggest = () => this.suggestFields(field, (id) => edit(cur => ({ ...cur, field: id })));
     field.addEventListener("input", () => {
       edit((cur) => ({ ...cur, field: fieldFromText(field.value) }));
-      this.suggestFields(field);
+      suggest();
     });
-    field.addEventListener("focus", () => this.suggestFields(field));
+    field.addEventListener("focus", suggest);
 
     const op = row.createEl("select", { cls: "dropdown zl-cond-op" });
     for (const o of OPERATORS) op.createEl("option", { text: o.label, value: o.id });
