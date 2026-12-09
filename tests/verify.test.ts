@@ -350,7 +350,7 @@ describe("informe: sincronización incremental", () => {
 });
 
 describe("informe: sin /deleted pero con lista de claves", () => {
-  it("lo da por bueno si format=keys devuelve casi todas las claves", async () => {
+  it("lo da por bueno si format=keys entrega un inventario completo con total", async () => {
     const idx = library(ok);
     idx.libraryVersion = 500;
     const total = idx.stats().items + idx.stats().attachments + idx.stats().notes + idx.stats().annotations;
@@ -359,7 +359,7 @@ describe("informe: sin /deleted pero con lista de claves", () => {
       const u = new URL(url);
       const headers = { "last-modified-version": "500" };
       if (u.pathname.endsWith("/deleted")) return { status: 404, headers, text: "", json: null };
-      if (u.searchParams.get("format") === "keys") return { status: 200, headers, text: keysText, json: null };
+      if (u.searchParams.get("format") === "keys") return { status: 200, headers: { ...headers, "total-results": String(total) }, text: keysText, json: null };
       if (u.searchParams.has("since")) return { status: 200, headers: { ...headers, "total-results": "0" }, text: "", json: [] };
       return { status: 200, headers: { ...headers, "total-results": "2" }, text: "[]", json: [] };
     };

@@ -136,7 +136,7 @@ describe("borrados sin /deleted: comparación de claves", () => {
       if (u.pathname.endsWith("/deleted")) return res(null, {}, 404);
       if (u.searchParams.get("format") === "keys") {
         const body = u.pathname.endsWith("/collections") ? (opts.keysCols ?? "") : opts.keysItems;
-        return body === null || body === undefined ? res([], {}, 200, "[]") : res(null, {}, 200, body);
+        return body === null || body === undefined ? res([], {}, 200, "[]") : res(null, { "total-results": String(body.trim() ? body.trim().split(/\s+/).length : 0) }, 200, body);
       }
       return res([], { "total-results": "0", "last-modified-version": "50" });
     };

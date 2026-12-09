@@ -7,6 +7,8 @@ import { item, attachment, annotation } from "./fixtures";
 import { noticeState } from "./obsidianStub";
 import { installObsidianDom } from "./obsidianDom";
 import { ZoteroLibraryView } from "../src/ui/ZoteroLibraryView";
+import { packCache } from "../src/index/cache";
+import { snapshot } from "./pluginHarness";
 import { ZoteroLibrarySettingTab } from "../src/settings/SettingTab";
 
 let dom: JSDOM;
@@ -147,4 +149,50 @@ describe("adopción de resultados asíncronos", () => {
     h.gates[1].resolve(h.engine); await h.renders[1];
     expect(h.body.textContent).toContain("Libro segundo");
   });
+});
+
+
+async function annotationsView() {
+  const data = [item("FIRST001", { title: "Libro" }), attachment("ATTAAA01", "FIRST001"), ...Array.from({ length: 71 }, (_, i) => annotation(`AN${String(i).padStart(6, "0")}`, "ATTAAA01", { annotationText: `Texto ${i}` }))];
+  const h = pluginHarness(async ({ url }) => reply(new URL(url).pathname.endsWith("/collections") ? [] : data));
+  h.plugin.settings.useDiskCache = false; const view = await mount(h);
+  view.contentEl.querySelector<HTMLElement>(".zl-item-row")!.click();
+  [...view.contentEl.querySelectorAll<HTMLButtonElement>(".zl-results .zl-panel-head button")].find(e => e.textContent === "Anotaciones")!.click();
+  await vi.waitFor(() => expect(view.contentEl.querySelectorAll(".zl-card-body")).toHaveLength(30));
+  await vi.waitFor(() => expect([...view.contentEl.querySelectorAll(".zl-card-body")].every(e => e.textContent!.length > 0)).toBe(true));
+  return { ...h, view, body: view.contentEl.querySelector<HTMLElement>(".zl-results-body")! };
+}
+it("Mostrar más no guarda tarjetas vacías durante la preparación de otro render", async () => {
+  const h = await annotationsView(), engine = await h.plugin.createEngine(), gate = deferred<typeof engine>();
+  h.plugin.createEngine = vi.fn(() => gate.promise);
+  const render = h.view.renderResults.bind(h.view); let pending: Promise<void> | undefined;
+  h.view.renderResults = (...args) => { pending = render(...args); return pending; };
+  const sort = h.view.contentEl.querySelector<HTMLSelectElement>(".zl-list-opts select")!;
+  sort.value = "title"; sort.dispatchEvent(new window.Event("change", { bubbles: true }));
+  h.body.querySelector<HTMLButtonElement>(".zl-more button")!.click();
+  await vi.waitFor(() => expect(h.plugin.createEngine).toHaveBeenCalled());
+  gate.resolve(engine); await pending;
+  expect(h.body.querySelectorAll(".zl-card-body")).toHaveLength(30);
+  h.body.querySelector<HTMLButtonElement>(".zl-more button")!.click();
+  await vi.waitFor(() => expect(h.body.querySelectorAll(".zl-card-body")).toHaveLength(60));
+  expect([...h.body.querySelectorAll(".zl-card-body")].every(e => e.textContent!.length > 0)).toBe(true);
+});
+it("cerrar la vista inhabilita los lotes del panel anterior", async () => {
+  const h = await annotationsView(), before = h.body.innerHTML;
+  await h.view.onClose(); h.body.querySelector<HTMLButtonElement>(".zl-more button")!.click();
+  await Promise.resolve(); await Promise.resolve(); expect(h.body.innerHTML).toBe(before);
+});
+it("sincronizar durante apertura no vuelve a montar los paneles al terminar la caché", async () => {
+  const h = pluginHarness(), path = ".obsidian/plugins/zotero-library/library-cache.json.gz";
+  const bytes = await packCache(snapshot("ITEMOLD1"), { savedAt: 1, sourceId: "http://127.0.0.1:23119/api/users/0", libraryPath: "users/0", plugin: "0.9.13" });
+  h.disk.set(path, Uint8Array.from(bytes).buffer);
+  const started = deferred<void>(), gate = deferred<ArrayBuffer>(); h.adapter.readBinary = async () => { started.resolve(); return gate.promise; };
+  const view = new ZoteroLibraryView({ app: h.app } as never, h.plugin); views.push(view); document.body.append(view.contentEl);
+  await view.onOpen(); await started.promise; sync(view); await vi.waitFor(() => expect(view.health()).toBe("ready"));
+  const panel = view.contentEl.querySelector<HTMLElement>(".zl-items")!;
+  panel.querySelector<HTMLElement>(".zl-item-row")!.click(); panel.querySelector<HTMLButtonElement>(".zl-selected-button")!.click();
+  const menu = document.querySelector(".zl-selected-menu")!;
+  gate.resolve(Uint8Array.from(bytes).buffer); await view.ready;
+  expect(view.contentEl.querySelector(".zl-items")).toBe(panel); expect(menu.isConnected).toBe(true);
+  expect(panel.querySelector(".zl-selected-button")?.textContent).toContain("(1)");
 });

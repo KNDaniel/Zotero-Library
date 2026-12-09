@@ -297,6 +297,14 @@ export class ResultsPanel {
     return this.body.querySelectorAll(".zl-card").length;
   }
 
+  /** Detiene lotes y caché pendientes desde la petición, antes de preparar otro motor. */
+  invalidateRendering(): void {
+    this.token++;
+    this.renderer = null;
+    this.observer?.disconnect();
+    this.observer = null;
+  }
+
   async update(d: Derived, s: ViewState, renderer: CardRenderer): Promise<void> {
     const token = ++this.token;
     this.renderer = renderer;
@@ -393,7 +401,7 @@ export class ResultsPanel {
   /** Dibuja el siguiente lote de tarjetas; el resto espera a «Mostrar más». */
   private async renderChunk(token: number): Promise<void> {
     const renderer = this.renderer;
-    if (!renderer) return;
+    if (!renderer || token !== this.token) return;
     this.body.querySelector(".zl-more")?.remove();
     const c0 = performance.now();
     const chunkNo = this.chunkNo++;
@@ -485,13 +493,13 @@ export class ResultsPanel {
     if (this.cursor < this.blocks.length) {
       const more = this.body.createDiv({ cls: "zl-more" });
       const left = this.blocks.slice(this.cursor).filter((b) => b.type !== "group").length;
-      const btn = actionButton(more, `Mostrar más (${left} restantes)`, () => void this.renderChunk(this.token));
+      const btn = actionButton(more, `Mostrar más (${left} restantes)`, () => void this.renderChunk(token));
       // Si hay IntersectionObserver, el siguiente lote se pide solo al llegar al final.
       if (typeof IntersectionObserver !== "undefined") {
         this.observer = new IntersectionObserver((entries) => {
           if (entries.some((e) => e.isIntersecting)) {
             this.observer?.disconnect();
-            void this.renderChunk(this.token);
+            void this.renderChunk(token);
           }
         }, { root: this.body });
         this.observer.observe(btn);

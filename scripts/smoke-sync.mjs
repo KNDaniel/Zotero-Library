@@ -25,7 +25,7 @@ const requestUrl = async ({ url }) => {
   }
   if (u.searchParams.get("format") === "keys" && server.supportsKeys) {
     const keys = path === "/collections" ? collectionsList.map((c) => c.key) : server.list.map((e) => e.key);
-    return { status: 200, headers: h, text: keys.join("\n"), json: null };
+    return { status: 200, headers: { ...h, "total-results": String(keys.length) }, text: keys.join("\n"), json: null };
   }
   if (path === "/deleted") return server.supportsDeleted ? json({ items: server.deleted, collections: [] }, h) : json(null, h, 404);
   if (path === "/collections") return json(collectionsList, { ...h, "total-results": String(collectionsList.length) });

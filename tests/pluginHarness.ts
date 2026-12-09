@@ -2,6 +2,7 @@ import type { App, PluginManifest } from "obsidian";
 import { TFolder, TFile } from "obsidian";
 import ZoteroLibraryPlugin from "../src/main";
 import { defaultSettings } from "../src/settings";
+import { LibraryOperationInvalidatedError } from "../src/source/identity";
 import { LocalApiSource } from "../src/source/LocalApiSource";
 import type { HttpClient, HttpResponse } from "../src/source/http";
 import type { RawLibrary } from "../src/source/ZoteroSource";
@@ -41,6 +42,6 @@ export function pluginHarness(http: HttpClient = libraryHttp) {
     workspace: { getLeavesOfType: () => [], getActiveFile: () => null, getLastOpenFiles: () => [], getLeaf: () => ({ openFile: async () => {} }) } } as unknown as App;
   const plugin = new ZoteroLibraryPlugin(app, { id: "zotero-library", version: "0.9.12", dir: ".obsidian/plugins/zotero-library" } as PluginManifest);
   plugin.settings = { ...defaultSettings(), zoteroDataDir: "C:/ZoteroSynthetic", useDiskCache: true, templatesFolder: "" };
-  plugin.createSource = () => new LocalApiSource({ ...plugin.settings, http });
+  plugin.createSource = () => { const token = plugin.captureLibraryOperation(); return new LocalApiSource({ ...plugin.settings, http, assertCurrent: () => { if (!plugin.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError(); } }); };
   return { plugin, app, adapter, disk, writes, notes };
 }

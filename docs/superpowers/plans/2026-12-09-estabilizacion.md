@@ -157,13 +157,13 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 **Interfaces:** candidato `dist/zotero-library-<version>/`, tag exactamente igual a `<version>`, adjuntos individuales `main.js`, `manifest.json` y `styles.css`. El número siguiente se elige al cerrar el alcance; no reutilizar el 0.9.12 local como si fuera un artefacto ya publicado equivalente.
 
 - [x] Ejecutar instalación congelada, `pnpm run check`, build determinista, `pnpm run smoke`, preparación y verificación del candidato sobre la misma fuente. Conservar salida dorada y contratos PNG/ciclo de vida. No fijar un nuevo número mínimo de pruebas: todas las regresiones añadidas deben existir y pasar.
-- [ ] Instalar, actualizar y reinstalar el candidato en una bóveda sintética. Comprobar fallo y recuperación de conexión, cambio de origen, búsqueda compleja, salidas, notas sin sobrescritura y los flotantes durante sincronización.
-- [ ] Comprobar ancho reducido, condiciones largas, títulos largos, teclado y temas claro/oscuro. Conservar una matriz de lo realmente comprobado en la documentación vigente; no certificar macOS/Linux con una sesión Windows ni con mocks.
+- [x] Instalar, actualizar y reinstalar el candidato en una bóveda sintética. Comprobar fallo y recuperación de conexión, cambio de origen, búsqueda compleja, salidas, notas sin sobrescritura y los flotantes durante sincronización.
+- [x] Comprobar ancho reducido, condiciones largas, títulos largos, teclado y temas claro/oscuro. Conservar una matriz de lo realmente comprobado en la documentación vigente; no certificar macOS/Linux con una sesión Windows ni con mocks.
 - [x] Reproducir por separado «Encontrar local» con un adjunto enlazado relativo a una carpeta base. Si se decide implementar soporte, escribir antes un diseño acotado y pruebas de contención canónica; de lo contrario, documentar la limitación en las notas de la versión.
 - [x] Cerrar los defectos corregidos en las especificaciones y el plan, elegir versión, sincronizar metadatos y redactar el changelog de esa versión. Commit: `chore: preparar el candidato de estabilización`.
 - [ ] Con autorización para publicar, comprobar CI remoto, acceso al código, revisión comunitaria y atestaciones disponibles. Publicar únicamente los artefactos verificados y comparar sus hashes. La existencia del candidato local no cierra esta puerta.
 
-La preparación automatizada local de 0.9.13 está comprobada. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La matriz real y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
+La preparación automatizada local de 0.9.13 y los recorridos de Windows en Obsidian 1.15.1 están comprobados. La revisión independiente añadió diez correcciones de integridad y concurrencia, todas con regresiones aprobadas; la suite vigente tiene 552 pruebas. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La cobertura real, los detalles menores aplazados y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
 
 ## Criterio de cierre
 

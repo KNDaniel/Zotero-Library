@@ -1,6 +1,6 @@
 import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
-import { TFile, normalizePath, type App, type MarkdownView } from "obsidian";
+import { Notice, TFile, normalizePath, type App, type MarkdownView } from "obsidian";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import { trace } from "../log";
 import type { ZoteroLibrarySettings } from "../settings";
@@ -55,6 +55,7 @@ export class OutputService {
     if (!d.selectedItems.length) throw new Error("Selecciona uno o más ítems para sacar su contenido.");
     const s = { ...host.settings };
     let effectsStarted = false;
+    const beforeWrite = () => { effectsStarted = true; };
     try {
       const { engine, templates } = await host.createEngine();
       assertCurrent();
@@ -81,33 +82,38 @@ export class OutputService {
 
       const notes = [...built.warnings];
       if (s.copyImagesOnOutput && built.images.length) {
-        const copied = await copyImages(built.images, this.imageIO(s.zoteroDataDir, assertCurrent, () => { effectsStarted = true; }), s.imagesFolder, s.zoteroDataDir);
+        const copied = await copyImages(built.images, this.imageIO(s.zoteroDataDir, assertCurrent, beforeWrite), s.imagesFolder, s.zoteroDataDir);
         notes.push(...describeImages(copied));
         if (copied.missingKeys.length) trace.log(`imágenes sin PNG en la caché de Zotero (${copied.missingKeys.length}): ${copied.missingKeys.join(", ")}`);
       }
 
       assertCurrent();
       let done: string;
-      effectsStarted = true;
       if (action === "copy") {
+        beforeWrite();
         await writeClipboardText(built.text);
         done = "Copiado";
       } else if (action === "insert") {
-        done = `Insertado en «${await this.insertIntoActiveNote(built.text, assertCurrent)}»`;
+        done = `Insertado en «${await this.insertIntoActiveNote(built.text, assertCurrent, beforeWrite)}»`;
       } else {
-        done = `Nota creada: «${await this.createNote(built, engine, s, assertCurrent)}»`;
+        done = `Nota creada: «${await this.createNote(built, engine, s, assertCurrent, beforeWrite)}»`;
       }
 
+      assertCurrent();
       const what = [`${built.items} ítem(s)`, ...(built.annotations ? [`${built.annotations} anotación(es)`] : [])].join(" · ");
       return [`${done}: ${what}`, ...notes].join(" · ");
     } catch (error) {
-      if (error instanceof LibraryOperationInvalidatedError && effectsStarted) throw new Error(`${error.message} Las acciones ya iniciadas pueden haberse completado.`);
+      if (error instanceof LibraryOperationInvalidatedError && effectsStarted) {
+        const message = `${error.message} Las acciones ya iniciadas pueden haberse completado.`;
+        new Notice(message, 12000);
+        throw new Error(message);
+      }
       throw error;
     }
   }
 
   /** Inserta en el cursor si la nota está abierta en un editor; si no, al final del archivo. */
-  private async insertIntoActiveNote(text: string, assertCurrent: () => void): Promise<string> {
+  private async insertIntoActiveNote(text: string, assertCurrent: () => void, beforeWrite: () => void): Promise<string> {
     assertCurrent();
     const { app } = this.host;
     const file = app.workspace.getActiveFile();
@@ -116,16 +122,17 @@ export class OutputService {
     }
     const leaf = app.workspace.getLeavesOfType("markdown").find((l) => isEditableMarkdownView(l.view, file.path));
     const editor = leaf && isEditableMarkdownView(leaf.view, file.path) ? leaf.view.editor : undefined;
+    beforeWrite();
     if (editor) editor.replaceSelection(text);
     else await app.vault.append(file, `\n${text}`);
     return file.path;
   }
 
-  private async createNote(built: BuiltOutput, engine: TemplateEngine, settings: ZoteroLibrarySettings, assertCurrent: () => void): Promise<string> {
+  private async createNote(built: BuiltOutput, engine: TemplateEngine, settings: ZoteroLibrarySettings, assertCurrent: () => void, beforeWrite: () => void): Promise<string> {
     assertCurrent();
     const { app } = this.host;
     const folder = normalizePath(settings.newNoteFolder.trim() || "/");
-    if (folder !== "/") await this.ensureFolder(folder, assertCurrent);
+    if (folder !== "/") await this.ensureFolder(folder, assertCurrent, beforeWrite);
     const dir = folder === "/" ? "" : `${folder}/`;
     // El nombre sale de la plantilla de ítems o de anotaciones; si ya existe se le añade la clave de Zotero
     const base = noteBaseName(engine, {
@@ -136,20 +143,21 @@ export class OutputService {
     });
     const path = normalizePath(await uniqueNotePath(dir, base, built.singleKey, (p) => app.vault.adapter.exists(normalizePath(p))));
     assertCurrent();
+    beforeWrite();
     const file = await app.vault.create(path, built.text);
     assertCurrent();
     if (settings.openNewNote) await app.workspace.getLeaf(true).openFile(file);
     return path;
   }
 
-  private async ensureFolder(path: string, assertCurrent: () => void): Promise<void> {
+  private async ensureFolder(path: string, assertCurrent: () => void, beforeWrite: () => void): Promise<void> {
     const { vault } = this.host.app;
     let current = "";
     for (const part of normalizePath(path).split("/")) {
       current = current ? `${current}/${part}` : part;
       const exists = await vault.adapter.exists(current);
       assertCurrent();
-      if (!exists) await vault.createFolder(current).catch(() => undefined);
+      if (!exists) { beforeWrite(); await vault.createFolder(current).catch(() => undefined); }
     }
   }
 
@@ -181,7 +189,7 @@ export class OutputService {
         const b = await fsp.readFile(realPath);
         return Uint8Array.from(b).buffer;
       },
-      ensureFolder: (p) => { assertCurrent(); beforeWrite(); return this.ensureFolder(p, assertCurrent); },
+      ensureFolder: (p) => { assertCurrent(); return this.ensureFolder(p, assertCurrent, beforeWrite); },
       writeVault: async (p, data) => { assertCurrent(); beforeWrite(); await vault.createBinary(normalizePath(p), data); },
     };
   }

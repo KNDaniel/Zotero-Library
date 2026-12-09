@@ -10,7 +10,7 @@ import { obsidianHttp } from "./obsidianHttp";
 import { ReportModal } from "./ReportModal";
 import { SearchPreviewModal } from "./SearchPreviewModal";
 import { mergeStoredSettings, type ZoteroLibrarySettings } from "./settings";
-import { ZoteroConnectionError } from "./source/http";
+import { ZoteroConnectionError, type HttpClient } from "./source/http";
 import { nodeHttp } from "./nodeHttp";
 import { CompareModal } from "./CompareModal";
 import { DataExplorerModal, ItemPickerModal } from "./DataExplorerModal";
@@ -54,7 +54,9 @@ export default class ZoteroLibraryPlugin extends Plugin {
   cacheInfo: { savedAt: number; ms: number } | null = null;
 
   async onload(): Promise<void> {
+    const generation = this.libraryGeneration;
     const storedSettings: unknown = await this.loadData();
+    if (generation !== this.libraryGeneration) return;
     this.settings = mergeStoredSettings(storedSettings);
     const platform: NodeJS.Platform = Platform.isWin ? "win32" : Platform.isMacOS ? "darwin" : Platform.isLinux ? "linux" : process.platform;
     trace.init(this.app.vault.adapter, this.app.vault.configDir, this.manifest.id, this.manifest.version, platform);
@@ -155,7 +157,10 @@ export default class ZoteroLibraryPlugin extends Plugin {
     this.indexSourceId = null;
     this.cacheInfo = null;
     this.session = {};
-    this.settings.lastSyncAt = 0;
+    if (this.settings) {
+      this.settings.lastSyncAt = 0;
+      this.settings.viewState = { ...this.settings.viewState, collections: [] };
+    }
     this.loading = null;
     this.syncing = null;
     for (const listener of [...this.libraryListeners]) {
@@ -304,11 +309,15 @@ export default class ZoteroLibraryPlugin extends Plugin {
   }
 
   createSource(): LocalApiSource {
+    const token = this.captureLibraryOperation();
+    const assertCurrent = () => { if (!this.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError(); };
+    const guard = (http: HttpClient): HttpClient => req => { assertCurrent(); return http(req); };
     return new LocalApiSource({
+      assertCurrent,
       baseUrl: this.settings.baseUrl,
       allowRemoteHost: this.settings.allowRemoteHost,
       libraryPath: this.settings.libraryPath,
-      http: withFallback(obsidianHttp, nodeHttp),
+      http: withFallback(guard(obsidianHttp), guard(nodeHttp)),
     });
   }
 
@@ -360,6 +369,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
   private async runLoad(onProgress?: (loaded: number, total: number) => void): Promise<LibraryIndex | null> {
     const progress = new Notice("Cargando la biblioteca de Zotero…", 0);
     trace.log("loadLibrary: empieza la descarga completa");
+    const previous = this.index;
     let token: LibraryOperationToken | undefined;
     try {
       token = this.captureLibraryOperation();
@@ -369,6 +379,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
         onProgress?.(loaded, total);
       });
       if (!this.isCurrentLibraryOperation(token)) { progress.hide(); return null; }
+      if (this.index !== previous) { progress.hide(); return this.getIndex(); }
       if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError("biblioteca");
       this.index = LibraryIndex.fromRaw(raw);
       this.indexSourceId = token.sourceId;
@@ -384,6 +395,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
     } catch (e) {
       progress.hide();
       if (token && !this.isCurrentLibraryOperation(token)) return null;
+      if (this.index !== previous) return this.getIndex();
       trace.error("loadLibrary", e);
       this.reportError(e);
       return null;
@@ -399,6 +411,8 @@ export default class ZoteroLibraryPlugin extends Plugin {
   /** Abre la biblioteca desde la copia en disco (casi instantáneo). */
   async loadFromCache(): Promise<LibraryIndex | null> {
     if (!this.settings.useDiskCache) return null;
+    if (this.getIndex()) return this.getIndex();
+    const previous = this.index;
     const token = this.captureLibraryOperation();
     try {
       const adapter = this.app.vault.adapter;
@@ -411,6 +425,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
       const packed = await unpackCache(bytes);
       trace.log(`loadFromCache: descomprimida en ${Date.now() - t0} ms${packed ? "" : " (copia inválida)"}`);
       if (!packed || packed.meta.sourceId !== token.sourceId || !this.isCurrentLibraryOperation(token)) return null;
+      if (this.index !== previous) return this.getIndex();
       this.index = LibraryIndex.fromRaw(packed.raw);
       this.indexSourceId = token.sourceId;
       this.cacheInfo = { savedAt: packed.meta.savedAt, ms: Date.now() - t0 };
@@ -445,9 +460,13 @@ export default class ZoteroLibraryPlugin extends Plugin {
   async clearCache(): Promise<boolean> {
     const adapter = this.app.vault.adapter;
     const path = this.cachePath();
-    if (!(await adapter.exists(path))) return false;
-    await adapter.remove(path);
-    return true;
+    const clearing = this.cacheWrites.then(async () => {
+      if (!(await adapter.exists(path))) return false;
+      await adapter.remove(path);
+      return true;
+    });
+    this.cacheWrites = clearing.then(() => undefined, () => undefined);
+    return clearing;
   }
 
   /**
@@ -472,17 +491,20 @@ export default class ZoteroLibraryPlugin extends Plugin {
       return { status, index: this.index, message, ms: Date.now() - t0 };
     };
     let source: LocalApiSource;
+    let previous: LibraryIndex | null = null;
     let version: number;
     try {
       if (this.index && !this.getIndex()) this.invalidateLibrary();
       token = this.captureLibraryOperation();
+      previous = this.index;
       source = this.createSource();
       version = (await source.ping()).libraryVersion;
     } catch (e) {
       return done("offline", (e as Error).message);
     }
     if (!this.isCurrentLibraryOperation(token)) return done("failed");
-    if (this.index && version === this.index.libraryVersion) {
+    if (this.index !== previous) return done("unchanged");
+    if (this.index && version > 0 && version === this.index.libraryVersion) {
       this.markSynced();
       return done("unchanged");
     }
@@ -490,7 +512,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
     try {
       let raw: RawLibrary | null = null;
       let status: "incremental" | "full" = "full";
-      if (this.index?.annotationSource === "items") {
+      if (this.index?.annotationSource === "items" && this.index.libraryVersion > 0 && version > this.index.libraryVersion) {
         try {
           const current = this.index.toRaw();
           const changes = await source.fetchChanges(this.index.libraryVersion, {
@@ -505,8 +527,11 @@ export default class ZoteroLibraryPlugin extends Plugin {
           raw = null; // se recarga todo
         }
       }
+      if (!this.isCurrentLibraryOperation(token)) return done("failed");
+      if (this.index !== previous) return done("unchanged");
       if (!raw) raw = await source.fetchLibrary();
       if (!this.isCurrentLibraryOperation(token)) return done("failed");
+      if (this.index !== previous) return done("unchanged");
       if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError("biblioteca");
       this.index = LibraryIndex.fromRaw(raw);
       this.indexSourceId = token.sourceId;

@@ -4,9 +4,11 @@ Candidato local de estabilización del 9 de diciembre de 2026, derivado de 0.9.1
 
 - La caché queda vinculada al origen y a la biblioteca. Las copias antiguas sin identidad se descartan; se necesita Zotero para la primera recarga.
 - Cambiar de conexión invalida índices, vistas, diálogos y operaciones pendientes. Una escritura ya enviada puede terminar; se informa de posibles efectos parciales.
+- Los inventarios incompletos no infieren bajas falsas; se rechazan páginas duplicadas o con versiones inconsistentes. Versiones desconocidas o restauradas fuerzan recarga completa.
+- El borrado espera los guardados anteriores; cargas simultáneas no hacen retroceder el índice. Descargar el plugin detiene su inicialización pendiente.
 - Las descargas truncadas no reemplazan una biblioteca completa ni avanzan su versión. Las vías alternativas de anotaciones usan recarga completa al cambiar la versión.
 - Las sugerencias traducidas conservan el identificador de campo y distinguen etiquetas iguales.
-- La vista se recupera tras fallar la primera carga y descarta renders antiguos al cambiar selección, modo o cerrar.
+- La vista se recupera tras fallar la primera carga y descarta renders y lotes antiguos al cambiar selección, modo o cerrar, evitando guardar tarjetas vacías.
 - El menú de seleccionados refleja cambios y bajas sin perder búsqueda ni foco. La ayuda del modo O describe el total de cada etiqueta.
 - Se añaden regresiones y smoke con el bundle real, CI de tres sistemas y guías de contribución y publicación.
 

@@ -258,3 +258,51 @@ describe("integridad de las descargas", () => {
     await expect(source(resource).fetchChanges(7)).rejects.toThrow(/incompleta/);
   });
 });
+
+
+describe("integridad adicional de inventarios y páginas", () => {
+  const source = (http: HttpClient) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+  it.each(["items", "collections", "empty", "missing-total"])("no infiere bajas con inventario %s sin demostrar completitud", async mode => {
+    const s = source(async ({ url }) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/deleted")) return resp(null, {}, 404);
+      if (u.searchParams.get("format") === "keys") {
+        const target = u.pathname.endsWith(mode === "collections" ? "/collections" : "/items");
+        const text = target && mode === "empty" ? "" : "AAAAAAA1\nAAAAAAA2";
+        return { status: 200, json: null, text, headers: target ? mode === "missing-total" ? {} : { "total-results": "4" } : { "total-results": "2" } };
+      }
+      return resp([], { "total-results": "0", "last-modified-version": "8" });
+    });
+    const c = await s.fetchChanges(7, { items: new Set(["AAAAAAA1", "AAAAAAA2", "AAAAAAA3", "AAAAAAA4"]), collections: new Set(["AAAAAAA1", "AAAAAAA2", "AAAAAAA3", "AAAAAAA4"]) });
+    expect(c.deleted).toBeNull();
+  });
+  it.each([{}, { items: [] }, { items: [], collections: "invalid" }])("no acepta /deleted malformado %j como ausencia de bajas", async deleted => {
+    const s = source(async ({ url }) => new URL(url).pathname.endsWith("/deleted") ? resp(deleted) : resp([], { "total-results": "0" }));
+    expect((await s.fetchChanges(7)).deleted).toBeNull();
+  });
+  it.each(["duplicate", "version"])("rechaza páginas incoherentes: %s", async mode => {
+    const s = source(async ({ url }) => {
+      const u = new URL(url), start = Number(u.searchParams.get("start") ?? 0);
+      return resp(start === 0 ? [item("AAAAAAA1"), item("AAAAAAA2")] : [item(mode === "duplicate" ? "AAAAAAA2" : "AAAAAAA3"), item("AAAAAAA4")], { "total-results": "4", "last-modified-version": mode === "version" && start > 0 ? "9" : "8" });
+    });
+    await expect(s.getPaged("/items")).rejects.toThrow(/incompleta/);
+  });
+  it("sin total avanza por el tamaño real hasta una página vacía", async () => {
+    const data = mk(121);
+    const s = source(async ({ url }) => { const u = new URL(url), start = Number(u.searchParams.get("start") ?? 0); return resp(data.slice(start, start + 50), { "last-modified-version": "8" }); });
+    expect((await s.getPaged("/items")).data.map(e => e.key)).toEqual(data.map(e => e.key));
+  });
+  it("sin total detecta páginas repetidas sin declarar éxito", async () => {
+    const s = source(async () => resp([item("AAAAAAA1")], { "last-modified-version": "8" }));
+    await expect(s.getPaged("/items")).rejects.toThrow(/incompleta/);
+  });
+  it("cancelar una bibliografía bloquea los lotes y reintentos siguientes", async () => {
+    let resolve!: (value: HttpResponse) => void;
+    const gate = { promise: new Promise<HttpResponse>(yes => { resolve = yes; }), resolve: (value: HttpResponse) => resolve(value) }; let current = true, calls = 0;
+    const s = new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", assertCurrent: () => { if (!current) throw new Error("cancelled"); }, http: async () => { calls++; return gate.promise; } });
+    const result = s.fetchBibliography(["AAAAAAA1", "AAAAAAA2"], "apa", 1);
+    const rejected = expect(result).rejects.toThrow(/cancelled/);
+    current = false; gate.resolve({ status: 200, headers: {}, text: '<div class="csl-entry">Primera</div>', json: null });
+    await rejected; expect(calls).toBe(1);
+  });
+});

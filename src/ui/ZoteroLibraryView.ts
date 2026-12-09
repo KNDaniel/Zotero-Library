@@ -144,6 +144,7 @@ export class ZoteroLibraryView extends ItemView {
       this.index = null;
       this.items = null;
       this.tags = null;
+      this.results?.invalidateRendering();
       this.results = null;
       this.rowCache.clear();
       Object.assign(this.state, { selectedItems: [], selectedTags: [], collections: [], markedItems: [], markedAnnotations: [] });
@@ -185,6 +186,7 @@ export class ZoteroLibraryView extends ItemView {
 
   async onClose(): Promise<void> {
     this.closed = true;
+    this.results?.invalidateRendering();
     this.sourceEpoch++;
     this.resultsRevision++;
     this.unsubscribeSource?.();
@@ -270,6 +272,7 @@ export class ZoteroLibraryView extends ItemView {
       return;
     }
     trace.log(`vista: índice disponible (${from}) tras ${Date.now() - t0} ms; montando paneles`);
+    if (this.items && this.tags && this.results) return; // La sincronización ya montó el snapshot vigente.
     this.layout.empty();
     Floating.sweep();
     this.showIndex(index);
@@ -434,6 +437,7 @@ export class ZoteroLibraryView extends ItemView {
   private scheduleResults(d: Derived): void {
     window.clearTimeout(this.resultsTimer);
     const revision = ++this.resultsRevision;
+    this.results?.invalidateRendering();
     this.resultsTimer = window.setTimeout(() => void this.renderResults(d, revision), 80);
   }
 
@@ -490,6 +494,7 @@ export class ZoteroLibraryView extends ItemView {
   async renderResults(d: Derived, revision = ++this.resultsRevision): Promise<void> {
     if (this.closed || !this.results || !this.index || revision !== this.resultsRevision) return;
     const epoch = this.sourceEpoch, index = this.index, results = this.results;
+    results.invalidateRendering();
     let token: LibraryOperationToken | undefined;
     const isCurrent = () => !this.closed && revision === this.resultsRevision && epoch === this.sourceEpoch && index === this.index && results === this.results && (!token || this.host.isCurrentLibraryOperation(token));
     try {

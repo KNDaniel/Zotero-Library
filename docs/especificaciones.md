@@ -48,14 +48,16 @@ Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas priv
 ## Contratos de estabilización implementados
 
 - La identidad es el origen normalizado (esquema, host y puerto) más la ruta de biblioteca. `localhost` y `127.0.0.1` siguen siendo orígenes distintos. La caché de esquema 2 exige esa identidad y datos completos; las copias antiguas se descartan sin atribuirles un servidor.
-- Cambiar identidad o política remota invalida la generación. Cargas, sincronizaciones, cachés, diálogos y salidas capturan fuente y generación; las operaciones caducadas no adoptan datos ni empiezan efectos nuevos. Las escrituras ya iniciadas pueden terminar y se advierte de posibles efectos parciales.
+- Cambiar identidad o política remota invalida la generación. Cargas, sincronizaciones, cachés, diálogos y salidas capturan fuente y generación; las operaciones caducadas no adoptan datos ni empiezan efectos nuevos. Cada petición HTTP nueva comprueba vigencia, incluidos lotes y transportes alternativos. Las escrituras ya iniciadas pueden terminar y un aviso visible informa de posibles efectos parciales aunque el panel se haya desmontado. Las colecciones persistidas se limpian también con la vista cerrada.
 - La vista retira los datos anteriores y pide sincronizar. Una sincronización completa, incremental o sin cambios con índice válido monta los paneles ausentes o actualiza los existentes sin duplicarlos.
+- Las adopciones de carga, caché y sincronización se coordinan dentro de la misma generación: una continuación tardía no sustituye un snapshot ya adoptado. El borrado de caché espera los guardados solicitados antes de él.
 - El último snapshot completo conserva su versión y fecha de éxito si fallan tanto el incremental como la recarga. La procedencia de anotaciones sobrevive al índice y a la caché. Las vías `itemType-filter`, `children`, `none` y `unknown` usan recarga completa cuando sube la versión; `unknown` identifica metadata ausente.
+- El incremental exige una versión conocida que avance. Ante versión desconocida o retroceso del servidor se descarga todo. Se validan claves únicas y versiones de páginas; sin total se avanza por el tamaño real hasta una página vacía. Para inferir bajas por `format=keys`, ambos inventarios deben declarar un total válido y coincidente; un `/deleted` sin los arrays esperados no prueba ausencia de bajas.
 - Las sugerencias tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
-- Cada petición de resultados captura estado, índice y revisión antes de esperar al motor. Una petición nueva, la invalidación o el cierre impiden pintar resultados o errores antiguos.
+- Cada petición de resultados captura estado, índice y revisión antes de esperar al motor. Una petición nueva, la invalidación o el cierre impiden pintar resultados o errores antiguos. Los lotes, observadores y guardados en caché del panel se invalidan desde que se solicita una revisión nueva.
 - El menú de seleccionados abierto usa el mismo estado derivado que su contador; actualiza títulos y bajas sin reemplazar el flotante ni su input. En modo O, el contador de etiqueta es el total propio, no el de la unión.
 
-El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) registra los pasos comprobados. Continúan abiertas las puertas de instalación y revisión visual en Obsidian, la reproducción separada de rutas relativas y la verificación remota de GitHub donde la matriz indique pendiente. No se amplía el soporte de rutas relativas en este candidato.
+El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) registra los pasos comprobados. La instalación y los recorridos visuales básicos se comprobaron en Obsidian 1.15.1 para Windows con bóveda sintética. Continúan abiertas la verificación remota de GitHub y la publicación; la matriz delimita la cobertura real y la limitación de rutas relativas. No se amplía el soporte de rutas relativas en este candidato.
 
 ## Verificación de esta copia
 
@@ -66,9 +68,9 @@ Verificación local del 9 de diciembre de 2026, en Windows con Node.js 26.13.1 y
 | Control | Resultado |
 | --- | --- |
 | Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 527 pruebas en 34 archivos |
+| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 552 pruebas en 34 archivos |
 | Compilación de producción | Correcta |
 | Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
 | Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |
 
-La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La validación visual en Obsidian y el caso pendiente de «Encontrar local» permanecen abiertos.
+La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La comprobación visual cubre Windows y los casos de la matriz, sin certificar macOS/Linux ni accesibilidad exhaustiva. «Encontrar local» conserva la limitación documentada de rutas relativas.

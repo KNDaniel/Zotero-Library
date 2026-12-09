@@ -9,6 +9,9 @@ import { packCache, unpackCache } from "../src/index/cache";
 import type { HttpClient, HttpResponse } from "../src/source/http";
 import { item, attachment, annotation } from "./fixtures";
 import { LibraryIndex } from "../src/index/LibraryIndex";
+import ZoteroLibraryPlugin from "../src/main";
+import { TFile } from "obsidian";
+import { noticeState } from "./obsidianStub";
 import { derive, defaultViewState } from "../src/ui/state";
 
 let dom: JSDOM;
@@ -211,4 +214,94 @@ describe("promoción de snapshots completos", () => {
     expect([...result.index!.annotations.keys()].sort()).toEqual(["ANNAAA02", "ANNAAA03"]);
     expect(result.index!.annotations.get("ANNAAA02")?.text).toBe("Editada");
   });
+});
+
+
+describe("hallazgos finales de concurrencia", () => {
+  it("el borrado espera los guardados previos y no permite resucitar la copia", async () => {
+    const h = pluginHarness(); await h.plugin.loadLibrary(false); await h.plugin.saveCache();
+    const gate = deferred<void>(), started = deferred<void>(), write = h.adapter.writeBinary;
+    h.adapter.writeBinary = async (p, b) => { started.resolve(); await gate.promise; await write(p, b); };
+    const saving = h.plugin.saveCache(); await started.promise;
+    let finished = false; const clearing = h.plugin.clearCache().then(r => { finished = true; return r; });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const early = finished; gate.resolve(); await saving; expect(await clearing).toBe(true);
+    expect(early).toBe(false); expect(h.disk.has(cachePath)).toBe(false);
+  });
+  it("una carga tardía no reemplaza un snapshot más nuevo del mismo origen", async () => {
+    const gate = deferred<HttpResponse>(); let held = true;
+    const h = pluginHarness(async ({ url }) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/items") && !u.searchParams.has("itemType") && !u.searchParams.has("limit") && held) { held = false; return gate.promise; }
+      if (u.pathname.endsWith("/collections") || u.searchParams.has("itemType")) return reply([], 9);
+      return reply(snapshot("ITEMBBB1", 9).entities, 9);
+    });
+    const loading = h.plugin.loadLibrary(false);
+    await h.plugin.syncLibrary(); const index = h.plugin.getIndex();
+    gate.resolve(reply(snapshot("ITEMAAA1", 8).entities, 8)); await loading;
+    expect(h.plugin.getIndex()).toBe(index); expect(h.plugin.getIndex()?.libraryVersion).toBe(9);
+  });
+  it("una caché tardía no reemplaza una descarga ya adoptada", async () => {
+    const h = pluginHarness();
+    h.disk.set(cachePath, Uint8Array.from(await packCache(snapshot("ITEMOLD1", 7), { sourceId: "http://127.0.0.1:23119/api/users/0", libraryPath: "users/0", plugin: "0.9.13", savedAt: 1 })).buffer);
+    const gate = deferred<ArrayBuffer>(), started = deferred<void>();
+    h.adapter.readBinary = async () => { started.resolve(); return gate.promise; };
+    const oldBytes = h.disk.get(cachePath)!; const loading = h.plugin.loadFromCache(); await started.promise;
+    await h.plugin.loadLibrary(false); const index = h.plugin.getIndex(); gate.resolve(oldBytes); await loading;
+    expect(h.plugin.getIndex()).toBe(index); expect(h.plugin.getIndex()?.items.has("ITEMAAA1")).toBe(true);
+  });
+  it("descargar durante loadData impide continuar la inicialización", async () => {
+    const h = pluginHarness(); const p = new ZoteroLibraryPlugin(h.app, h.plugin.manifest);
+    const gate = deferred<unknown>(); p.loadData = () => gate.promise;
+    const command = vi.fn(); p.addCommand = command;
+    const loading = p.onload(); let error: unknown;
+    try { p.onunload(); } catch (e) { error = e; }
+    gate.resolve({}); await loading.catch(() => undefined);
+    expect(error).toBeUndefined(); expect(command).not.toHaveBeenCalled();
+  });
+  it.each([0, 7])("recarga completa si la versión actual %s es desconocida o retrocede", async version => {
+    let initial = true;
+    const h = pluginHarness(async ({ url }) => {
+      const u = new URL(url), v = initial ? version === 0 ? 0 : 9 : version;
+      if (u.pathname.endsWith("/deleted")) return reply({ items: [], collections: [] }, v);
+      if (u.pathname.endsWith("/collections") || u.searchParams.has("since") || u.searchParams.has("itemType")) return reply([], v);
+      return reply([item("ITEMAAA1", { title: initial ? "Anterior" : "Restaurada" }), attachment("ATTAAA01", "ITEMAAA1"), annotation("ANNAAA01", "ATTAAA01")], v);
+    });
+    await h.plugin.loadLibrary(false); initial = false;
+    const result = await h.plugin.syncLibrary();
+    expect(result.status).toBe("full"); expect(result.index?.items.get("ITEMAAA1")?.title).toBe("Restaurada");
+  });
+  it("invalidar con la vista cerrada borra las colecciones persistidas", async () => {
+    const h = pluginHarness(); h.plugin.settings.viewState = { collections: ["OLDCOLL1"], searchText: "texto" };
+    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    expect(h.plugin.settings.viewState.collections).toEqual([]); expect(h.plugin.settings.viewState.searchText).toBe("texto");
+  });
+  it("avisa fuera del panel si una nota ya enviada termina tras invalidar", async () => {
+    const h = pluginHarness(), index = (await h.plugin.loadLibrary(false))!;
+    const gate = deferred<void>(), started = deferred<void>(), create = h.app.vault.create.bind(h.app.vault);
+    h.app.vault.create = async (p, t, o) => { started.resolve(); await gate.promise; return create(p, t, o); };
+    const output = h.plugin.runOutput("note", { kind: "meta", template: "", style: "" }, { type: "all" }, derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] }));
+    const rejected = expect(output).rejects.toThrow(/acciones ya iniciadas/); await started.promise;
+    const before = noticeState.length; await change(h, "baseUrl", "http://127.0.0.1:23120"); gate.resolve(); await rejected;
+    expect(h.notes).toHaveLength(1); expect(noticeState.slice(before).some(m => /acciones ya iniciadas/.test(m))).toBe(true);
+  });
+  it("cancelar un incremental bloquea la recarga de la conexión anterior", async () => {
+    const gate = deferred<HttpResponse>(), started = deferred<void>(); let hold = false, calls = 0;
+    const h = pluginHarness(async req => { calls++; const u = new URL(req.url); if (hold && u.searchParams.has("since")) { started.resolve(); return gate.promise; } return u.pathname.endsWith("/collections") || u.searchParams.has("itemType") ? reply([], hold ? 8 : 7) : reply([item("ITEMAAA1"), attachment("ATTAAA01", "ITEMAAA1"), annotation("ANNAAA01", "ATTAAA01")], hold ? 8 : 7); });
+    await h.plugin.loadLibrary(false); hold = true; const syncing = h.plugin.syncLibrary(); await started.promise;
+    await change(h, "baseUrl", "http://127.0.0.1:23120"); const before = calls; gate.resolve({ status: 500, headers: {}, text: "", json: null }); await syncing;
+    expect(calls).toBe(before);
+  });
+});
+
+it("avisa si una inserción enviada termina después de desmontar el panel", async () => {
+  const h = pluginHarness(), index = (await h.plugin.loadLibrary(false))!;
+  const file = Object.assign(Object.create(TFile.prototype) as TFile, { path: "Destino.md", extension: "md" });
+  h.app.workspace.getActiveFile = () => file;
+  const gate = deferred<void>(), started = deferred<void>();
+  h.app.vault.append = async () => { started.resolve(); await gate.promise; };
+  const output = h.plugin.runOutput("insert", { kind: "meta", template: "", style: "" }, { type: "all" }, derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] }));
+  const rejected = expect(output).rejects.toThrow(/acciones ya iniciadas/); await started.promise;
+  const before = noticeState.length; await change(h, "baseUrl", "http://127.0.0.1:23120"); gate.resolve(); await rejected;
+  expect(noticeState.slice(before).some(m => /acciones ya iniciadas/.test(m))).toBe(true);
 });

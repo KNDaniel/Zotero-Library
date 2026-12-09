@@ -13,6 +13,7 @@ export interface LocalApiOptions {
   pageSize?: number;
   concurrency?: number;
   allowRemoteHost?: boolean;
+  assertCurrent?: () => void;
 }
 
 type Query = Record<string, string | number | undefined>;
@@ -56,11 +57,13 @@ export class LocalApiSource implements ZoteroSource {
   /** null = aún no se sabe si la API entrega todo sin paginar */
   private unpaged: boolean | null = null;
   requests = 0;
+  private readonly assertCurrent: () => void;
 
   constructor(opts: LocalApiOptions) {
     this.apiRoot = `${validateZoteroBaseUrl(opts.baseUrl, opts.allowRemoteHost)}/api`;
     this.libraryRoot = `${this.apiRoot}/${validateLibraryPath(opts.libraryPath)}`;
     this.http = opts.http;
+    this.assertCurrent = opts.assertCurrent ?? (() => {});
     this.pageSize = Math.min(Math.max(opts.pageSize ?? 100, 1), 100);
     this.concurrency = Math.max(opts.concurrency ?? 4, 1);
   }
@@ -76,6 +79,7 @@ export class LocalApiSource implements ZoteroSource {
 
   /** Petición cruda a la biblioteca (o a la raíz de la API con `root: "api"`). */
   async get(path: string, query: Query = {}, root: "library" | "api" = "library"): Promise<HttpResponse> {
+    this.assertCurrent();
     const url = this.buildUrl(root === "library" ? this.libraryRoot : this.apiRoot, path, query);
     this.requests++;
     try {
@@ -137,7 +141,9 @@ export class LocalApiSource implements ZoteroSource {
       const data = this.asArray(res);
       const total = num(res.headers["total-results"]);
       const libraryVersion = num(res.headers["last-modified-version"]) ?? 0;
-      if (total !== undefined && data.length >= total) {
+      if (new Set(data.map(e => e.key)).size !== data.length) throw new IncompleteLibraryError(path);
+      if (total !== undefined && data.length > total) throw new IncompleteLibraryError(path);
+      if (total !== undefined && data.length === total) {
         this.unpaged = true;
         onProgress?.(data.length, total);
         return { data, total, libraryVersion, truncated: false, mode: "unpaged" };
@@ -152,14 +158,25 @@ export class LocalApiSource implements ZoteroSource {
     const totalHeader = num(first.headers["total-results"]);
     const data: ZoteroApiObject[] = [...firstData];
 
+    const seen = new Set(firstData.map(e => e.key));
+    if (seen.size !== firstData.length) throw new IncompleteLibraryError(path);
+    const append = (res: HttpResponse): ZoteroApiObject[] => {
+      const version = num(res.headers["last-modified-version"]) ?? 0;
+      const total = num(res.headers["total-results"]);
+      if (libraryVersion > 0 && version > 0 && version !== libraryVersion || totalHeader !== undefined && total !== undefined && total !== totalHeader) throw new IncompleteLibraryError(path);
+      const page = this.asArray(res);
+      for (const entity of page) {
+        if (seen.has(entity.key)) throw new IncompleteLibraryError(path);
+        seen.add(entity.key);
+      }
+      data.push(...page);
+      return page;
+    };
     if (totalHeader === undefined) {
-      // Sin Total-Results: seguir hasta que una página venga incompleta.
+      // El servidor puede limitar por debajo de limit: solo una página vacía confirma el fin.
       let last = firstData;
-      let start = firstData.length;
-      while (last.length === limit) {
-        last = this.asArray(await this.getOk(path, { ...query, limit, start }));
-        data.push(...last);
-        start += limit;
+      while (last.length > 0) {
+        last = append(await this.getOk(path, { ...query, limit, start: data.length }));
         onProgress?.(data.length, data.length);
       }
       return { data, total: data.length, libraryVersion, truncated: false, mode: "paged" };
@@ -174,12 +191,12 @@ export class LocalApiSource implements ZoteroSource {
     for (let i = 0; i < starts.length; i += this.concurrency) {
       const chunk = starts.slice(i, i + this.concurrency);
       const pages = await Promise.all(
-        chunk.map(async (start) => this.asArray(await this.getOk(path, { ...query, limit, start }))),
+        chunk.map((start) => this.getOk(path, { ...query, limit, start })),
       );
-      for (const page of pages) data.push(...page);
+      for (const page of pages) append(page);
       onProgress?.(Math.min(data.length, totalHeader), totalHeader);
     }
-    return { data, total: totalHeader, libraryVersion, truncated: data.length < totalHeader, mode: "paged" };
+    return { data, total: totalHeader, libraryVersion, truncated: data.length !== totalHeader, mode: "paged" };
   }
 
   async fetchLibrary(onProgress?: ProgressCallback): Promise<RawLibrary> {
@@ -261,10 +278,13 @@ export class LocalApiSource implements ZoteroSource {
     const res = await this.get(path, { format: "keys" });
     if (res.status < 200 || res.status >= 300) return null;
     const text = res.text.trim();
-    if (text === "") return new Set();
-    if (text.startsWith("[") || text.startsWith("{")) return null; // devolvió JSON: ignoró el formato
-    const keys = text.match(/\b[A-Z0-9]{8}\b/g);
-    return keys ? new Set(keys) : null;
+    if (text.startsWith("[") || text.startsWith("{")) return null;
+    const total = num(res.headers["total-results"]);
+    if (total === undefined || !Number.isSafeInteger(total) || total < 0) return null;
+    const keys = text ? text.split(/\s+/) : [];
+    if (keys.some(key => !/^[A-Z0-9]{8}$/.test(key))) return null;
+    const unique = new Set(keys);
+    return keys.length === total && unique.size === total ? unique : null;
   }
 
   /**
@@ -282,7 +302,7 @@ export class LocalApiSource implements ZoteroSource {
     if (collections.truncated) throw new IncompleteLibraryError("cambios de colecciones");
     const res = await this.get("/deleted", { since });
     let deleted: Changes["deleted"] = null;
-    if (res.status >= 200 && res.status < 300 && res.json && typeof res.json === "object") {
+    if (res.status >= 200 && res.status < 300 && res.json && typeof res.json === "object" && !Array.isArray(res.json) && Array.isArray(Reflect.get(res.json, "items")) && Array.isArray(Reflect.get(res.json, "collections"))) {
       const o = res.json as { items?: unknown; collections?: unknown };
       const keys = (v: unknown): string[] => (Array.isArray(v) ? v.filter((k): k is string => typeof k === "string") : []);
       deleted = { items: keys(o.items), collections: keys(o.collections) };
