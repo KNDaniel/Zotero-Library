@@ -55,7 +55,7 @@ describe("rendimiento a la escala de tu biblioteca", () => {
     expect(index.stats().annotations).toBe(10500);
     const back = time("toRaw", () => index.toRaw(), log);
     const t0 = performance.now();
-    const packed = await packCache(back, { savedAt: 1, libraryPath: "users/0", plugin: "t" });
+    const packed = await packCache(back, { savedAt: 1, libraryPath: "users/0", sourceId: "http://127.0.0.1:23119/api/users/0", plugin: "t" });
     log.push(`packCache: ${Math.round(performance.now() - t0)} ms → ${(packed.byteLength / 1e6).toFixed(1)} MB comprimidos`);
     const t1 = performance.now();
     const unpacked = await unpackCache(packed);

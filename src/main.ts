@@ -1,3 +1,4 @@
+import { sourceIdentity } from "./source/identity";
 import { createWatchdog } from "./watchdog";
 import { promises as fsp } from "fs";
 import { Menu, Notice, Platform, Plugin, TFile, TFolder, moment, normalizePath } from "obsidian";
@@ -351,7 +352,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
       trace.log(`loadFromCache: leída (${(bytes.byteLength / 1e6).toFixed(1)} MB comprimidos) en ${Date.now() - t0} ms`);
       const packed = await unpackCache(bytes);
       trace.log(`loadFromCache: descomprimida en ${Date.now() - t0} ms${packed ? "" : " (copia inválida)"}`);
-      if (!packed || packed.meta.libraryPath !== this.settings.libraryPath) return null;
+      if (!packed || packed.meta.sourceId !== sourceIdentity(this.settings)) return null;
       this.index = LibraryIndex.fromRaw(packed.raw);
       this.cacheInfo = { savedAt: packed.meta.savedAt, ms: Date.now() - t0 };
       this.session = { ...this.session, origin: "cache", ms: this.cacheInfo.ms, cacheSavedAt: packed.meta.savedAt };
@@ -368,7 +369,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
     try {
       const t0 = Date.now();
       trace.log("saveCache: empieza");
-      const data = await packCache(this.index.toRaw(), { savedAt: Date.now(), libraryPath: this.settings.libraryPath, plugin: this.manifest.version });
+      const data = await packCache(this.index.toRaw(), { savedAt: Date.now(), libraryPath: this.settings.libraryPath, sourceId: sourceIdentity(this.settings), plugin: this.manifest.version });
       const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
       await this.app.vault.adapter.writeBinary(this.cachePath(), buffer);
       trace.log(`saveCache: guardada (${(buffer.byteLength / 1e6).toFixed(1)} MB) en ${Date.now() - t0} ms`);
