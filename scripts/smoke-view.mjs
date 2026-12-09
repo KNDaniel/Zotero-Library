@@ -2,7 +2,7 @@
 // Simula clics y escritura como lo haría una persona.
 import Module from "node:module";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { ITEM, appWith, makeObsidian, mainUrl, template, golden } from "./fake-zotero.mjs";
+import { ITEM, entities, appWith, makeObsidian, mainUrl, template, golden } from "./fake-zotero.mjs";
 
 installDom();
 
@@ -125,13 +125,34 @@ scrollNodes.forEach((el, i) => { el.scrollTop = 20 + i * 10; });
 const groupRow = $(".zl-items .zl-group-row");
 click(groupRow); // plegar el grupo
 const groupChevron = $(".zl-items .zl-group-row")?.querySelector(".zl-chevron")?.textContent;
-p.syncLibrary = async () => ({ status: "incremental", index: p.getIndex(), ms: 1 });
+// Cargar otro snapshot real desde la API sintética, conservando el menú abierto.
+p.settings.defaultItemRender = "";
+p.settings.defaultRowFormat = "";
+const renamedTitle = "Título sintético revisado";
+entities.find((e) => e.key === ITEM).data.title = renamedTitle;
+entities.splice(entities.findIndex((e) => e.key === golden.related.key), 1);
+const nextIndex = await p.loadLibrary(false);
+clickEl($(".zl-selected-button"));
+const selectedSearch = selectedMenu.querySelector("input");
+selectedSearch.value = "sintético";
+selectedSearch.dispatchEvent(new window.Event("input", { bubbles: true }));
+selectedSearch.focus();
+const selectedFloat = selectedMenu.closest(".zl-float");
+p.syncLibrary = async () => ({ status: "incremental", index: nextIndex, ms: 1 });
 for (let i = 0; i < 3; i++) await view.sync();
 await sleep(200);
 check("sincronizar conserva las instancias de los paneles", panelNodes.every((el, i) => el === [$(".zl-items"), $(".zl-tags"), $(".zl-results")][i]));
 check("sincronizar conserva la posición de desplazamiento", scrollNodes.every((el, i) => el.scrollTop === 20 + i * 10));
 check("sincronizar conserva la selección", $(".zl-items .zl-count")?.textContent === selectionCount, selectionCount);
 check("sincronizar conserva el plegado de los grupos", $(".zl-items .zl-group-row")?.querySelector(".zl-chevron")?.textContent === groupChevron, `${groupChevron} → ${$(".zl-items .zl-group-row")?.querySelector(".zl-chevron")?.textContent}`);
+
+check("sincronizar actualiza las filas del menú abierto", selectedMenu.querySelector(".zl-selected-item-label")?.textContent.includes(renamedTitle));
+check("sincronizar conserva menú, búsqueda y foco", !selectedFloat.classList.contains("is-hidden") && selectedMenu.querySelector("input") === selectedSearch && selectedSearch.value === "sintético" && document.activeElement === selectedSearch);
+entities.splice(entities.findIndex((e) => e.key === ITEM), 1);
+const removedIndex = await p.loadLibrary(false);
+p.syncLibrary = async () => ({ status: "incremental", index: removedIndex, ms: 1 });
+await view.sync();
+check("eliminar el último seleccionado vacía el menú y su contador", !selectedMenu.querySelector(".zl-selected-item-row") && !!selectedMenu.querySelector(".zl-empty") && $(".zl-selected-button").textContent.includes("(0)"));
 
 // Persistencia del estado
 await sleep(800);

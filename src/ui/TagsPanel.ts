@@ -102,6 +102,6 @@ export class TagsPanel {
 
 /** Qué significa el número junto a una etiqueta según el estado de la selección. */
 export function tagCountTitle(match: "all" | "any", chosen: number): string {
-  if (chosen === 0) return "Anotaciones con esta etiqueta";
-  return match === "all" ? "Anotaciones que quedarían si la eliges ahora (de las del resultado actual)" : "Anotaciones que tendrías si la eliges ahora (las actuales más las que añade)";
+  if (chosen === 0 || match === "any") return "Anotaciones con esta etiqueta";
+  return "Anotaciones que quedarían si la eliges ahora (de las del resultado actual)";
 }

@@ -50,6 +50,8 @@ export class ItemsPanel {
   private readonly expanded = new Set<string>();
   private readonly selectedButton: HTMLButtonElement;
   private readonly selectedBody: HTMLElement;
+  private readonly selectedSearch: HTMLInputElement;
+  private readonly selectedFloat: Floating;
   private readonly countEl: HTMLElement;
   private readonly collSummary: HTMLElement;
   private readonly collFloat: Floating;
@@ -152,25 +154,11 @@ export class ItemsPanel {
     const menu = this.el.createDiv({ cls: "zl-selected-menu" });
     const selectedSearch = menu.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar entre seleccionados…", attr: { "aria-label": "Buscar entre seleccionados" } });
     this.selectedBody = menu.createDiv();
-    const drawSelected = () => {
-      this.selectedBody.empty();
-      const query = selectedSearch.value.toLocaleLowerCase();
-      const d = this.lastDerived;
-      const items = d ? [...d.available, ...d.selectedHidden].filter((i) => this.selected.has(i.key)) : [];
-      for (const item of items.filter((i) => this.host.rowLabel(i).toLocaleLowerCase().includes(query))) {
-        const row = this.selectedBody.createDiv({ cls: "zl-row-inline zl-selected-item-row", attr: { title: "Doble clic para quitar este ítem de la selección" } });
-        row.createSpan({ cls: "zl-selected-item-label", text: this.host.rowLabel(item), attr: { title: this.host.rowLabel(item) } });
-        row.addEventListener("dblclick", () => {
-          this.host.patch({ selectedItems: this.host.state().selectedItems.filter((k) => k !== item.key) });
-          drawSelected();
-        });
-      }
-      if (!this.selectedBody.childElementCount) this.selectedBody.createDiv({ cls: "zl-empty", text: "No hay ítems seleccionados que coincidan" });
-    };
-    selectedSearch.addEventListener("input", drawSelected);
-    actionButton(menu, "Quitar toda la selección", () => { this.host.patch({ selectedItems: [] }); drawSelected(); });
-    const selectedFloat = new Floating(this.selectedButton, menu, { maxHeight: 360, fixedWidth: this.el.clientWidth || 420 });
-    this.selectedButton.addEventListener("click", () => { drawSelected(); selectedFloat.toggle(); });
+    this.selectedSearch = selectedSearch;
+    selectedSearch.addEventListener("input", () => this.drawSelected());
+    actionButton(menu, "Quitar toda la selección", () => this.host.patch({ selectedItems: [] }));
+    this.selectedFloat = new Floating(this.selectedButton, menu, { maxHeight: 360, fixedWidth: this.el.clientWidth || 420 });
+    this.selectedButton.addEventListener("click", () => { this.drawSelected(); this.selectedFloat.toggle(); });
 
     // --- Lista ---
     this.list = new VirtualList<ListRow>(this.el, {
@@ -179,9 +167,27 @@ export class ItemsPanel {
     });
   }
 
+  private drawSelected(): void {
+    const scroll = this.selectedFloat.el.scrollTop;
+    this.selectedBody.empty();
+    const query = this.selectedSearch.value.toLocaleLowerCase();
+    const d = this.lastDerived;
+    const items = d ? [...d.available, ...d.selectedHidden].filter((i) => this.selected.has(i.key)) : [];
+    for (const item of items) {
+      const label = this.host.rowLabel(item);
+      if (!label.toLocaleLowerCase().includes(query)) continue;
+      const row = this.selectedBody.createDiv({ cls: "zl-row-inline zl-selected-item-row", attr: { title: "Doble clic para quitar este ítem de la selección" } });
+      row.createSpan({ cls: "zl-selected-item-label", text: label, attr: { title: label } });
+      row.addEventListener("dblclick", () => this.host.patch({ selectedItems: this.host.state().selectedItems.filter((k) => k !== item.key) }));
+    }
+    if (!this.selectedBody.childElementCount) this.selectedBody.createDiv({ cls: "zl-empty", text: "No hay ítems seleccionados que coincidan" });
+    this.selectedFloat.el.scrollTop = scroll;
+  }
+
   /** Vuelve a dibujar las filas visibles (p. ej. cuando cambia la plantilla del formato de fila). */
   redrawRows(): void {
     this.list.refresh();
+    if (this.selectedFloat.isOpen) this.drawSelected();
   }
 
   /** Redibuja la ventana visible al mostrar el panel después de estar oculto. */
@@ -217,6 +223,7 @@ export class ItemsPanel {
     for (const w of d.warnings) this.warnings.createDiv({ cls: "zl-warning", text: `⚠️ ${w}` });
 
     this.lastDerived = d;
+    if (this.selectedFloat.isOpen) this.drawSelected();
     this.listSort.set(s.listSort.key);
     this.listDir.setText(s.listSort.dir === "asc" ? "↑" : "↓");
     this.listGroup.set(s.listGroup);

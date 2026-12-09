@@ -1421,3 +1421,51 @@ it("actualiza las sugerencias cuando una sincronización incorpora campos nuevos
   expect(mainRows(h.root)).toHaveLength(1);
   expect(h.state.complexConditions[0].field).toBe("customNew");
 });
+
+
+describe("seleccionados coherentes durante una sincronización", () => {
+  const make = (updated = false) => LibraryIndex.fromRaw({ entities: Array.from({ length: 30 }, (_, n) => item(`SEL${String(n).padStart(5, "0")}`, { title: `Libro ${String(n).padStart(2, "0")}${updated && n === 1 ? " revisado" : ""}` })).filter((_, n) => !updated || n > 0), collections: [], total: updated ? 29 : 30, truncated: false, libraryVersion: updated ? 2 : 1 });
+  it("actualiza títulos y borrados sin cerrar el menú ni perder búsqueda, foco o scroll", async () => {
+    const original = make(); const h = harness(original, { selectedItems: [...original.items.keys()] });
+    await expandSelected(h);
+    const menu = selectedMenu(), floating = menu.closest<HTMLElement>(".zl-float")!, input = menu.querySelector<HTMLInputElement>("input")!;
+    input.focus(); type(input, "Libro"); floating.scrollTop = 80;
+    await h.replaceIndex(make(true));
+    const labels = [...menu.querySelectorAll(".zl-selected-item-label")].map(e => e.textContent);
+    expect(labels).toHaveLength(29);
+    expect(labels.some(label => label?.includes("Libro 00"))).toBe(false);
+    expect(labels.some(label => label?.includes("Libro 01 revisado"))).toBe(true);
+    expect(h.root.querySelector(".zl-selected-button")?.textContent).toContain("(29)");
+    expect(input.value).toBe("Libro"); expect(document.activeElement).toBe(input);
+    expect(floating.classList.contains("is-hidden")).toBe(false); expect(floating.scrollTop).toBe(80);
+  });
+  it("vacía el menú abierto cuando desaparece el último seleccionado", async () => {
+    const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"] }); await expandSelected(h);
+    const menu = selectedMenu();
+    await h.replaceIndex(LibraryIndex.fromRaw({ entities: [], collections: [], total: 0, truncated: false, libraryVersion: 2 }));
+    expect(menu.querySelectorAll(".zl-selected-item-row")).toHaveLength(0);
+    expect(menu.textContent).toContain("No hay ítems seleccionados");
+    expect(h.root.querySelector(".zl-selected-button")?.textContent).toContain("(0)");
+  });
+  it("refresca también el formato de fila elegido en el menú abierto", async () => {
+    const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"] }); await expandSelected(h);
+    h.host.rowLabel = item => `Ficha: ${item.title}`;
+    h.items.redrawRows();
+    expect(selectedMenu().querySelector(".zl-selected-item-label")?.textContent).toBe("Ficha: El Capital");
+  });
+});
+
+it("la ayuda O describe el total de la etiqueta, no la unión de resultados", async () => {
+  const index = LibraryIndex.fromRaw({ entities: [item("TAGITEMA"), item("TAGITEMB"), attachment("TAGATTA1", "TAGITEMA"), attachment("TAGATTB1", "TAGITEMB"),
+    ...[1, 2].map(n => annotation(`TAGANNA${n}`, "TAGATTA1", { tags: [{ tag: "A", type: 0 }] })),
+    ...[1, 2, 3].map(n => annotation(`TAGANNB${n}`, "TAGATTB1", { tags: [{ tag: "B", type: 0 }] })),
+  ], collections: [], total: 9, truncated: false, libraryVersion: 1 });
+  const h = harness(index, { selectedItems: ["TAGITEMA", "TAGITEMB"], selectedTags: ["A"], tagMatch: "any", mode: "annotation" });
+  await h.settle();
+  const row = [...h.root.querySelectorAll(".zl-tag-row")].find(e => e.querySelector(".zl-tag-name")?.textContent === "B")!;
+  const count = row.querySelector<HTMLElement>(".zl-tag-count")!;
+  expect(count.textContent).toBe("3");
+  expect(count.title).toMatch(/con esta etiqueta/);
+  click(row); await h.settle();
+  expect(h.root.querySelectorAll(".zl-card")).toHaveLength(5);
+});
