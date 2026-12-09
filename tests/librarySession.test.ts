@@ -7,6 +7,8 @@ import { installObsidianDom } from "./obsidianDom";
 import { ZoteroLibrarySettingTab } from "../src/settings/SettingTab";
 import { packCache, unpackCache } from "../src/index/cache";
 import type { HttpClient, HttpResponse } from "../src/source/http";
+import { item, attachment, annotation } from "./fixtures";
+import { LibraryIndex } from "../src/index/LibraryIndex";
 import { derive, defaultViewState } from "../src/ui/state";
 
 let dom: JSDOM;
@@ -151,5 +153,62 @@ describe("finalizaciones antiguas", () => {
     expect(bRequests).toBe(1);
     b.resolve(reply(snapshot("ITEMBBB1").entities));
     expect(await shared).toBe(await fresh);
+  });
+});
+
+
+describe("promoción de snapshots completos", () => {
+  it("conserva versión, fecha y caché si también falla la recarga y recupera los cambios al reintentar", async () => {
+    let version = 7, partial = false;
+    const base = [item("ITEMAAA1"), attachment("ATTAAA01", "ITEMAAA1"), annotation("ANNAAA01", "ATTAAA01")];
+    const changes = [item("ITEMAAA1", { title: "Actualizado" }), item("ITEMBBB1")];
+    const h = pluginHarness(async ({ url }) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/deleted")) return reply({ items: [], collections: [] }, version);
+      if (u.pathname.endsWith("/collections") || u.searchParams.has("itemType")) return reply([], version);
+      if (u.searchParams.get("limit") === "1" && !u.searchParams.has("start")) return reply([base[0]], version);
+      if (partial) return reply(Number(u.searchParams.get("start") ?? 0) ? [] : [changes[0]], version, 2);
+      return reply(u.searchParams.has("since") ? changes : base, version);
+    });
+    await h.plugin.loadLibrary(false);
+    await h.plugin.saveCache();
+    const previous = h.plugin.getIndex(), date = h.plugin.lastSyncAt(), cache = h.disk.get(cachePath);
+    version = 8; partial = true;
+    const failed = await h.plugin.syncLibrary();
+    expect(failed.status).toBe("failed");
+    expect(h.plugin.getIndex()).toBe(previous);
+    expect(h.plugin.lastSyncAt()).toBe(date);
+    await h.plugin.saveCache();
+    expect((await unpackCache(h.disk.get(cachePath)!))?.raw.libraryVersion).toBe(7);
+    expect(cache).toBeDefined();
+    partial = false;
+    const recovered = await h.plugin.syncLibrary();
+    expect(recovered.index?.libraryVersion).toBe(8);
+    expect(recovered.index?.items.get("ITEMAAA1")?.title).toBe("Actualizado");
+    expect(recovered.index?.items.has("ITEMBBB1")).toBe(true);
+  });
+  it.each(["itemType-filter", "children", "none", "unknown"])("recarga altas, cambios y bajas de anotaciones procedentes de %s", async mode => {
+    let version = 7;
+    const base = [item("ITEMAAA1"), attachment("ATTAAA01", "ITEMAAA1")];
+    const anns = () => version === 7 ? [annotation("ANNAAA01", "ATTAAA01"), annotation("ANNAAA02", "ATTAAA01")] : [annotation("ANNAAA02", "ATTAAA01", { annotationText: "Editada" }), annotation("ANNAAA03", "ATTAAA01")];
+    const h = pluginHarness(async ({ url }) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/deleted")) return reply({ items: [], collections: [] }, version);
+      if (u.pathname.endsWith("/collections") || u.searchParams.has("since")) return reply([], version);
+      if (u.searchParams.has("itemType")) return reply(mode === "itemType-filter" ? anns() : [], version);
+      if (u.pathname.endsWith("/children")) return reply(mode === "children" ? anns() : [], version);
+      const inItems = mode === "unknown" || mode === "none" && version === 8;
+      return reply(inItems ? [...base, ...anns()] : base, version);
+    });
+    await h.plugin.loadLibrary(false);
+    if (mode === "unknown") {
+      const raw = h.plugin.index!.toRaw(); delete raw.annotationSource;
+      h.plugin.index = LibraryIndex.fromRaw(raw);
+    }
+    version = 8;
+    const result = await h.plugin.syncLibrary();
+    expect(result.status).toBe("full");
+    expect([...result.index!.annotations.keys()].sort()).toEqual(["ANNAAA02", "ANNAAA03"]);
+    expect(result.index!.annotations.get("ANNAAA02")?.text).toBe("Editada");
   });
 });

@@ -67,7 +67,7 @@ export class LibraryIndex {
   };
   libraryVersion = 0;
   loadedAt = 0;
-  annotationSource: AnnotationSource = "items";
+  annotationSource: AnnotationSource = "unknown";
   annotationErrors = 0;
   fetchMode: "unpaged" | "paged" | undefined;
   requests = 0;
@@ -78,7 +78,7 @@ export class LibraryIndex {
   static fromRaw(raw: RawLibrary): LibraryIndex {
     const index = new LibraryIndex();
     index.libraryVersion = raw.libraryVersion;
-    index.annotationSource = raw.annotationSource ?? "items";
+    index.annotationSource = raw.annotationSource ?? "unknown";
     index.annotationErrors = raw.annotationErrors ?? 0;
     index.fetchMode = raw.fetchMode;
     index.requests = raw.requests ?? 0;

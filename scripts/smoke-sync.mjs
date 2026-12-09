@@ -15,6 +15,14 @@ const requestUrl = async ({ url }) => {
   const u = new URL(url);
   const path = u.pathname.replace("/api/users/0", "");
   const h = { "last-modified-version": String(server.version), "zotero-api-version": "3" };
+  if (u.port === "23120") {
+    const b = structuredClone(entities[0]); b.key = "ORIGINB1"; b.data.key = b.key; b.data.title = "Origen B";
+    const list = path === "/collections" || u.searchParams.has("itemType") ? [] : [b];
+    return json(list, { ...h, "last-modified-version": "7", "total-results": String(list.length) });
+  }
+  if (path === "/items" && !u.searchParams.has("itemType") && (u.searchParams.has("since") && server.partialSince || !u.searchParams.has("since") && server.partialFull) && !(u.searchParams.get("limit") === "1" && !u.searchParams.has("start"))) {
+    return json(Number(u.searchParams.get("start") ?? 0) ? [] : server.list.slice(0, 1), { ...h, "total-results": "2" });
+  }
   if (u.searchParams.get("format") === "keys" && server.supportsKeys) {
     const keys = path === "/collections" ? collectionsList.map((c) => c.key) : server.list.map((e) => e.key);
     return { status: 200, headers: h, text: keys.join("\n"), json: null };
@@ -228,6 +236,36 @@ calls.length = 0;
   await leaves[0].view.ready;
   check("10) y la nueva carga bien", leaves[0].view.health() === "ready" && $$(".zl-items .zl-vrow", leaves[0].view.contentEl).length === 2, leaves[0].view.health());
   check("10) la barra muestra la versión", /^v\d/.test($(".zl-version", leaves[0].view.contentEl)?.textContent ?? "") || $(".zl-version", leaves[0].view.contentEl)?.textContent === "vtest", $(".zl-version", leaves[0].view.contentEl)?.textContent);
+}
+
+// 11) Mismo libraryPath y versión en dos servidores: ni caché ni índice se mezclan.
+{
+  server.version = 7; server.list = structuredClone(entities); server.delay = 0; server.down = false;
+  server.mods = new Map(server.list.map(e => [e.key, 7])); server.deleted = []; server.supportsSince = true; server.supportsDeleted = true;
+  const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
+  await p.onload(); await p.loadLibrary(false); await p.saveCache();
+  p.settings.baseUrl = "http://127.0.0.1:23120";
+  check("11) la copia de otro servidor no se acepta", await p.loadFromCache() === null);
+  const result = await p.syncLibrary();
+  check("11) la misma versión del nuevo servidor exige carga completa", result.status === "full" && p.index.items.has("ORIGINB1") && !p.index.items.has(ITEM));
+}
+
+// 12) Una descarga parcial conserva el snapshot y la fecha; una completa permite avanzar.
+{
+  const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
+  await p.onload(); await p.loadLibrary(false); await p.saveCache();
+  server.version = 8; server.list[0].data.title = "Completo 8"; server.mods.set(ITEM, 8);
+  server.partialSince = true;
+  const full = await p.syncLibrary();
+  check("12) incremental truncado usa una recarga completa válida", full.status === "full" && p.index.items.get(ITEM).title === "Completo 8");
+  const previous = p.index, date = p.lastSyncAt();
+  server.version = 9; server.list[0].data.title = "Completo 9"; server.mods.set(ITEM, 9); server.partialFull = true;
+  const failed = await p.syncLibrary();
+  check("12) no promueve una versión incompleta ni su fecha", failed.status === "failed" && p.index === previous && p.lastSyncAt() === date && p.index.libraryVersion === 8);
+  await p.saveCache();
+  server.partialSince = false; server.partialFull = false;
+  const retry = await p.syncLibrary();
+  check("12) el reintento recupera los cambios omitidos", retry.status === "incremental" && p.index.libraryVersion === 9 && p.index.items.get(ITEM).title === "Completo 9");
 }
 
 console.log(failures ? `\n${failures} comprobación(es) fallida(s)` : "\nRESULTADO: copia en disco y sincronización funcionan de principio a fin");

@@ -71,10 +71,8 @@ describe("lectura de anotaciones desde la API local", () => {
     expect(keys(raw.entities)).toEqual([]);
   });
 
-  it("si los hijos fallan, cuenta los errores y sigue cargando", async () => {
-    const raw = await src(server({ childrenFails: true }).http).fetchLibrary();
-    expect(raw.annotationErrors).toBe(1);
-    expect(raw.entities.length).toBe(base.length);
+  it("no declara completa una biblioteca si fallan las anotaciones de un adjunto", async () => {
+    await expect(src(server({ childrenFails: true }).http).fetchLibrary()).rejects.toThrow(/incompleta/);
   });
 
   it("el índice conserva la vía y las anotaciones quedan unidas al ítem", async () => {

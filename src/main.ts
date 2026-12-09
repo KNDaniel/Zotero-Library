@@ -16,7 +16,7 @@ import { CompareModal } from "./CompareModal";
 import { DataExplorerModal, ItemPickerModal } from "./DataExplorerModal";
 import { ConfirmReplaceModal, DefaultTemplatePicker } from "./DefaultTemplateModals";
 import { diagnoseConnection, renderDiagnosis, type Transport } from "./source/diagnose";
-import { LocalApiSource } from "./source/LocalApiSource";
+import { IncompleteLibraryError, LocalApiSource } from "./source/LocalApiSource";
 import { withFallback } from "./source/resilient";
 import type { RawLibrary } from "./source/ZoteroSource";
 import { itemContext, type ContextOptions } from "./template/context";
@@ -369,6 +369,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
         onProgress?.(loaded, total);
       });
       if (!this.isCurrentLibraryOperation(token)) { progress.hide(); return null; }
+      if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError("biblioteca");
       this.index = LibraryIndex.fromRaw(raw);
       this.indexSourceId = token.sourceId;
       this.loadMs = Date.now() - t0;
@@ -489,7 +490,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
     try {
       let raw: RawLibrary | null = null;
       let status: "incremental" | "full" = "full";
-      if (this.index) {
+      if (this.index?.annotationSource === "items") {
         try {
           const current = this.index.toRaw();
           const changes = await source.fetchChanges(this.index.libraryVersion, {
@@ -506,6 +507,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
       }
       if (!raw) raw = await source.fetchLibrary();
       if (!this.isCurrentLibraryOperation(token)) return done("failed");
+      if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError("biblioteca");
       this.index = LibraryIndex.fromRaw(raw);
       this.indexSourceId = token.sourceId;
       this.cacheInfo = null;

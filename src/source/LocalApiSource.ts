@@ -39,6 +39,14 @@ export const CONNECTION_HINT =
   "Comprueba que Zotero está abierto y que, en Zotero > Ajustes > Avanzado, está activada la opción " +
   "«Permitir que otras aplicaciones de este equipo se comuniquen con Zotero».";
 
+/** Una respuesta parcial nunca representa una nueva versión completa de la biblioteca. */
+export class IncompleteLibraryError extends Error {
+  constructor(public readonly resource: string) {
+    super(`La descarga está incompleta (${resource}). Se conserva la última biblioteca completa; vuelve a sincronizar.`);
+    this.name = "IncompleteLibraryError";
+  }
+}
+
 export class LocalApiSource implements ZoteroSource {
   readonly apiRoot: string;
   readonly libraryRoot: string;
@@ -180,6 +188,7 @@ export class LocalApiSource implements ZoteroSource {
     this.requests = 0;
     const startedAt = Date.now();
     const items = await this.getPaged("/items", {}, onProgress);
+    if (items.truncated) throw new IncompleteLibraryError("ítems");
     const byKey = new Map<string, ZoteroApiObject>();
     for (const e of items.data) byKey.set(e.key, e);
 
@@ -192,10 +201,12 @@ export class LocalApiSource implements ZoteroSource {
       // Vía B: filtrar por tipo de ítem.
       try {
         const filtered = await this.getPaged("/items", { itemType: "annotation" });
+        if (filtered.truncated) throw new IncompleteLibraryError("anotaciones");
         for (const e of filtered.data.filter(isAnnotation)) byKey.set(e.key, e);
         if (filtered.data.some(isAnnotation)) annotationSource = "itemType-filter";
-      } catch {
-        // se prueba la siguiente vía
+      } catch (error) {
+        if (error instanceof IncompleteLibraryError) throw error;
+        // Un endpoint alternativo no soportado puede resolverse por los hijos.
       }
 
       // Vía C: pedir los hijos de cada adjunto que admite anotaciones.
@@ -210,6 +221,7 @@ export class LocalApiSource implements ZoteroSource {
             chunk.map(async (a) => {
               try {
                 const children = await this.getPaged(`/items/${a.key}/children`);
+                if (children.truncated) throw new IncompleteLibraryError("anotaciones del adjunto");
                 for (const e of children.data.filter(isAnnotation)) byKey.set(e.key, e);
               } catch {
                 annotationErrors++;
@@ -223,7 +235,9 @@ export class LocalApiSource implements ZoteroSource {
       }
     }
 
+    if (annotationErrors) throw new IncompleteLibraryError("anotaciones de adjuntos");
     const collections = await this.getPaged("/collections");
+    if (collections.truncated) throw new IncompleteLibraryError("colecciones");
     return {
       entities: [...byKey.values()],
       collections: collections.data,
@@ -263,7 +277,9 @@ export class LocalApiSource implements ZoteroSource {
    */
   async fetchChanges(since: number, known?: { items: Set<string>; collections: Set<string> }): Promise<Changes> {
     const items = await this.getPaged("/items", { since, includeTrashed: 1 });
+    if (items.truncated) throw new IncompleteLibraryError("cambios de ítems");
     const collections = await this.getPaged("/collections", { since });
+    if (collections.truncated) throw new IncompleteLibraryError("cambios de colecciones");
     const res = await this.get("/deleted", { since });
     let deleted: Changes["deleted"] = null;
     if (res.status >= 200 && res.status < 300 && res.json && typeof res.json === "object") {

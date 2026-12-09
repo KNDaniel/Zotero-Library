@@ -234,3 +234,27 @@ describe("orden de lectura con empates de sortIndex", () => {
     expect(idx.annotationsOf("ITEMAAAA").map((a) => a.key)).toEqual(["NEWNEWNE", "OLDOLDOL"]);
   });
 });
+
+
+describe("integridad de las descargas", () => {
+  const source = (resource: string) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http: async ({ url }) => {
+    const u = new URL(url);
+    const partial = resource === "items" && u.pathname.endsWith("/items") && !u.searchParams.has("itemType") ||
+      resource === "collections" && u.pathname.endsWith("/collections") ||
+      resource === "filter" && u.searchParams.has("itemType") || resource === "children" && u.pathname.endsWith("/children");
+    if (partial) {
+      const entity = resource === "collections" ? collection("COLAAA01", "A") : resource === "filter" || resource === "children" ? annotation("ANNAAA01", "ATTAAA01") : item("ITEMAAA1");
+      return resp(Number(u.searchParams.get("start") ?? 0) === 0 ? [entity] : [], { "total-results": "2", "last-modified-version": "8" });
+    }
+    if (u.pathname.endsWith("/deleted")) return resp({ items: [], collections: [] });
+    if (u.pathname.endsWith("/collections") || u.searchParams.has("itemType") || u.pathname.endsWith("/children")) return resp([], { "total-results": "0", "last-modified-version": "8" });
+    const list = [item("ITEMAAA1"), attachment("ATTAAA01", "ITEMAAA1"), ...(resource === "items" || resource === "collections" ? [annotation("ANNAAA01", "ATTAAA01")] : [])];
+    return resp(list, { "total-results": String(list.length), "last-modified-version": "8" });
+  } });
+  it.each(["items", "collections", "filter", "children"])("no declara completa una carga truncada de %s", async resource => {
+    await expect(source(resource).fetchLibrary()).rejects.toThrow(/incompleta/);
+  });
+  it.each(["items", "collections"])("rechaza cambios truncados de %s", async resource => {
+    await expect(source(resource).fetchChanges(7)).rejects.toThrow(/incompleta/);
+  });
+});

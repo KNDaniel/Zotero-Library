@@ -179,3 +179,14 @@ describe("identidad de la copia en disco", () => {
     expect(await unpackCache(bytes)).toBeNull();
   });
 });
+
+it.each([{ truncated: true }, { annotationErrors: 1 }])("no restaura un snapshot parcial %j", async partial => {
+  const bytes = await packCache({ ...raw(), ...partial }, { savedAt: 1, libraryPath: "users/0", sourceId: "http://127.0.0.1:23119/api/users/0", plugin: "0.9.12" });
+  expect(await unpackCache(bytes)).toBeNull();
+});
+
+it("conserva una procedencia desconocida sin declarar ausencia de anotaciones", () => {
+  const index = LibraryIndex.fromRaw({ ...raw(), annotationSource: undefined });
+  expect(index.annotations.size).toBe(2);
+  expect(index.toRaw().annotationSource).toBe("unknown");
+});

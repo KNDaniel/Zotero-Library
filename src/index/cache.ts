@@ -29,6 +29,7 @@ export async function unpackCache(data: ArrayBuffer | Uint8Array): Promise<{ met
     const text = (await gunzipAsync(Buffer.from(data as ArrayBuffer))).toString("utf8");
     const parsed = JSON.parse(text) as { meta?: CacheMeta; raw?: RawLibrary };
     if (parsed?.meta?.schema !== CACHE_SCHEMA || !Array.isArray(parsed.raw?.entities) || !Array.isArray(parsed.raw?.collections)) return null;
+    if (parsed.raw.truncated !== false || parsed.raw.annotationErrors) return null;
     const meta = parsed.meta;
     if (typeof meta.sourceId !== "string" || !meta.sourceId || typeof meta.libraryPath !== "string" || !meta.libraryPath ||
       typeof meta.plugin !== "string" || !meta.plugin || !Number.isFinite(meta.savedAt) || meta.savedAt < 0) return null;
