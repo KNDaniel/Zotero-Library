@@ -1,4 +1,4 @@
-import type { LibraryOperationToken } from "../source/identity";
+import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
 import { attachmentFilePath } from "../template/context";
 import { Floating } from "./floating";
@@ -82,6 +82,8 @@ export class ZoteroLibraryView extends ItemView {
   private status!: HTMLElement;
   private syncing = false;
   private sourceEpoch = 0;
+  private resultsRevision = 0;
+  private closed = true;
   private unsubscribeSource: (() => void) | null = null;
   /** Cómo se abrió la biblioteca; se mantiene a la vista junto al estado de la sincronización */
   private refreshes = 0;
@@ -130,9 +132,13 @@ export class ZoteroLibraryView extends ItemView {
 
   async onOpen(): Promise<void> {
     trace.log("vista: onOpen empieza");
+    this.closed = false;
+    this.sourceEpoch++;
+    this.resultsRevision++;
     this.unsubscribeSource?.();
     this.unsubscribeSource = this.host.onLibraryInvalidated(() => {
       this.sourceEpoch++;
+      this.resultsRevision++;
       this.syncing = false;
       window.clearTimeout(this.resultsTimer);
       this.index = null;
@@ -167,7 +173,9 @@ export class ZoteroLibraryView extends ItemView {
 
     // onOpen debe volver enseguida: Obsidian no muestra la vista hasta que termina.
     // La carga (que puede tardar decenas de segundos la primera vez) va aparte.
+    const epoch = this.sourceEpoch;
     this.ready = this.openLibrary().catch((e: unknown) => {
+      if (this.closed || epoch !== this.sourceEpoch) return;
       this.phase = "failed";
       trace.error("abrir la vista", e);
       this.message(`No se pudo abrir la vista: ${(e as Error)?.message ?? e}\nMira «Mostrar el registro de diagnóstico de Zotero Library» en la paleta de comandos.`);
@@ -176,7 +184,9 @@ export class ZoteroLibraryView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.closed = true;
     this.sourceEpoch++;
+    this.resultsRevision++;
     this.unsubscribeSource?.();
     this.unsubscribeSource = null;
     Floating.sweep(this.contentEl);
@@ -423,7 +433,8 @@ export class ZoteroLibraryView extends ItemView {
 
   private scheduleResults(d: Derived): void {
     window.clearTimeout(this.resultsTimer);
-    this.resultsTimer = window.setTimeout(() => void this.renderResults(d), 80);
+    const revision = ++this.resultsRevision;
+    this.resultsTimer = window.setTimeout(() => void this.renderResults(d, revision), 80);
   }
 
   private scheduleSave(): void {
@@ -460,8 +471,8 @@ export class ZoteroLibraryView extends ItemView {
   }
 
   /** Adopta el formato de fila elegido (con el motor y las plantillas de ahora) y redibuja la lista si cambió. */
-  private syncRowFormat(engine: TemplateEngine, templates: Map<string, string>, opts: ContextOptions): void {
-    const r = resolveRowFormat(this.state.rowFormat, this.host.settings.defaultRowFormat, templates);
+  private syncRowFormat(engine: TemplateEngine, templates: Map<string, string>, opts: ContextOptions, rowFormat: string, defaultRowFormat: string): void {
+    const r = resolveRowFormat(rowFormat, defaultRowFormat, templates);
     if (r.missing && this.rowError !== `missing:${r.missing}`) {
       this.rowError = `missing:${r.missing}`;
       new Notice(`No encuentro el formato de fila «${r.missing}»: se usa «Autor (Año) — Título».`, 6000);
@@ -476,39 +487,51 @@ export class ZoteroLibraryView extends ItemView {
   }
 
   /** Dibuja el panel de resultados con las plantillas de renderizado. */
-  async renderResults(d: Derived): Promise<void> {
-    if (!this.results || !this.index) return;
+  async renderResults(d: Derived, revision = ++this.resultsRevision): Promise<void> {
+    if (this.closed || !this.results || !this.index || revision !== this.resultsRevision) return;
+    const epoch = this.sourceEpoch, index = this.index, results = this.results;
+    let token: LibraryOperationToken | undefined;
+    const isCurrent = () => !this.closed && revision === this.resultsRevision && epoch === this.sourceEpoch && index === this.index && results === this.results && (!token || this.host.isCurrentLibraryOperation(token));
     try {
+      token = this.host.captureLibraryOperation();
+      const state = structuredClone(this.state);
       const r0 = Date.now();
-      await this.results.update(d, this.state, await this.makeRenderer(d, this.index));
+      const renderer = await this.makeRenderer(d, index, state, isCurrent);
+      if (!isCurrent()) return;
+      await results.update(d, state, renderer);
+      if (!isCurrent()) return;
       const took = Date.now() - r0;
-      if (took > 500 || d.selectedItems.length) trace.log(`vista: resultados dibujados en ${took} ms (${this.results.renderedCards} tarjetas, ${this.results.cachedCards} reutilizadas, modo ${this.state.mode}, orden ${this.state.mode === "item" ? this.state.itemSort.key : this.state.annotationSort.key}, agrupación ${this.state.mode === "item" ? this.state.itemGroup : this.state.annotationGroup}; derive ${this.lastDeriveMs.toFixed(0)} ms)`);
+      if (took > 500 || d.selectedItems.length) trace.log(`vista: resultados dibujados en ${took} ms (${results.renderedCards} tarjetas, ${results.cachedCards} reutilizadas, modo ${state.mode}, orden ${state.mode === "item" ? state.itemSort.key : state.annotationSort.key}, agrupación ${state.mode === "item" ? state.itemGroup : state.annotationGroup}; derive ${this.lastDeriveMs.toFixed(0)} ms)`);
     } catch (e) {
+      if (!isCurrent()) return;
       trace.error("renderResults", e);
       new Notice(`No se pudieron mostrar los resultados: ${(e as Error).message}`, 8000);
       console.error("[zotero-library]", e);
     }
   }
 
-  private async makeRenderer(d: Derived, index: LibraryIndex): Promise<CardRenderer> {
+  private async makeRenderer(d: Derived, index: LibraryIndex, state: Readonly<ViewState>, isCurrent: () => boolean): Promise<CardRenderer> {
+    const settings = { ...this.host.settings };
     const { engine, templates } = await this.host.createEngine();
-    const settings = this.host.settings;
-    const itemName = this.state.renderItemTemplate || settings.defaultItemRender;
-    const annName = this.state.renderAnnotationTemplate || settings.defaultAnnotationRender;
+    if (!isCurrent()) throw new LibraryOperationInvalidatedError();
+    const itemName = state.renderItemTemplate || settings.defaultItemRender;
+    const annName = state.renderAnnotationTemplate || settings.defaultAnnotationRender;
     const itemSource = (itemName && templates.get(itemName)) || DEFAULT_ITEM_RENDER;
     const annSource = (annName && templates.get(annName)) || DEFAULT_ANNOTATION_RENDER;
-    const opts = this.host.contextOptions(engine);
-    this.syncRowFormat(engine, templates, opts);
+    const opts = { ...this.host.contextOptions(engine), dataDir: settings.zoteroDataDir, imagesFolder: settings.imagesFolder, imageNameTemplate: settings.imageNameTemplate };
+    this.syncRowFormat(engine, templates, opts, state.rowFormat, settings.defaultRowFormat);
     // Con la misma firma una tarjeta de anotación dibujada vale otra vez; si cambia algo que la afecta, se vuelve a dibujar.
     if (!this.indexIds.has(index)) this.indexIds.set(index, this.nextIndexId++);
     const signature = [this.indexIds.get(index), hashText([...templates].map(([k, v]) => `${k}\u0001${v}`).join("\u0000")), annName, settings.imagesFolder, settings.imageNameTemplate, settings.zoteroDataDir].join("\u0002");
 
     const draw = async (body: HTMLElement, make: () => { md: string; images: PreviewImage[] }): Promise<void> => {
+      if (!isCurrent()) return;
       try {
         const { md, images } = make();
         body.empty();
         await MarkdownRenderer.render(this.app, previewImages(stripFrontmatter(md), images), body, "", this);
       } catch (e) {
+        if (!isCurrent()) return;
         body.empty();
         body.createDiv({ cls: "zl-error", text: `Error en la plantilla: ${(e as Error).message}` });
       }

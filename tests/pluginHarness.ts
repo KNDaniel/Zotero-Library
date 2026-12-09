@@ -40,7 +40,7 @@ export function pluginHarness(http: HttpClient = libraryHttp) {
   const app = { vault: { adapter, configDir: ".obsidian", getRoot: () => root, getAbstractFileByPath: () => null, createFolder: async () => {}, create: async (path: string, text: string) => { notes.push({ path, text }); return Object.assign(Object.create(TFile.prototype) as TFile, { path, extension: "md" }); } },
     workspace: { getLeavesOfType: () => [], getActiveFile: () => null, getLastOpenFiles: () => [], getLeaf: () => ({ openFile: async () => {} }) } } as unknown as App;
   const plugin = new ZoteroLibraryPlugin(app, { id: "zotero-library", version: "0.9.12", dir: ".obsidian/plugins/zotero-library" } as PluginManifest);
-  plugin.settings = { ...defaultSettings(), useDiskCache: true, templatesFolder: "" };
+  plugin.settings = { ...defaultSettings(), zoteroDataDir: "C:/ZoteroSynthetic", useDiskCache: true, templatesFolder: "" };
   plugin.createSource = () => new LocalApiSource({ ...plugin.settings, http });
   return { plugin, app, adapter, disk, writes, notes };
 }

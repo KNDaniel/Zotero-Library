@@ -2,7 +2,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { JSDOM } from "jsdom";
 vi.mock("obsidian", async () => (await import("./obsidianStub")).mockObsidian());
-import { deferred, libraryHttp, pluginHarness } from "./pluginHarness";
+import { deferred, libraryHttp, pluginHarness, reply } from "./pluginHarness";
+import { item, attachment, annotation } from "./fixtures";
+import { noticeState } from "./obsidianStub";
 import { installObsidianDom } from "./obsidianDom";
 import { ZoteroLibraryView } from "../src/ui/ZoteroLibraryView";
 import { ZoteroLibrarySettingTab } from "../src/settings/SettingTab";
@@ -75,4 +77,74 @@ it("recupera paneles si el comando de carga ya dejó el host al día", async () 
   sync(view);
   await vi.waitFor(() => expect(view.health()).toBe("ready"));
   expect(view.contentEl.querySelectorAll(".zl-items, .zl-tags, .zl-results")).toHaveLength(3);
+});
+
+
+async function controlledView() {
+  const data = [item("FIRST001", { title: "Libro inicial" }), item("SECOND01", { title: "Libro segundo" }), attachment("ATTAAA01", "FIRST001"), annotation("ANNAAA01", "ATTAAA01", { annotationText: "Anotación real" })];
+  const h = pluginHarness(async ({ url }) => reply(new URL(url).pathname.endsWith("/collections") ? [] : data));
+  h.plugin.settings.useDiskCache = false;
+  const view = await mount(h);
+  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-results-body")?.textContent).toContain("Selecciona"));
+  const engine = await h.plugin.createEngine();
+  const gates: Array<ReturnType<typeof deferred<typeof engine>>> = [];
+  h.plugin.createEngine = () => { const gate = deferred<typeof engine>(); gates.push(gate); return gate.promise; };
+  const renders: Promise<void>[] = [];
+  const render = view.renderResults.bind(view);
+  view.renderResults = (...args: Parameters<typeof render>) => { const promise = render(...args); renders.push(promise); return promise; };
+  const pick = (title: string) => [...view.contentEl.querySelectorAll(".zl-items .zl-item-row")].find(e => e.textContent?.includes(title))!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  const start = async () => { pick("Libro inicial"); await vi.waitFor(() => expect(gates.length).toBe(1)); };
+  const second = async () => { pick("Libro inicial"); pick("Libro segundo"); await vi.waitFor(() => expect(gates.length).toBe(2)); };
+  return { ...h, view, engine, gates, renders, pick, start, second, body: view.contentEl.querySelector<HTMLElement>(".zl-results-body")! };
+}
+
+describe("adopción de resultados asíncronos", () => {
+  it("mantiene la última selección aunque termine primero la lectura más reciente", async () => {
+    const h = await controlledView(); await h.start(); await h.second();
+    h.gates[1].resolve(h.engine); await h.renders[1];
+    expect(h.body.textContent).toContain("Libro segundo");
+    h.gates[0].resolve(h.engine); await h.renders[0];
+    expect(h.body.textContent).toContain("Libro segundo"); expect(h.body.textContent).not.toContain("Libro inicial");
+    h.plugin.createEngine = async () => h.engine;
+    const note = [...h.view.contentEl.querySelectorAll(".zl-output button")].find(e => e.textContent === "Nueva nota")!;
+    note.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(h.notes).toHaveLength(1));
+    expect(h.notes[0].text).toContain("Libro segundo"); expect(h.notes[0].text).not.toContain("Libro inicial");
+  });
+  it("no mezcla el estado actual de modo y búsqueda con datos derivados anteriores", async () => {
+    const h = await controlledView(); await h.start();
+    const query = h.view.contentEl.querySelector<HTMLInputElement>(".zl-content-search input")!;
+    query.value = "inexistente"; query.dispatchEvent(new window.Event("input", { bubbles: true }));
+    [...h.view.contentEl.querySelectorAll(".zl-results .zl-panel-head button")].find(e => e.textContent === "Anotaciones")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(h.gates.length).toBe(2));
+    h.gates[1].resolve(h.engine); await h.renders[1];
+    expect(h.body.querySelectorAll(".zl-card")).toHaveLength(0);
+    h.gates[0].resolve(h.engine); await h.renders[0];
+    expect(h.body.querySelectorAll(".zl-card")).toHaveLength(0);
+    expect(h.body.textContent).toContain("Ninguna anotación coincide");
+  });
+  it("no pinta ni repuebla resultados después de cerrar la vista", async () => {
+    const h = await controlledView(); await h.start();
+    const before = h.body.innerHTML;
+    await h.view.onClose();
+    h.gates[0].resolve(h.engine); await h.renders[0];
+    expect(h.body.innerHTML).toBe(before);
+  });
+  it("no anuncia errores de una lectura de plantilla que ya caducó", async () => {
+    const h = await controlledView(); await h.start(); await h.second();
+    h.gates[1].resolve(h.engine); await h.renders[1];
+    const before = noticeState.length;
+    h.gates[0].reject(new Error("lectura obsoleta")); await h.renders[0];
+    expect(noticeState.slice(before).some(message => message.includes("lectura obsoleta"))).toBe(false);
+    expect(h.body.textContent).toContain("Libro segundo");
+  });
+  it("invalida el dibujo anterior desde que se pide otro, antes de su debounce", async () => {
+    const h = await controlledView(); await h.start();
+    h.pick("Libro inicial"); h.pick("Libro segundo");
+    h.gates[0].resolve(h.engine); await h.renders[0];
+    expect(h.body.textContent).not.toContain("Libro inicial");
+    await vi.waitFor(() => expect(h.gates.length).toBe(2));
+    h.gates[1].resolve(h.engine); await h.renders[1];
+    expect(h.body.textContent).toContain("Libro segundo");
+  });
 });

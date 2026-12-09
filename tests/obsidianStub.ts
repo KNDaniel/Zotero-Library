@@ -1,4 +1,5 @@
 export const modalState = { opened: [] as Array<{ closed: boolean }> };
+export const noticeState: string[] = [];
 export async function mockObsidian() {
   const moment = (await import("moment")).default;
   class Modal {
@@ -33,7 +34,7 @@ export async function mockObsidian() {
       constructor(public leaf: { app: unknown }) { this.app = leaf.app; }
       registerDomEvent(el: EventTarget, type: string, listener: EventListener) { el.addEventListener(type, listener); }
     },
-    Notice: class { setMessage() {} hide() {} },
+    Notice: class { constructor(message: unknown) { noticeState.push(String(message)); } setMessage() {} hide() {} },
     Platform: { isWin: true }, Menu: class {},
     MarkdownRenderer: { render: async (_app: unknown, md: string, body: HTMLElement) => { body.textContent = md; } },
     normalizePath: (path: string) => path.replace(/\\/g, "/"),
