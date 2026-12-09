@@ -31,6 +31,7 @@ export async function mockObsidian() {
     ItemView: class {
       app: unknown; contentEl = document.createElement("div");
       constructor(public leaf: { app: unknown }) { this.app = leaf.app; }
+      registerDomEvent(el: EventTarget, type: string, listener: EventListener) { el.addEventListener(type, listener); }
     },
     Notice: class { setMessage() {} hide() {} },
     Platform: { isWin: true }, Menu: class {},

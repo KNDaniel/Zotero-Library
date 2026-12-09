@@ -285,17 +285,29 @@ export class ZoteroLibraryView extends ItemView {
     try {
       const r = await this.host.syncLibrary();
       if (epoch !== this.sourceEpoch) return;
-      if (r.status === "incremental" || r.status === "full") {
-        if (r.index) {
-          // Mantén los paneles montados: conservan scroll, secciones plegadas y
-          // estado local. Sus hosts consultan this.index para usar el índice actual.
-          this.index = r.index;
+      if (r.status === "incremental" || r.status === "full" || r.status === "unchanged") {
+        if (!r.index) {
+          this.phase = "failed";
+          this.setStatus("No se pudo sincronizar: no hay una biblioteca disponible.");
+          return;
+        }
+        const missingPanels = !this.items || !this.tags || !this.results;
+        const changedIndex = this.index !== r.index;
+        this.index = r.index;
+        if (missingPanels) {
+          this.layout.empty();
+          Floating.sweep();
+          this.showIndex(r.index);
+          this.setOrigin("zotero", r.ms);
+        } else if (r.status !== "unchanged" || changedIndex) {
+          // Los paneles montados conservan sus flotantes, scroll y estado local.
           this.rowCache.clear();
           this.refresh();
         }
-        this.setStatus("Sincronizado", `${r.status === "incremental" ? "Cambios aplicados" : "Biblioteca recargada"} en ${r.ms} ms · ${this.lastSyncText() ?? ""}`);
-      } else if (r.status === "unchanged") {
-        this.setStatus("Sincronizado", `Al día (${r.ms} ms) · ${this.lastSyncText() ?? ""}`);
+        this.phase = "ready";
+        this.setStatus("Sincronizado", r.status === "unchanged"
+          ? `Al día (${r.ms} ms) · ${this.lastSyncText() ?? ""}`
+          : `${r.status === "incremental" ? "Cambios aplicados" : "Biblioteca recargada"} en ${r.ms} ms · ${this.lastSyncText() ?? ""}`);
       } else if (r.status === "offline") {
         this.setStatus(this.lastSyncText() ?? "Sin sincronizar todavía", "Zotero no responde: se muestran los datos guardados");
       } else {

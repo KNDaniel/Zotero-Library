@@ -268,5 +268,24 @@ calls.length = 0;
   check("12) el reintento recupera los cambios omitidos", retry.status === "incremental" && p.index.libraryVersion === 9 && p.index.items.get(ITEM).title === "Completo 9");
 }
 
+// 13) La misma vista recupera paneles tras un arranque offline.
+{
+  disk.clear(); server.down = true;
+  const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
+  await p.onload();
+  const view = p.views["zotero-library-view"]({ app });
+  await view.open(document.body); await view.ready;
+  check("13) el arranque fallido no tiene paneles", view.health() === "failed" && !view.contentEl.querySelector(".zl-items"));
+  server.down = false;
+  click(view.contentEl.querySelector(".zl-topbar .zl-btn"));
+  await waitUntil(() => view.health() === "ready");
+  check("13) sincronizar recupera los tres paneles sin recrear la vista", view.health() === "ready" && view.contentEl.querySelectorAll(".zl-items, .zl-tags, .zl-results").length === 3);
+  const items = view.contentEl.querySelector(".zl-items");
+  click(view.contentEl.querySelector(".zl-topbar .zl-btn"));
+  await waitUntil(() => view.contentEl.querySelector(".zl-status").textContent === "Sincronizado");
+  check("13) la siguiente sincronización conserva las instancias", !!items && items === view.contentEl.querySelector(".zl-items"));
+  await view.close();
+}
+
 console.log(failures ? `\n${failures} comprobación(es) fallida(s)` : "\nRESULTADO: copia en disco y sincronización funcionan de principio a fin");
 process.exit(failures ? 1 : 0);
