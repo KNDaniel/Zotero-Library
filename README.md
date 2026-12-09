@@ -1,6 +1,6 @@
 # Zotero Library para Obsidian
 
-Plugin de escritorio para explorar una biblioteca de Zotero desde Obsidian, filtrar ítems y anotaciones, y generar notas o texto mediante plantillas Nunjucks. Base de desarrollo: **0.9.12 local con los cambios actuales incorporados**. Esta carpeta contiene una sola fuente de continuación; no presupone que sea idéntica al release publicado.
+Plugin de escritorio para explorar una biblioteca de Zotero desde Obsidian, filtrar ítems y anotaciones, y generar notas o texto mediante plantillas Nunjucks. Candidato local de estabilización: **0.9.13**, derivado de la base 0.9.12 local. Aún no publicado. Esta carpeta contiene una sola fuente de continuación; no presupone que sea idéntica al release publicado.
 
 ## Funciones
 

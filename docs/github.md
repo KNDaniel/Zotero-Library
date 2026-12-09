@@ -2,7 +2,7 @@
 
 ## Estado de la incorporación
 
-El destino de los metadatos es [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library), un repositorio privado. Su `main` contiene el README inicial; Git local conserva ese historial como padre de la rama `chore/github-readiness`. La fuente del plugin corresponde a la base local 0.9.12 y sus cambios actuales, no a un release que se dé por equivalente.
+El destino de los metadatos es [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library), un repositorio privado. Su `main` contiene el README inicial; Git local conserva ese historial como padre de la rama `chore/github-readiness`. La rama `fix/stabilization` continúa desde esa preparación y contiene el candidato local 0.9.13, derivado de 0.9.12 local; no se ha subido ni publicado.
 
 La preparación incluye fuente, fixtures sintéticos, documentación, licencias, normas de contribución y workflow. `node_modules/`, `.pnpm-store/`, `main.js`, `dist/`, cachés, registros y configuración de bóvedas quedan fuera de Git. La captura incluida conserva la autorización documentada en el README.
 
@@ -13,6 +13,8 @@ Revisa primero `git status`, `git diff --stat origin/main...HEAD` y el destino d
 ```powershell
 git push -u origin chore/github-readiness
 ```
+
+Para subir también las correcciones, revisa y sube `fix/stabilization` con autorización. Incluye la preparación de GitHub como ancestro; puede revisarse en un único PR hacia `main` o después de integrar primero la preparación.
 
 Abre un PR hacia `main` y espera los resultados remotos. No uses `push --force` ni reemplaces el commit inicial. Este push incorpora código para desarrollo; no crea un tag ni un release.
 

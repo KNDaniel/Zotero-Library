@@ -71,6 +71,14 @@ Esta entrega contiene una sola copia del código actual y sus documentos. `node_
 
 Git local continúa desde el commit inicial de `KNDaniel/Zotero-Library`; la rama `chore/github-readiness` prepara la incorporación de esta fuente sin reemplazar ese historial. Los archivos generados siguen excluidos de Git. Consulta [la guía de GitHub](github.md) y [CONTRIBUTING.md](../CONTRIBUTING.md) para subir la rama, revisar el PR y continuar cada corrección.
 
+La estabilización continúa en `fix/stabilization`, basada en `chore/github-readiness`; el candidato local es 0.9.13. Ambas ramas conservan el padre inicial y siguen pendientes de subida y CI remoto.
+
 El [plan activo](superpowers/plans/2026-12-09-estabilizacion.md) distingue preparación, correcciones pendientes y publicación. Mantén sus casillas acordes con las verificaciones y actualiza las especificaciones solo cuando el comportamiento esté implementado. No acumules informes de sesiones como documentación permanente.
 
 En la revisión de Obsidian aplica las [guías oficiales de plugins](https://docs.obsidian.md/plugins/releasing/guidelines): APIs públicas de `this.app`, recursos vinculados al ciclo de vida, DOM seguro, estilos compatibles con temas y operaciones de vault adecuadas. La preparación del repositorio no certifica por sí sola la conformidad completa del plugin.
+
+## Regresiones de estabilización
+
+`tests/librarySession.test.ts` ejercita el plugin y la fuente reales con transporte y vault en memoria. `tests/viewIntegration.test.ts` monta la vista y los paneles reales con el límite de Obsidian simulado y promesas controladas. Las pruebas de paneles comprueban selección de campos por ID, cambios de índice y menús abiertos. Los smoke de sincronización y vista repiten recuperaciones y cambios de datos sobre `main.js` compilado.
+
+Ninguno de esos adaptadores certifica la apariencia o el ciclo de vida de una instalación real. La matriz vigente se conserva en [la lista de publicación](lista-release.md).

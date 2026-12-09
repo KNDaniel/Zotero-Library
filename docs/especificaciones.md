@@ -2,7 +2,7 @@
 
 ## Base y alcance
 
-La fuente de continuación es **0.9.12 local con todos los cambios actuales**, incluidos los ajustes de interfaz confirmados el 9 de diciembre de 2026. `package.json` y `manifest.json` mantienen 0.9.12; no se ha creado ni publicado una versión nueva.
+La fuente de continuación es el **candidato local 0.9.13**, derivado de 0.9.12 local con sus cambios de desarrollo. Paquete y manifiesto coinciden; el candidato todavía no está publicado.
 
 El producto es un plugin de escritorio para explorar ítems, colecciones, etiquetas y anotaciones de Zotero en Obsidian y generar salidas mediante plantillas Nunjucks. El código de `src/` y sus pruebas definen los contratos concretos; esta especificación consolida los requisitos vigentes.
 
@@ -45,20 +45,17 @@ La caché opcional contiene datos bibliográficos y vive en la carpeta del plugi
 
 Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas privadas, cachés, registros ni configuraciones personales a esta carpeta o a bóvedas sintéticas.
 
-## Pendientes de continuación
+## Contratos de estabilización implementados
 
-El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) define las correcciones propuestas. Los siguientes defectos de la fuente actual tienen reproducciones sintéticas y permanecen pendientes de implementación:
+- La identidad es el origen normalizado (esquema, host y puerto) más la ruta de biblioteca. `localhost` y `127.0.0.1` siguen siendo orígenes distintos. La caché de esquema 2 exige esa identidad y datos completos; las copias antiguas se descartan sin atribuirles un servidor.
+- Cambiar identidad o política remota invalida la generación. Cargas, sincronizaciones, cachés, diálogos y salidas capturan fuente y generación; las operaciones caducadas no adoptan datos ni empiezan efectos nuevos. Las escrituras ya iniciadas pueden terminar y se advierte de posibles efectos parciales.
+- La vista retira los datos anteriores y pide sincronizar. Una sincronización completa, incremental o sin cambios con índice válido monta los paneles ausentes o actualiza los existentes sin duplicarlos.
+- El último snapshot completo conserva su versión y fecha de éxito si fallan tanto el incremental como la recarga. La procedencia de anotaciones sobrevive al índice y a la caché. Las vías `itemType-filter`, `children`, `none` y `unknown` usan recarga completa cuando sube la versión; `unknown` identifica metadata ausente.
+- Las sugerencias tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
+- Cada petición de resultados captura estado, índice y revisión antes de esperar al motor. Una petición nueva, la invalidación o el cierre impiden pintar resultados o errores antiguos.
+- El menú de seleccionados abierto usa el mismo estado derivado que su contador; actualiza títulos y bajas sin reemplazar el flotante ni su input. En modo O, el contador de etiqueta es el total propio, no el de la unión.
 
-1. La caché y el índice no distinguen completamente el servidor de origen; una versión idéntica puede conservar datos de otro servidor.
-2. La sincronización incremental descarta el indicador de truncamiento y puede guardar una versión nueva sin todos sus cambios.
-3. Elegir determinadas etiquetas traducidas de campos pierde su identificador canónico y deja el filtro sin coincidencias.
-4. Una sincronización después de un fallo inicial puede anunciar éxito sin montar los paneles ausentes.
-5. Una preparación antigua del motor de plantillas puede terminar tarde y sustituir los resultados de una selección más reciente.
-6. El menú de seleccionados abierto puede conservar filas anteriores a la sincronización. La ayuda de contadores en modo O también debe ajustarse a su significado actual.
-
-La preparación de desarrollo añade el comando agregado de smoke y su ejecución en el archivo de CI; la ejecución remota se comprobará después de subir la rama.
-
-Continúan abiertas la comprobación visual en Obsidian con condiciones largas, flotantes y temas claro/oscuro, y la reproducción de «Encontrar local» con rutas relativas a la carpeta base de adjuntos enlazados. Antes de publicar se debe elegir la siguiente versión, instalar el candidato en una bóveda sintética y completar [la lista de publicación](lista-release.md). Los mocks no sustituyen la revisión visual ni certifican el estado de GitHub o la revisión comunitaria.
+El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) registra los pasos comprobados. Continúan abiertas las puertas de instalación y revisión visual en Obsidian, la reproducción separada de rutas relativas y la verificación remota de GitHub donde la matriz indique pendiente. No se amplía el soporte de rutas relativas en este candidato.
 
 ## Verificación de esta copia
 
@@ -69,9 +66,9 @@ Verificación local del 9 de diciembre de 2026, en Windows con Node.js 26.13.1 y
 | Control | Resultado |
 | --- | --- |
 | Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 477 pruebas en 31 archivos |
+| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 527 pruebas en 34 archivos |
 | Compilación de producción | Correcta |
 | Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
-| Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.12 |
+| Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |
 
-Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La validación visual en Obsidian y el caso pendiente de «Encontrar local» permanecen abiertos.
+La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La validación visual en Obsidian y el caso pendiente de «Encontrar local» permanecen abiertos.

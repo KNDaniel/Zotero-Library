@@ -4,14 +4,14 @@ Plugin de escritorio de Obsidian (`zotero-library`), escrito en TypeScript y emp
 
 ## Fuente de verdad
 
-- Base de continuación: 0.9.12 local, con los cambios actuales incluidos; no equivale necesariamente al artefacto publicado con ese número.
+- Base de continuación: candidato 0.9.13, derivado de 0.9.12 local con los cambios de desarrollo incluidos; todavía no publicado.
 - Comportamiento y contratos: [docs/especificaciones.md](docs/especificaciones.md).
 - Código y tipos: `src/`; ajustes: `src/settings.ts` y `src/settings/SettingTab.ts`.
 - Contexto de plantillas: `src/template/context.ts`; plantillas incluidas: `src/template/defaults.ts`.
 - Comandos y dependencias: `package.json`, `pnpm-lock.yaml` y `pnpm-workspace.yaml`.
 - Guías: [usuario](docs/guia-usuario.md), [desarrollo](docs/desarrollo.md), [publicación](docs/lista-release.md).
 - Restricciones de calidad: [CONSTRAINTS.md](CONSTRAINTS.md). No uses informes antiguos como estado vigente.
-- Correcciones propuestas: [plan de estabilización](docs/superpowers/plans/2026-12-09-estabilizacion.md) y su diseño enlazado. Un paso pendiente del plan no describe comportamiento implementado.
+- Estabilización: [plan de estabilización](docs/superpowers/plans/2026-12-09-estabilizacion.md) y su diseño enlazado. Un paso pendiente del plan no describe comportamiento implementado.
 - Colaboración y GitHub: [CONTRIBUTING.md](CONTRIBUTING.md) y [continuidad del repositorio](docs/github.md).
 
 ## Reglas de trabajo

@@ -1,6 +1,6 @@
 # Guía de usuario
 
-Esta guía describe la base de desarrollo local 0.9.12 con sus cambios actuales. El plugin es de escritorio y lee la biblioteca mediante la API local de Zotero.
+Esta guía describe el candidato local 0.9.13, todavía no publicado. El plugin es de escritorio y lee la biblioteca mediante la API local de Zotero.
 
 ## Requisitos y conexión
 
@@ -11,6 +11,8 @@ Esta guía describe la base de desarrollo local 0.9.12 con sus cambios actuales.
    - **Biblioteca**: `users/0` para la personal o `groups/<id>` para un grupo.
    - **Carpeta de datos de Zotero**: la que contiene `storage/` y `cache/`; el plugin consulta la existencia de algunos adjuntos e imágenes, y solo lee PNG de `cache/library/` al copiarlos al vault durante una salida.
 4. Pulsa **Probar conexión** o ejecuta **Probar conexión con Zotero** desde la paleta.
+
+Al cambiar el servidor, la biblioteca o el permiso remoto se retiran los datos anteriores y se cancelan las operaciones pendientes. Pulsa **Sincronizar con Zotero** para cargar la nueva conexión. Si una escritura ya había comenzado, puede terminar y la salida avisa de posibles efectos parciales.
 
 La primera carga puede tardar; el estado aparece en la vista. Si la copia en disco está activada, el plugin puede mostrar datos de la última sincronización con Zotero cerrado.
 
@@ -24,11 +26,13 @@ En vistas estrechas (hasta 900 px), aparecen las pestañas **Ítems**, **Etiquet
 
 El panel permite filtrar por colección, incluir subcolecciones y buscar con texto o condiciones por campos. Las filas muestran el formato elegido; se puede seleccionar más de un ítem. Los ítems ocultos por una búsqueda pueden permanecer seleccionados. **Todos** añade los ítems que pasan el filtro y excluye adjuntos sin contenedor; **Ninguno** vacía toda la selección. El menú contextual permite abrir o localizar el ítem/adjunto en Zotero o en el sistema de archivos.
 
-La búsqueda simple acepta texto y condiciones como `@autor: Marx` o `@año: XIX`. El botón «?» muestra ejemplos de sintaxis, incluidos los operadores como `|`, sin ejemplos pulsables. Los campos estándar muestran etiquetas en español con mayúscula inicial; también se puede buscar por su identificador original. Los campos personalizados mantienen su nombre.
+La búsqueda simple acepta texto y condiciones como `@autor: Marx` o `@año: XIX`. El botón «?» muestra ejemplos de sintaxis, incluidos los operadores como `|`, sin ejemplos pulsables. Los campos estándar muestran etiquetas en español con mayúscula inicial; también se puede buscar por su identificador original. Los campos personalizados mantienen su nombre. Las sugerencias guardan el identificador original; etiquetas repetidas como «Número» distinguen `issue` y `number`.
 
 ### Etiquetas
 
 Muestra dentro del panel las etiquetas de anotaciones de los ítems seleccionados. El buscador filtra la lista y el selector **Y/O** define si las anotaciones deben contener todas las etiquetas marcadas o cualquiera. Al cambiar la selección de ítems, las etiquetas que ya no estén disponibles se desmarcan.
+
+En modo **O**, el número junto a cada etiqueta es su total propio de anotaciones: dos etiquetas disjuntas con dos y tres anotaciones dan cinco resultados, aunque el segundo contador siga siendo tres. En modo **Y**, muestra cuántas quedarían al añadirla.
 
 «Etiquetas elegidas» abre un menú flotante con las etiquetas seleccionadas. Los chips tienen fondo transparente, borde de color y texto del tema; no muestran una X. Haz clic en un chip para quitarlo. La lista conserva el orden alfabético y el menú se ajusta al ancho de su botón.
 
@@ -62,7 +66,7 @@ Al generar una salida con anotaciones de imagen, el plugin puede copiar el PNG d
 
 ## Caché, datos y privacidad
 
-**Copia de la biblioteca en disco** guarda una copia comprimida en `.obsidian/plugins/zotero-library/library-cache.json.gz`. Contiene datos de la biblioteca. Puedes desactivarla, borrarla o solicitar una recarga completa desde los ajustes. La caché se conserva dentro del vault; considera esto antes de sincronizar `.obsidian` o compartir el vault.
+**Copia de la biblioteca en disco** guarda una copia comprimida en `.obsidian/plugins/zotero-library/library-cache.json.gz`. Contiene datos de la biblioteca. Puedes desactivarla, borrarla o solicitar una recarga completa desde los ajustes. La copia solo se reutiliza para la misma URL de origen y ruta de biblioteca. Las cachés antiguas sin identidad se descartan y requieren una nueva carga. Una descarga incompleta no sustituye el último snapshot completo ni avanza su versión. La caché se conserva dentro del vault; considera esto antes de sincronizar `.obsidian` o compartir el vault.
 
 El plugin usa la URL configurada para las peticiones HTTP de la API local. El valor predeterminado apunta a loopback (`127.0.0.1`); si configuras otro host, ese servidor recibirá solicitudes y parámetros de consulta, y el plugin recibirá sus respuestas. El plugin no sube la biblioteca local ni realiza escrituras a Zotero. Usa solo un host de confianza. Habilitar en Zotero **Permitir que otras aplicaciones de este equipo se comuniquen con Zotero** permite a aplicaciones locales leer la biblioteca por esa API. El plugin no envía datos a un servicio del proyecto. Consulta la [documentación de la API local de Zotero](https://www.zotero.org/support/dev/web_api/v3/local_api).
 
@@ -84,7 +88,7 @@ Para informar un problema, adjunta la versión de Obsidian/Zotero, la acción re
 
 «Todos» selecciona los ítems que pasan la búsqueda y conserva la selección previa. Los adjuntos sin contenedor se seleccionan manualmente o desde su propio grupo. «Ninguno» quita también los seleccionados fuera de la búsqueda.
 
-El desplegable «Seleccionados» permite buscar entre los ítems elegidos. Haz doble clic en una fila para retirarla; no hay botón individual «Quitar». La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición.
+El desplegable «Seleccionados» permite buscar entre los ítems elegidos. Haz doble clic en una fila para retirarla; no hay botón individual «Quitar». La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición. Al sincronizar, el menú abierto actualiza títulos, bajas y contador; conserva su búsqueda, foco y desplazamiento cuando la altura restante lo permite.
 
 El selector de visualización de Resultados cambia la plantilla de las tarjetas. Ítems y Anotaciones recuerdan su elección por separado; «por defecto» usa la plantilla de ajustes. Esta elección es independiente de la plantilla de salida para copiar, insertar o crear notas.
 

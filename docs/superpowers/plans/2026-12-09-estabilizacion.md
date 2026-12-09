@@ -68,11 +68,11 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** exportar `sourceIdentity(settings: Pick<ZoteroLibrarySettings, "baseUrl" | "libraryPath" | "allowRemoteHost">): string`. Usa los validadores de `src/source/endpoint.ts` y devuelve `${origin}/api/${libraryPath}`. Añadir `sourceId: string` a `CacheMeta`, conservar `libraryPath` y subir `CACHE_SCHEMA` de 1 a 2. Rechazar metadata incompleta y esquemas anteriores en `unpackCache`.
 
-- [ ] Añadir pruebas: barra final y puerto por defecto se normalizan; `localhost` y `127.0.0.1` son distintos; servidores y bibliotecas diferentes generan IDs diferentes; un host remoto sigue requiriendo autorización y HTTPS. Una caché de esquema 1 o sin identidad devuelve `null`; la del origen actual conserva sus datos al descomprimir.
-- [ ] Ejecutar `pnpm exec vitest run tests/sourceIdentity.test.ts tests/cache.test.ts`: las regresiones deben fallar por ausencia de identidad o por aceptación de la caché ajena.
-- [ ] Implementar la identidad y el nuevo esquema. `saveCache` escribe la identidad capturada; `loadFromCache` solo adopta el snapshot si su identidad coincide con la conexión validada actual.
-- [ ] Repetir las pruebas focalizadas y `pnpm run check`: todo debe pasar. La caché antigua se descarta; no se migra atribuyéndole un servidor desconocido.
-- [ ] Commit: `fix: vincular la caché a la identidad de la biblioteca`.
+- [x] Añadir pruebas: barra final y puerto por defecto se normalizan; `localhost` y `127.0.0.1` son distintos; servidores y bibliotecas diferentes generan IDs diferentes; un host remoto sigue requiriendo autorización y HTTPS. Una caché de esquema 1 o sin identidad devuelve `null`; la del origen actual conserva sus datos al descomprimir.
+- [x] Ejecutar `pnpm exec vitest run tests/sourceIdentity.test.ts tests/cache.test.ts`: las regresiones deben fallar por ausencia de identidad o por aceptación de la caché ajena.
+- [x] Implementar la identidad y el nuevo esquema. `saveCache` escribe la identidad capturada; `loadFromCache` solo adopta el snapshot si su identidad coincide con la conexión validada actual.
+- [x] Repetir las pruebas focalizadas y `pnpm run check`: todo debe pasar. La caché antigua se descarta; no se migra atribuyéndole un servidor desconocido.
+- [x] Commit: `fix: vincular la caché a la identidad de la biblioteca`.
 
 ## Tarea 2 Invalidar operaciones de una conexión anterior
 
@@ -80,13 +80,13 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** exportar `LibraryOperationToken { sourceId: string; generation: number }`. El plugin expone `captureLibraryOperation(): LibraryOperationToken`, `isCurrentLibraryOperation(token: LibraryOperationToken): boolean`, `invalidateLibrary(): void` y `onLibraryInvalidated(listener: () => void): () => void`. Las vistas y salidas consumen ese contrato a través de `ViewHost` y `OutputHost`; actualiza sus dobles de prueba sin `@ts-ignore`.
 
-- [ ] Crear el arnés con API y adaptador en memoria, promesas diferidas y un stub mínimo de Obsidian. Añadir pruebas de dos servidores con `users/0`, versión 7 y claves distintas: tras cambiar conexión, solo se muestran datos nuevos y nunca se devuelve `unchanged` por el índice antiguo. Añadir cambio de `libraryPath` y desactivación de permiso remoto.
-- [ ] Añadir casos de cambio A→B durante `fetchLibrary`, `loadFromCache`, `syncLibrary` y guardado de caché; terminar A después de B y comprobar índice, versión, fecha y caché final de B. Una finalización antigua no puede limpiar la promesa compartida de B. Verificar salida pausada en `createEngine`/bibliografía y cierre de diálogos: no mezclar fuente, ni empezar escrituras de nota, imágenes o portapapeles después de detectar invalidación.
-- [ ] Ejecutar `pnpm exec vitest run tests/librarySession.test.ts tests/settings.test.ts` y comprobar fallos por adopción/mezcla del origen anterior.
-- [ ] Capturar token y fuente antes del primer `await`; comprobar vigencia antes de adoptar datos y de iniciar efectos. Limitar la deduplicación de promesas a su generación y ordenar guardados. Cambiar ajustes invalida solo cuando la identidad efectiva o la política de confianza cambian; escribir el mismo valor normalizado no descarta el índice. Conservar la identidad del snapshot en cola y esperar escrituras anteriores antes de guardar uno nuevo.
-- [ ] Notificar la invalidación a vistas y diálogos. Limpiar estado dependiente del origen y mostrar «La conexión cambió. Sincroniza para cargar la biblioteca.»; la descarga se inicia con la acción de sincronizar. Cancelar solo lo pendiente: una escritura ya enviada puede terminar y debe informarse si hubo efectos parciales. Liberar las suscripciones al cerrar.
-- [ ] Repetir pruebas focalizadas, `pnpm run check`, build y `pnpm exec node scripts/smoke-sync.mjs`: deben pasar, incluida la reproducción de dos orígenes sobre el bundle.
-- [ ] Commit: `fix: aislar las operaciones por generación de conexión`.
+- [x] Crear el arnés con API y adaptador en memoria, promesas diferidas y un stub mínimo de Obsidian. Añadir pruebas de dos servidores con `users/0`, versión 7 y claves distintas: tras cambiar conexión, solo se muestran datos nuevos y nunca se devuelve `unchanged` por el índice antiguo. Añadir cambio de `libraryPath` y desactivación de permiso remoto.
+- [x] Añadir casos de cambio A→B durante `fetchLibrary`, `loadFromCache`, `syncLibrary` y guardado de caché; terminar A después de B y comprobar índice, versión, fecha y caché final de B. Una finalización antigua no puede limpiar la promesa compartida de B. Verificar salida pausada en `createEngine`/bibliografía y cierre de diálogos: no mezclar fuente, ni empezar escrituras de nota, imágenes o portapapeles después de detectar invalidación.
+- [x] Ejecutar `pnpm exec vitest run tests/librarySession.test.ts tests/settings.test.ts` y comprobar fallos por adopción/mezcla del origen anterior.
+- [x] Capturar token y fuente antes del primer `await`; comprobar vigencia antes de adoptar datos y de iniciar efectos. Limitar la deduplicación de promesas a su generación y ordenar guardados. Cambiar ajustes invalida solo cuando la identidad efectiva o la política de confianza cambian; escribir el mismo valor normalizado no descarta el índice. Conservar la identidad del snapshot en cola y esperar escrituras anteriores antes de guardar uno nuevo.
+- [x] Notificar la invalidación a vistas y diálogos. Limpiar estado dependiente del origen y mostrar «La conexión cambió. Sincroniza para cargar la biblioteca.»; la descarga se inicia con la acción de sincronizar. Cancelar solo lo pendiente: una escritura ya enviada puede terminar y debe informarse si hubo efectos parciales. Liberar las suscripciones al cerrar.
+- [x] Repetir pruebas focalizadas, `pnpm run check`, build y `pnpm exec node scripts/smoke-sync.mjs`: deben pasar, incluida la reproducción de dos orígenes sobre el bundle.
+- [x] Commit: `fix: aislar las operaciones por generación de conexión`.
 
 ## Tarea 3 Promover solo descargas completas
 
@@ -94,13 +94,13 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** exportar `IncompleteLibraryError extends Error` desde `LocalApiSource.ts`, con `resource: string`. Las firmas de `fetchLibrary`, `fetchChanges` y `syncLibrary` se mantienen; una fuente incompleta rechaza la promesa. `annotationSource` se conserva en el recorrido RawLibrary→índice→RawLibrary→caché.
 
-- [ ] Añadir pruebas donde `/items` anuncia dos cambios y entrega uno, y la página `start=1` está vacía. Probar también truncamiento de colecciones, del filtro de anotaciones y de hijos. Los endpoints alternativos no soportados pueden conducir a la siguiente vía; el agotamiento con anotaciones pendientes debe fallar.
-- [ ] Añadir regresión sobre el plugin: índice inicial completo versión 7, servidor versión 8, incremental y alternativa completa incompletos. Comprobar `status === "failed"`, índice y caché en versión 7, fecha de éxito sin cambios; al responder después con datos completos, el reintento recupera ambos cambios y adopta versión 8. Un incremental incompleto con recarga completa válida puede terminar `full`.
-- [ ] Añadir escenarios con `annotationSource` igual a `itemType-filter`, `children`, `none` o ausente. Al subir la versión, exigir carga completa y reflejar alta, modificación y baja de anotaciones. La versión idéntica mantiene el contrato actual de `unchanged`.
-- [ ] Ejecutar `pnpm exec vitest run tests/source.test.ts tests/cache.test.ts tests/librarySession.test.ts`: verificar que fallan las expectativas de integridad sobre la implementación anterior.
-- [ ] Comprobar completitud de cada recurso antes de devolverlo; propagar el error sin convertir datos parciales en un éxito. En sincronización, mantener el snapshot anterior hasta tener el siguiente completo y de generación vigente. Usar recarga completa en las vías alternativas indicadas y conservar su procedencia.
-- [ ] Repetir pruebas focalizadas, `pnpm run check`, build y smoke de sincronización: ningún snapshot incompleto puede avanzar la versión ni guardarse como completo.
-- [ ] Commit: `fix: conservar la última biblioteca completa al sincronizar`.
+- [x] Añadir pruebas donde `/items` anuncia dos cambios y entrega uno, y la página `start=1` está vacía. Probar también truncamiento de colecciones, del filtro de anotaciones y de hijos. Los endpoints alternativos no soportados pueden conducir a la siguiente vía; el agotamiento con anotaciones pendientes debe fallar.
+- [x] Añadir regresión sobre el plugin: índice inicial completo versión 7, servidor versión 8, incremental y alternativa completa incompletos. Comprobar `status === "failed"`, índice y caché en versión 7, fecha de éxito sin cambios; al responder después con datos completos, el reintento recupera ambos cambios y adopta versión 8. Un incremental incompleto con recarga completa válida puede terminar `full`.
+- [x] Añadir escenarios con `annotationSource` igual a `itemType-filter`, `children`, `none` o ausente. Al subir la versión, exigir carga completa y reflejar alta, modificación y baja de anotaciones. La versión idéntica mantiene el contrato actual de `unchanged`.
+- [x] Ejecutar `pnpm exec vitest run tests/source.test.ts tests/cache.test.ts tests/librarySession.test.ts`: verificar que fallan las expectativas de integridad sobre la implementación anterior.
+- [x] Comprobar completitud de cada recurso antes de devolverlo; propagar el error sin convertir datos parciales en un éxito. En sincronización, mantener el snapshot anterior hasta tener el siguiente completo y de generación vigente. Usar recarga completa en las vías alternativas indicadas y conservar su procedencia.
+- [x] Repetir pruebas focalizadas, `pnpm run check`, build y smoke de sincronización: ningún snapshot incompleto puede avanzar la versión ni guardarse como completo.
+- [x] Commit: `fix: conservar la última biblioteca completa al sincronizar`.
 
 ## Tarea 4 Mantener el identificador en las sugerencias de campos
 
@@ -108,11 +108,11 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** las sugerencias tienen `{ id: string; label: string }`; `Condition.field` sigue siendo un identificador canónico. La etiqueta traducida es presentación. `fieldFromText(text: string): string` conserva los alias y la escritura manual existentes.
 
-- [ ] Añadir un ítem con `originalDate: "1901"`. Elegir «Fecha original» por el menú real y buscar `1901`: la condición debe guardar `originalDate` y aparecer una coincidencia. Repetir para «Tipo de elemento» y los tres campos `original*`.
-- [ ] Añadir dos campos con etiqueta «Número»: `issue` y `number`. Ambos deben seguir siendo seleccionables y aplicar el filtro correcto; distinguirlos visualmente como `Número (issue)` y `Número (number)`. Mantener consultas con identificadores y alias escritos a mano.
-- [ ] Ejecutar `pnpm exec vitest run tests/panels.test.ts tests/panelImprovements.test.ts` y verificar el fallo de coincidencias de la sugerencia traducida.
-- [ ] Conservar el ID en cada opción y guardarlo al elegirla, sin deduplicar por etiqueta. Mantener independiente el texto mostrado del campo que evalúa el filtro.
-- [ ] Repetir pruebas focalizadas y `pnpm run check`; commit: `fix: conservar campos canónicos al elegir sugerencias`.
+- [x] Añadir un ítem con `originalDate: "1901"`. Elegir «Fecha original» por el menú real y buscar `1901`: la condición debe guardar `originalDate` y aparecer una coincidencia. Repetir para «Tipo de elemento» y los tres campos `original*`.
+- [x] Añadir dos campos con etiqueta «Número»: `issue` y `number`. Ambos deben seguir siendo seleccionables y aplicar el filtro correcto; distinguirlos visualmente como `Número (issue)` y `Número (number)`. Mantener consultas con identificadores y alias escritos a mano.
+- [x] Ejecutar `pnpm exec vitest run tests/panels.test.ts tests/panelImprovements.test.ts` y verificar el fallo de coincidencias de la sugerencia traducida.
+- [x] Conservar el ID en cada opción y guardarlo al elegirla, sin deduplicar por etiqueta. Mantener independiente el texto mostrado del campo que evalúa el filtro.
+- [x] Repetir pruebas focalizadas y `pnpm run check`; commit: `fix: conservar campos canónicos al elegir sugerencias`.
 
 ## Tarea 5 Montar paneles al recuperar una carga fallida
 
@@ -120,11 +120,11 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** conservar `health()`, `ready` y `syncLibrary()`. Sincronización con `full` o `incremental` y un índice válido lleva la vista a `ready`. Con paneles existentes conserva sus instancias; con paneles ausentes monta una vez.
 
-- [ ] Añadir un escenario al smoke: inicio sin caché y servidor caído; después recuperar servidor y pulsar el botón «Sincronizar con Zotero» de la misma vista. Comprobar `health() === "ready"`, exactamente tres paneles, ausencia del error inicial y estado «Sincronizado».
-- [ ] Añadir segundo clic, nueva sincronización y caso todavía offline: no duplicar paneles ni listeners; no anunciar éxito sin índice. Comprobar recuperación después de la invalidación de origen de la tarea 2.
-- [ ] Compilar y ejecutar `pnpm exec node scripts/smoke-sync.mjs`; el nuevo caso debe fallar antes de corregir la vista.
-- [ ] Montar cuando falten paneles, limpiar el mensaje previo y actualizar fase y origen de carga. Refrescar las instancias existentes en el recorrido normal; barrer solo flotantes de paneles desmontados.
-- [ ] Ejecutar `pnpm run check`, build y smoke de sincronización y vista; commit: `fix: recuperar la vista tras fallar la primera carga`.
+- [x] Añadir un escenario al smoke: inicio sin caché y servidor caído; después recuperar servidor y pulsar el botón «Sincronizar con Zotero» de la misma vista. Comprobar `health() === "ready"`, exactamente tres paneles, ausencia del error inicial y estado «Sincronizado».
+- [x] Añadir segundo clic, nueva sincronización y caso todavía offline: no duplicar paneles ni listeners; no anunciar éxito sin índice. Comprobar recuperación después de la invalidación de origen de la tarea 2.
+- [x] Compilar y ejecutar `pnpm exec node scripts/smoke-sync.mjs`; el nuevo caso debe fallar antes de corregir la vista.
+- [x] Montar cuando falten paneles, limpiar el mensaje previo y actualizar fase y origen de carga. Refrescar las instancias existentes en el recorrido normal; barrer solo flotantes de paneles desmontados.
+- [x] Ejecutar `pnpm run check`, build y smoke de sincronización y vista; commit: `fix: recuperar la vista tras fallar la primera carga`.
 
 ## Tarea 6 Descartar renders que llegan tarde
 
@@ -132,11 +132,11 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** `renderResults(d: Derived): Promise<void>` sigue disponible. `makeRenderer` recibe también un snapshot `Readonly<ViewState>` y usa el índice capturado. Una revisión de render se asigna antes de esperar al motor; cerrar, invalidar o pedir resultados nuevos la invalida.
 
-- [ ] Pausar dos `createEngine()` mientras se seleccionan «Libro inicial» y después «Libro segundo». Resolver segundo y luego primero. Comprobar que la selección y tarjetas finales siguen siendo del segundo y que una salida usa esos mismos resultados.
-- [ ] Añadir cambio de modo/plantilla durante la espera, rechazo tardío de la petición vieja y cierre de la vista antes de resolver. No debe reaparecer DOM, mostrarse un error obsoleto ni repoblarse una caché de otra generación.
-- [ ] Ejecutar `pnpm exec vitest run tests/ui.test.ts tests/panels.test.ts` y verificar que falla el orden de tarjetas con la versión anterior.
-- [ ] Capturar estado, índice, generación y revisión antes del primer `await`; comprobar vigencia después de preparar renderer y antes de llamar a `ResultsPanel.update`. El token interno del panel sigue protegiendo su propia fase de dibujo. Usar el snapshot también dentro de los callbacks del renderer.
-- [ ] Repetir pruebas focalizadas, `pnpm run check`, build y smoke de vista; commit: `fix: impedir que un render antiguo sustituya resultados actuales`.
+- [x] Pausar dos `createEngine()` mientras se seleccionan «Libro inicial» y después «Libro segundo». Resolver segundo y luego primero. Comprobar que la selección y tarjetas finales siguen siendo del segundo y que una salida usa esos mismos resultados.
+- [x] Añadir cambio de modo/plantilla durante la espera, rechazo tardío de la petición vieja y cierre de la vista antes de resolver. No debe reaparecer DOM, mostrarse un error obsoleto ni repoblarse una caché de otra generación.
+- [x] Ejecutar `pnpm exec vitest run tests/ui.test.ts tests/panels.test.ts` y verificar que falla el orden de tarjetas con la versión anterior.
+- [x] Capturar estado, índice, generación y revisión antes del primer `await`; comprobar vigencia después de preparar renderer y antes de llamar a `ResultsPanel.update`. El token interno del panel sigue protegiendo su propia fase de dibujo. Usar el snapshot también dentro de los callbacks del renderer.
+- [x] Repetir pruebas focalizadas, `pnpm run check`, build y smoke de vista; commit: `fix: impedir que un render antiguo sustituya resultados actuales`.
 
 ## Tarea 7 Mantener coherentes los flotantes y su ayuda
 
@@ -144,11 +144,11 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** `ItemsPanel.update(d: Derived): void` actualiza contador y filas del menú abierto desde el mismo `Derived`. El `Floating` y el input de búsqueda conservan sus instancias durante sincronización normal.
 
-- [ ] Abrir «Seleccionados», escribir una búsqueda y sincronizar un índice donde se renombra un ítem y se elimina otro. Comprobar filas y contador nuevos, menú abierto e input conservado; verificar conservación de scroll cuando la altura resultante lo permita.
-- [ ] Añadir caso sin seleccionados y caso con título calculado por plantilla después de actualizar el formato de fila. Cambiar los datos del índice en el smoke; no simular sincronización devolviendo el mismo índice.
-- [ ] Comprobar modo O con etiquetas disjuntas de dos y tres anotaciones: el contador de la segunda es tres, la unión es cinco y su ayuda describe el total propio, sin prometer el de la unión.
-- [ ] Ejecutar `pnpm exec vitest run tests/panels.test.ts`; comprobar el fallo del menú obsoleto. Extraer su dibujo a un método reutilizable y actualizar solo el cuerpo, preservando búsqueda, apertura y scroll. Corregir la ayuda de etiquetas sin cambiar el cálculo.
-- [ ] Repetir pruebas focalizadas, `pnpm run check`, build y smoke de vista; commit: `fix: actualizar los seleccionados durante la sincronización`.
+- [x] Abrir «Seleccionados», escribir una búsqueda y sincronizar un índice donde se renombra un ítem y se elimina otro. Comprobar filas y contador nuevos, menú abierto e input conservado; verificar conservación de scroll cuando la altura resultante lo permita.
+- [x] Añadir caso sin seleccionados y caso con título calculado por plantilla después de actualizar el formato de fila. Cambiar los datos del índice en el smoke; no simular sincronización devolviendo el mismo índice.
+- [x] Comprobar modo O con etiquetas disjuntas de dos y tres anotaciones: el contador de la segunda es tres, la unión es cinco y su ayuda describe el total propio, sin prometer el de la unión.
+- [x] Ejecutar `pnpm exec vitest run tests/panels.test.ts`; comprobar el fallo del menú obsoleto. Extraer su dibujo a un método reutilizable y actualizar solo el cuerpo, preservando búsqueda, apertura y scroll. Corregir la ayuda de etiquetas sin cambiar el cálculo.
+- [x] Repetir pruebas focalizadas, `pnpm run check`, build y smoke de vista; commit: `fix: actualizar los seleccionados durante la sincronización`.
 
 ## Tarea 8 Validar y preparar la siguiente versión
 
@@ -156,12 +156,14 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** candidato `dist/zotero-library-<version>/`, tag exactamente igual a `<version>`, adjuntos individuales `main.js`, `manifest.json` y `styles.css`. El número siguiente se elige al cerrar el alcance; no reutilizar el 0.9.12 local como si fuera un artefacto ya publicado equivalente.
 
-- [ ] Ejecutar instalación congelada, `pnpm run check`, build determinista, `pnpm run smoke`, preparación y verificación del candidato sobre la misma fuente. Conservar salida dorada y contratos PNG/ciclo de vida. No fijar un nuevo número mínimo de pruebas: todas las regresiones añadidas deben existir y pasar.
+- [x] Ejecutar instalación congelada, `pnpm run check`, build determinista, `pnpm run smoke`, preparación y verificación del candidato sobre la misma fuente. Conservar salida dorada y contratos PNG/ciclo de vida. No fijar un nuevo número mínimo de pruebas: todas las regresiones añadidas deben existir y pasar.
 - [ ] Instalar, actualizar y reinstalar el candidato en una bóveda sintética. Comprobar fallo y recuperación de conexión, cambio de origen, búsqueda compleja, salidas, notas sin sobrescritura y los flotantes durante sincronización.
 - [ ] Comprobar ancho reducido, condiciones largas, títulos largos, teclado y temas claro/oscuro. Conservar una matriz de lo realmente comprobado en la documentación vigente; no certificar macOS/Linux con una sesión Windows ni con mocks.
-- [ ] Reproducir por separado «Encontrar local» con un adjunto enlazado relativo a una carpeta base. Si se decide implementar soporte, escribir antes un diseño acotado y pruebas de contención canónica; de lo contrario, documentar la limitación en las notas de la versión.
-- [ ] Cerrar los defectos corregidos en las especificaciones y el plan, elegir versión, sincronizar metadatos y redactar el changelog de esa versión. Commit: `chore: preparar el candidato de estabilización`.
+- [x] Reproducir por separado «Encontrar local» con un adjunto enlazado relativo a una carpeta base. Si se decide implementar soporte, escribir antes un diseño acotado y pruebas de contención canónica; de lo contrario, documentar la limitación en las notas de la versión.
+- [x] Cerrar los defectos corregidos en las especificaciones y el plan, elegir versión, sincronizar metadatos y redactar el changelog de esa versión. Commit: `chore: preparar el candidato de estabilización`.
 - [ ] Con autorización para publicar, comprobar CI remoto, acceso al código, revisión comunitaria y atestaciones disponibles. Publicar únicamente los artefactos verificados y comparar sus hashes. La existencia del candidato local no cierra esta puerta.
+
+La preparación automatizada local de 0.9.13 está comprobada. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La matriz real y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
 
 ## Criterio de cierre
 
