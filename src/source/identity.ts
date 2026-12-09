@@ -1,9 +1,9 @@
 import type { ZoteroLibrarySettings } from "../settings";
-import { validateLibraryPath, validateZoteroBaseUrl } from "./endpoint";
+import { validateLibraryPath, ZOTERO_LOCAL_API_URL } from "./endpoint";
 
-/** Identidad validada; no se equiparan hosts por DNS ni se omite el puerto efectivo. */
-export function sourceIdentity(settings: Pick<ZoteroLibrarySettings, "baseUrl" | "libraryPath" | "allowRemoteHost">): string {
-  return `${validateZoteroBaseUrl(settings.baseUrl, settings.allowRemoteHost)}/api/${validateLibraryPath(settings.libraryPath)}`;
+/** Identidad de la biblioteca bajo la API local fija; no depende de ajustes heredados. */
+export function sourceIdentity(settings: Pick<ZoteroLibrarySettings, "libraryPath">): string {
+  return `${ZOTERO_LOCAL_API_URL}${validateLibraryPath(settings.libraryPath)}`;
 }
 
 export interface LibraryOperationToken { sourceId: string; generation: number; }

@@ -10,7 +10,7 @@ describe("ajustes persistidos", () => {
       openNewNote: "sí",
       untrustedProperty: "ignored",
     });
-    expect(merged.baseUrl).toBe("http://127.0.0.1:23119");
+    expect(merged).not.toHaveProperty("baseUrl");
     expect(merged.useDiskCache).toBe(false);
     expect(merged.lastSyncAt).toBe(123);
     expect(merged.openNewNote).toBe(defaultSettings().openNewNote);

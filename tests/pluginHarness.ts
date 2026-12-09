@@ -24,7 +24,7 @@ export const libraryHttp: HttpClient = async ({ url }) => {
   const u = new URL(url);
   if (u.pathname.endsWith("/deleted")) return reply({ items: [], collections: [] });
   if (u.pathname.endsWith("/collections") || u.searchParams.has("itemType")) return reply([]);
-  return reply(snapshot(u.port === "23120" ? "ITEMBBB1" : "ITEMAAA1").entities);
+  return reply(snapshot(u.pathname.includes("/groups/42/") ? "ITEMBBB1" : "ITEMAAA1").entities);
 };
 
 export function pluginHarness(http: HttpClient = libraryHttp) {

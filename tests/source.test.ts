@@ -33,7 +33,7 @@ describe("LocalApiSource", () => {
   it("pagina en orden y reúne todas las entidades", async () => {
     const items = mk(250);
     const { http, calls } = fakeServer(items, []);
-    const src = new LocalApiSource({ baseUrl: "http://localhost:23119/", libraryPath: "/users/0/", http });
+    const src = new LocalApiSource({ libraryPath: "/users/0/", http });
     const raw = await src.fetchLibrary();
     expect(raw.entities.map((e) => e.key)).toEqual(items.map((e) => e.key));
     expect(raw.total).toBe(250);
@@ -45,7 +45,7 @@ describe("LocalApiSource", () => {
   it("sin Total-Results sigue hasta una página incompleta", async () => {
     const items = mk(230);
     const { http } = fakeServer(items, [], { totalHeader: false });
-    const src = new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http });
+    const src = new LocalApiSource({ libraryPath: "users/0", http });
     const raw = await src.fetchLibrary();
     expect(raw.entities).toHaveLength(230);
   });
@@ -56,13 +56,13 @@ describe("LocalApiSource", () => {
       seen = req.headers;
       return resp([], { "total-results": "0" });
     };
-    await new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http }).ping();
+    await new LocalApiSource({ libraryPath: "users/0", http }).ping();
     expect(seen?.["Zotero-API-Version"]).toBe("3");
   });
 
   it("traduce 403, 404 y fallos de red a errores con pista", async () => {
     const mkSrc = (http: HttpClient) =>
-      new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http });
+      new LocalApiSource({ libraryPath: "users/0", http });
 
     const e403 = await mkSrc(async () => resp({}, {}, 403)).ping().catch((e) => e);
     expect(e403).toBeInstanceOf(ZoteroConnectionError);
@@ -157,7 +157,7 @@ describe("LibraryIndex", () => {
 
 describe("carga sin paginar y paginación adaptativa", () => {
   const mkSrc = (http: HttpClient) =>
-    new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+    new LocalApiSource({ libraryPath: "users/0", http });
 
   /** Servidor que entrega todo si no se pide límite y respeta un tope si se pide. */
   function server(items: ZoteroApiObject[], opts: { unpaged: boolean; cap?: number }) {
@@ -237,7 +237,7 @@ describe("orden de lectura con empates de sortIndex", () => {
 
 
 describe("integridad de las descargas", () => {
-  const source = (resource: string) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http: async ({ url }) => {
+  const source = (resource: string) => new LocalApiSource({ libraryPath: "users/0", http: async ({ url }) => {
     const u = new URL(url);
     const partial = resource === "items" && u.pathname.endsWith("/items") && !u.searchParams.has("itemType") ||
       resource === "collections" && u.pathname.endsWith("/collections") ||
@@ -261,7 +261,7 @@ describe("integridad de las descargas", () => {
 
 
 describe("integridad adicional de inventarios y páginas", () => {
-  const source = (http: HttpClient) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+  const source = (http: HttpClient) => new LocalApiSource({ libraryPath: "users/0", http });
   it.each(["items", "collections", "empty", "missing-total"])("no infiere bajas con inventario %s sin demostrar completitud", async mode => {
     const s = source(async ({ url }) => {
       const u = new URL(url);
@@ -299,7 +299,7 @@ describe("integridad adicional de inventarios y páginas", () => {
   it("cancelar una bibliografía bloquea los lotes y reintentos siguientes", async () => {
     let resolve!: (value: HttpResponse) => void;
     const gate = { promise: new Promise<HttpResponse>(yes => { resolve = yes; }), resolve: (value: HttpResponse) => resolve(value) }; let current = true, calls = 0;
-    const s = new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", assertCurrent: () => { if (!current) throw new Error("cancelled"); }, http: async () => { calls++; return gate.promise; } });
+    const s = new LocalApiSource({ libraryPath: "users/0", assertCurrent: () => { if (!current) throw new Error("cancelled"); }, http: async () => { calls++; return gate.promise; } });
     const result = s.fetchBibliography(["AAAAAAA1", "AAAAAAA2"], "apa", 1);
     const rejected = expect(result).rejects.toThrow(/cancelled/);
     current = false; gate.resolve({ status: 200, headers: {}, text: '<div class="csl-entry">Primera</div>', json: null });

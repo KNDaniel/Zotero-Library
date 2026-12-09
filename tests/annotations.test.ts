@@ -35,7 +35,7 @@ function server(opts: { inItems?: boolean; viaFilter?: boolean; viaChildren?: bo
   return { http, calls };
 }
 
-const src = (http: HttpClient) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+const src = (http: HttpClient) => new LocalApiSource({ libraryPath: "users/0", http });
 const keys = (list: ZoteroApiObject[]) => list.filter((e) => e.data.itemType === "annotation").map((e) => e.key).sort();
 
 describe("lectura de anotaciones desde la API local", () => {

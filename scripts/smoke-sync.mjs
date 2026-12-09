@@ -13,9 +13,9 @@ const requestUrl = async ({ url }) => {
   if (server.delay) await sleep(server.delay);
   calls.push(url);
   const u = new URL(url);
-  const path = u.pathname.replace("/api/users/0", "");
+  const path = u.pathname.replace(/^\/api\/(?:users\/0|groups\/42)/, "");
   const h = { "last-modified-version": String(server.version), "zotero-api-version": "3" };
-  if (u.port === "23120") {
+  if (u.pathname.includes("/groups/42/")) {
     const b = structuredClone(entities[0]); b.key = "ORIGINB1"; b.data.key = b.key; b.data.title = "Origen B";
     const list = path === "/collections" || u.searchParams.has("itemType") ? [] : [b];
     return json(list, { ...h, "last-modified-version": "7", "total-results": String(list.length) });
@@ -238,16 +238,16 @@ calls.length = 0;
   check("10) la barra muestra la versión", /^v\d/.test($(".zl-version", leaves[0].view.contentEl)?.textContent ?? "") || $(".zl-version", leaves[0].view.contentEl)?.textContent === "vtest", $(".zl-version", leaves[0].view.contentEl)?.textContent);
 }
 
-// 11) Mismo libraryPath y versión en dos servidores: ni caché ni índice se mezclan.
+// 11) Misma versión en dos bibliotecas de la API local: ni caché ni índice se mezclan.
 {
   server.version = 7; server.list = structuredClone(entities); server.delay = 0; server.down = false;
   server.mods = new Map(server.list.map(e => [e.key, 7])); server.deleted = []; server.supportsSince = true; server.supportsDeleted = true;
   const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
   await p.onload(); await p.loadLibrary(false); await p.saveCache();
-  p.settings.baseUrl = "http://127.0.0.1:23120";
-  check("11) la copia de otro servidor no se acepta", await p.loadFromCache() === null);
+  p.settings.libraryPath = "groups/42";
+  check("11) la copia de otra biblioteca no se acepta", await p.loadFromCache() === null);
   const result = await p.syncLibrary();
-  check("11) la misma versión del nuevo servidor exige carga completa", result.status === "full" && p.index.items.has("ORIGINB1") && !p.index.items.has(ITEM));
+  check("11) la misma versión del nuevo recurso exige carga completa", result.status === "full" && p.index.items.has("ORIGINB1") && !p.index.items.has(ITEM));
 }
 
 // 12) Una descarga parcial conserva el snapshot y la fecha; una completa permite avanzar.

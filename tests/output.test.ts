@@ -191,7 +191,7 @@ describe("bibliografía de Zotero a Markdown", () => {
       calls.push(url);
       return handler(new URL(url));
     };
-    return { src: new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http }), calls };
+    return { src: new LocalApiSource({ libraryPath: "users/0", http }), calls };
   }
 
   it("pide por lotes y respeta el orden que decide el estilo", async () => {

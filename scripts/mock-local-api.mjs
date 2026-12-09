@@ -4,7 +4,7 @@ import http from "node:http";
 import { entities, collectionsList } from "./fake-zotero.mjs";
 
 const HOST = "127.0.0.1";
-const PORT = 23120;
+const PORT = 23119;
 const server = http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Zotero-API-Version", "3");
@@ -32,5 +32,5 @@ const server = http.createServer((req, res) => {
   res.writeHead(200).end(JSON.stringify(selected));
 });
 
-server.listen(PORT, HOST, () => console.log(`Synthetic Zotero API ready at http://${HOST}:${PORT}/api/`));
+server.listen(PORT, HOST, () => console.log(`Synthetic Zotero API ready at http://localhost:${PORT}/api/`));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));

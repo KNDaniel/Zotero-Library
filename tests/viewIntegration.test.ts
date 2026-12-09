@@ -60,7 +60,7 @@ describe("recuperación de la vista", () => {
     const h = pluginHarness();
     const view = await mount(h);
     expect(view.health()).toBe("ready");
-    await new ZoteroLibrarySettingTab(h.app, h.plugin).setControlValue("baseUrl", "http://127.0.0.1:23120");
+    await new ZoteroLibrarySettingTab(h.app, h.plugin).setControlValue("libraryPath", "groups/42");
     expect(view.contentEl.querySelectorAll(".zl-items, .zl-tags, .zl-results")).toHaveLength(0);
     expect(view.contentEl.textContent).toContain("La conexión cambió");
     sync(view);
@@ -184,7 +184,7 @@ it("cerrar la vista inhabilita los lotes del panel anterior", async () => {
 });
 it("sincronizar durante apertura no vuelve a montar los paneles al terminar la caché", async () => {
   const h = pluginHarness(), path = ".obsidian/plugins/zotero-library/library-cache.json.gz";
-  const bytes = await packCache(snapshot("ITEMOLD1"), { savedAt: 1, sourceId: "http://127.0.0.1:23119/api/users/0", libraryPath: "users/0", plugin: "0.9.13" });
+  const bytes = await packCache(snapshot("ITEMOLD1"), { savedAt: 1, sourceId: "http://localhost:23119/api/users/0", libraryPath: "users/0", plugin: "0.9.13" });
   h.disk.set(path, Uint8Array.from(bytes).buffer);
   const started = deferred<void>(), gate = deferred<ArrayBuffer>(); h.adapter.readBinary = async () => { started.resolve(); return gate.promise; };
   const view = new ZoteroLibraryView({ app: h.app } as never, h.plugin); views.push(view); document.body.append(view.contentEl);

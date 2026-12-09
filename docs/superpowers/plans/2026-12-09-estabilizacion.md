@@ -66,9 +66,9 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Archivos:** crear `src/source/identity.ts` y `tests/sourceIdentity.test.ts`; modificar `src/index/cache.ts`, `src/main.ts`, `tests/cache.test.ts` y los productores de metadata de caché en `tests/scale.test.ts` y `scripts/smoke-sync.mjs` si los requieren.
 
-**Interfaces:** exportar `sourceIdentity(settings: Pick<ZoteroLibrarySettings, "baseUrl" | "libraryPath" | "allowRemoteHost">): string`. Usa los validadores de `src/source/endpoint.ts` y devuelve `${origin}/api/${libraryPath}`. Añadir `sourceId: string` a `CacheMeta`, conservar `libraryPath` y subir `CACHE_SCHEMA` de 1 a 2. Rechazar metadata incompleta y esquemas anteriores en `unpackCache`.
+**Interfaces:** exportar `sourceIdentity(settings: Pick<ZoteroLibrarySettings, "libraryPath">): string`. Usa la constante y el validador de `src/source/endpoint.ts` y devuelve `${ZOTERO_LOCAL_API_URL}${libraryPath}`. Añadir `sourceId: string` a `CacheMeta`, conservar `libraryPath` y subir `CACHE_SCHEMA` de 1 a 2. Rechazar metadata incompleta y esquemas anteriores en `unpackCache`.
 
-- [x] Añadir pruebas: barra final y puerto por defecto se normalizan; `localhost` y `127.0.0.1` son distintos; servidores y bibliotecas diferentes generan IDs diferentes; un host remoto sigue requiriendo autorización y HTTPS. Una caché de esquema 1 o sin identidad devuelve `null`; la del origen actual conserva sus datos al descomprimir.
+- [x] Añadir pruebas: la biblioteca se normaliza bajo la URL local fija; bibliotecas diferentes generan IDs diferentes; las URL heredadas no cambian el destino. Una caché de esquema 1 o sin identidad devuelve `null`; la del origen actual conserva sus datos al descomprimir.
 - [x] Ejecutar `pnpm exec vitest run tests/sourceIdentity.test.ts tests/cache.test.ts`: las regresiones deben fallar por ausencia de identidad o por aceptación de la caché ajena.
 - [x] Implementar la identidad y el nuevo esquema. `saveCache` escribe la identidad capturada; `loadFromCache` solo adopta el snapshot si su identidad coincide con la conexión validada actual.
 - [x] Repetir las pruebas focalizadas y `pnpm run check`: todo debe pasar. La caché antigua se descarta; no se migra atribuyéndole un servidor desconocido.
@@ -80,12 +80,12 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 
 **Interfaces:** exportar `LibraryOperationToken { sourceId: string; generation: number }`. El plugin expone `captureLibraryOperation(): LibraryOperationToken`, `isCurrentLibraryOperation(token: LibraryOperationToken): boolean`, `invalidateLibrary(): void` y `onLibraryInvalidated(listener: () => void): () => void`. Las vistas y salidas consumen ese contrato a través de `ViewHost` y `OutputHost`; actualiza sus dobles de prueba sin `@ts-ignore`.
 
-- [x] Crear el arnés con API y adaptador en memoria, promesas diferidas y un stub mínimo de Obsidian. Añadir pruebas de dos servidores con `users/0`, versión 7 y claves distintas: tras cambiar conexión, solo se muestran datos nuevos y nunca se devuelve `unchanged` por el índice antiguo. Añadir cambio de `libraryPath` y desactivación de permiso remoto.
+- [x] Crear el arnés con API y adaptador en memoria, promesas diferidas y un stub mínimo de Obsidian. Añadir pruebas de dos bibliotecas bajo la misma API local, versión 7 y claves distintas: tras cambiar conexión, solo se muestran datos nuevos y nunca se devuelve `unchanged` por el índice antiguo. Añadir cambio de `libraryPath` y su representación normalizada.
 - [x] Añadir casos de cambio A→B durante `fetchLibrary`, `loadFromCache`, `syncLibrary` y guardado de caché; terminar A después de B y comprobar índice, versión, fecha y caché final de B. Una finalización antigua no puede limpiar la promesa compartida de B. Verificar salida pausada en `createEngine`/bibliografía y cierre de diálogos: no mezclar fuente, ni empezar escrituras de nota, imágenes o portapapeles después de detectar invalidación.
 - [x] Ejecutar `pnpm exec vitest run tests/librarySession.test.ts tests/settings.test.ts` y comprobar fallos por adopción/mezcla del origen anterior.
-- [x] Capturar token y fuente antes del primer `await`; comprobar vigencia antes de adoptar datos y de iniciar efectos. Limitar la deduplicación de promesas a su generación y ordenar guardados. Cambiar ajustes invalida solo cuando la identidad efectiva o la política de confianza cambian; escribir el mismo valor normalizado no descarta el índice. Conservar la identidad del snapshot en cola y esperar escrituras anteriores antes de guardar uno nuevo.
+- [x] Capturar token y fuente antes del primer `await`; comprobar vigencia antes de adoptar datos y de iniciar efectos. Limitar la deduplicación de promesas a su generación y ordenar guardados. Cambiar ajustes invalida solo cuando la identidad efectiva de biblioteca cambia; escribir el mismo valor normalizado no descarta el índice. Conservar la identidad del snapshot en cola y esperar escrituras anteriores antes de guardar uno nuevo.
 - [x] Notificar la invalidación a vistas y diálogos. Limpiar estado dependiente del origen y mostrar «La conexión cambió. Sincroniza para cargar la biblioteca.»; la descarga se inicia con la acción de sincronizar. Cancelar solo lo pendiente: una escritura ya enviada puede terminar y debe informarse si hubo efectos parciales. Liberar las suscripciones al cerrar.
-- [x] Repetir pruebas focalizadas, `pnpm run check`, build y `pnpm exec node scripts/smoke-sync.mjs`: deben pasar, incluida la reproducción de dos orígenes sobre el bundle.
+- [x] Repetir pruebas focalizadas, `pnpm run check`, build y `pnpm exec node scripts/smoke-sync.mjs`: deben pasar, incluida la reproducción de dos bibliotecas sobre el bundle.
 - [x] Commit: `fix: aislar las operaciones por generación de conexión`.
 
 ## Tarea 3 Promover solo descargas completas
@@ -157,14 +157,29 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 **Interfaces:** candidato `dist/zotero-library-<version>/`, tag exactamente igual a `<version>`, adjuntos individuales `main.js`, `manifest.json` y `styles.css`. El número siguiente se elige al cerrar el alcance; no reutilizar el 0.9.12 local como si fuera un artefacto ya publicado equivalente.
 
 - [x] Ejecutar instalación congelada, `pnpm run check`, build determinista, `pnpm run smoke`, preparación y verificación del candidato sobre la misma fuente. Conservar salida dorada y contratos PNG/ciclo de vida. No fijar un nuevo número mínimo de pruebas: todas las regresiones añadidas deben existir y pasar.
-- [x] Instalar, actualizar y reinstalar el candidato en una bóveda sintética. Comprobar fallo y recuperación de conexión, cambio de origen, búsqueda compleja, salidas, notas sin sobrescritura y los flotantes durante sincronización.
-- [x] Comprobar ancho reducido, condiciones largas, títulos largos, teclado y temas claro/oscuro. Conservar una matriz de lo realmente comprobado en la documentación vigente; no certificar macOS/Linux con una sesión Windows ni con mocks.
+- [ ] Instalar, actualizar y reinstalar el candidato en una bóveda sintética. Comprobar fallo y recuperación de conexión, cambio de biblioteca, búsqueda compleja, salidas, notas sin sobrescritura y los flotantes durante sincronización.
+- [ ] Comprobar ancho reducido, condiciones largas, títulos largos, teclado y temas claro/oscuro. Conservar una matriz de lo realmente comprobado en la documentación vigente; no certificar macOS/Linux con una sesión Windows ni con mocks.
 - [x] Reproducir por separado «Encontrar local» con un adjunto enlazado relativo a una carpeta base. Si se decide implementar soporte, escribir antes un diseño acotado y pruebas de contención canónica; de lo contrario, documentar la limitación en las notas de la versión.
 - [x] Cerrar los defectos corregidos en las especificaciones y el plan, elegir versión, sincronizar metadatos y redactar el changelog de esa versión. Commit: `chore: preparar el candidato de estabilización`.
 - [ ] Con autorización para publicar, comprobar CI remoto, acceso al código, revisión comunitaria y atestaciones disponibles. Publicar únicamente los artefactos verificados y comparar sus hashes. La existencia del candidato local no cierra esta puerta.
 
-La preparación automatizada local de 0.9.13 y los recorridos de Windows en Obsidian 1.15.1 están comprobados. La revisión independiente añadió diez correcciones de integridad y concurrencia, todas con regresiones aprobadas; la suite vigente tiene 552 pruebas. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La cobertura real, los detalles menores aplazados y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
+La preparación automatizada local de 0.9.13 y la comprobación de ajustes y conexión en Obsidian 1.15.1 para Windows están verificadas. Los recorridos completos con fixtures de la API fija permanecen como puerta de publicación en la matriz vigente. La revisión independiente añadió diez correcciones de integridad y concurrencia, todas con regresiones aprobadas; la suite vigente tiene 560 pruebas. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La cobertura real, los detalles menores aplazados y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
 
 ## Criterio de cierre
 
 La preparación local puede cerrarse con el commit revisado de la tarea 0 y las verificaciones locales. La corrección de producto se cierra cuando las tareas 1 a 7 tienen regresiones aprobadas y CI remoto correcto. La publicación exige además la tarea 8; la validación visual y el caso de rutas relativas conservan su estado explícito hasta comprobarlos.
+
+## Tarea 9 Usar exclusivamente la API local oficial de Zotero
+
+Solicitud expresa del usuario: el punto de conexión del producto queda fijo en `http://localhost:23119/api/`, conforme a la [documentación oficial](https://www.zotero.org/support/dev/web_api/v3/local_api). No se cambia el transporte ni el contrato de lectura. `users/0` y `groups/<id>` seleccionan recursos de esa misma API.
+
+**Archivos:** `src/source/endpoint.ts`, `LocalApiSource.ts`, `identity.ts`, `diagnose.ts`, `src/nodeHttp.ts`, `src/main.ts`, `src/settings.ts`, `src/settings/SettingTab.ts`; regresiones en `tests/localEndpoint.test.ts` y adaptación de fixtures de sesión, diagnóstico, identidad y smoke; guías, especificaciones y changelog.
+
+**Interfaces:** exportar `ZOTERO_LOCAL_API_URL = "http://localhost:23119/api/"`. `LocalApiOptions` deja de admitir `baseUrl` y `allowRemoteHost`; conserva inyección de `http`, biblioteca y comprobación de vigencia. `diagnoseConnection(transports, libraryPath)` prueba solo esa API. Ajustes antiguos de URL y confianza se descartan; no hay controles de URL ni servidor remoto. Se mantienen la separación por biblioteca, generaciones y cancelación.
+
+- [x] Escribir y observar fallos de regresión: destino fijo con opciones antiguas, ajustes migrados, controles retirados, fábrica real e identidad canónica y diagnóstico sin rutas alternativas.
+- [x] Implementar constante única y retirar configuración variable. Adaptar reproducciones de dos orígenes a dos bibliotecas de la misma API; los fixtures se inyectan por transporte, sin habilitar otra ruta del producto.
+- [x] Ejecutar pruebas focalizadas, `pnpm run check`, build y los cinco smoke. Conservar byte a byte nota dorada y lockfile.
+- [ ] Comprobar únicamente metadatos de conexión con Zotero real y ajustes en Obsidian, sin volcar bibliografía o cachés reales a la bóveda sintética. Preparar y verificar el candidato actualizado; revisión independiente y commit local. No publicar ni integrar.
+
+La reproducción de `localhost` con Zotero cerrado mostró además un `AggregateError` de Node sin mensaje. `src/nodeHttp.ts` conserva su código en el texto del error para que el diagnóstico identifique la conexión rechazada; la regresión usa un puerto local cerrado.

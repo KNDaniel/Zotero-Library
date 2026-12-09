@@ -25,28 +25,28 @@ const change = async (h: ReturnType<typeof pluginHarness>, key: string, value: u
 const cachePath = ".obsidian/plugins/zotero-library/library-cache.json.gz";
 
 describe("operaciones de biblioteca por origen", () => {
-  it("no confunde dos servidores con la misma ruta y versión", async () => {
+  it("no confunde dos bibliotecas con la misma versión", async () => {
     const h = pluginHarness();
     await h.plugin.loadLibrary(false);
     await h.plugin.saveCache();
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    await change(h, "libraryPath", "groups/42");
     const result = await h.plugin.syncLibrary();
     expect(result.status).toBe("full");
     expect(result.index?.items.has("ITEMBBB1")).toBe(true);
     expect(result.index?.items.has("ITEMAAA1")).toBe(false);
   });
-  it("conserva un índice si solo cambia la representación normalizada de la URL", async () => {
+  it("conserva un índice si solo cambia la representación normalizada de la biblioteca", async () => {
     const h = pluginHarness();
     const index = await h.plugin.loadLibrary(false);
-    await change(h, "baseUrl", "http://127.0.0.1:23119/");
+    await change(h, "libraryPath", "/users/0/");
     expect(h.plugin.getIndex()).toBe(index);
   });
   it("descarta una carga antigua y no comparte su promesa con el nuevo origen", async () => {
     const gate = deferred<HttpResponse>();
-    const http: HttpClient = (req) => new URL(req.url).port === "23119" && !new URL(req.url).searchParams.has("itemType") && req.url.includes("/items") ? gate.promise : libraryHttp(req);
+    const http: HttpClient = (req) => new URL(req.url).pathname.includes("/users/0/") && !new URL(req.url).searchParams.has("itemType") && req.url.includes("/items") ? gate.promise : libraryHttp(req);
     const h = pluginHarness(http);
     const old = h.plugin.loadLibrary(false);
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    await change(h, "libraryPath", "groups/42");
     const fresh = h.plugin.loadLibrary(false);
     gate.resolve(reply(snapshot().entities));
     expect(await old).toBeNull();
@@ -55,7 +55,7 @@ describe("operaciones de biblioteca por origen", () => {
   });
   it("una lectura de caché no sobrevive a un cambio A→B→A", async () => {
     const h = pluginHarness();
-    const bytes = await packCache(snapshot(), { savedAt: 1, libraryPath: "users/0", sourceId: "http://127.0.0.1:23119/api/users/0", plugin: "0.9.12" });
+    const bytes = await packCache(snapshot(), { savedAt: 1, libraryPath: "users/0", sourceId: "http://localhost:23119/api/users/0", plugin: "0.9.12" });
     h.disk.set(cachePath, Uint8Array.from(bytes).buffer);
     const gate = deferred<ArrayBuffer>();
     let readStarted = false;
@@ -63,8 +63,8 @@ describe("operaciones de biblioteca por origen", () => {
     const old = h.plugin.loadFromCache();
     await vi.waitFor(() => expect(readStarted).toBe(true));
     await Promise.resolve();
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
-    await change(h, "baseUrl", "http://127.0.0.1:23119");
+    await change(h, "libraryPath", "groups/42");
+    await change(h, "libraryPath", "users/0");
     gate.resolve(Uint8Array.from(bytes).buffer);
     expect(await old).toBeNull();
     expect(h.plugin.getIndex()).toBeNull();
@@ -77,16 +77,16 @@ describe("operaciones de biblioteca por origen", () => {
     h.adapter.writeBinary = async (path, bytes) => { if (!started) { started = true; await gate.promise; } await write(path, bytes); };
     await h.plugin.loadLibrary(false);
     await vi.waitFor(() => expect(started).toBe(true));
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    await change(h, "libraryPath", "groups/42");
     await h.plugin.loadLibrary(false);
     const saved = h.plugin.saveCache();
     gate.resolve();
     await saved;
     const back = await unpackCache(h.disk.get(cachePath)!);
-    expect(back?.meta.sourceId).toBe("http://127.0.0.1:23120/api/users/0");
+    expect(back?.meta.sourceId).toBe("http://localhost:23119/api/groups/42");
     expect(back?.raw.entities[0].key).toBe("ITEMBBB1");
   });
-  it("invalida biblioteca y diálogos al cambiar biblioteca o permiso remoto", async () => {
+  it("invalida biblioteca y diálogos al cambiar la biblioteca local", async () => {
     const h = pluginHarness();
     await h.plugin.loadLibrary(false);
     await h.plugin.openSearchPreview();
@@ -95,10 +95,8 @@ describe("operaciones de biblioteca por origen", () => {
     expect(h.plugin.getIndex()).toBeNull();
     expect(h.plugin.lastSyncAt()).toBeNull();
     expect(modal.closed).toBe(true);
-    h.plugin.settings.baseUrl = "https://example.test";
-    h.plugin.settings.allowRemoteHost = true;
     await h.plugin.loadLibrary(false);
-    await change(h, "allowRemoteHost", false);
+    await change(h, "libraryPath", "users/0");
     expect(h.plugin.getIndex()).toBeNull();
   });
   it("detiene una salida pausada antes de crear archivos con otra conexión", async () => {
@@ -110,7 +108,7 @@ describe("operaciones de biblioteca por origen", () => {
     const d = derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] });
     const output = h.plugin.runOutput("note", { kind: "meta", template: "", style: "" }, { type: "all" }, d);
     const rejected = expect(output).rejects.toThrow(/conexión cambió/);
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    await change(h, "libraryPath", "groups/42");
     gate.resolve(engine);
     await rejected;
     expect(h.notes).toEqual([]);
@@ -121,11 +119,11 @@ describe("finalizaciones antiguas", () => {
   it("una sincronización anterior no adopta datos ni anuncia éxito para otra conexión", async () => {
     const gate = deferred<HttpResponse>();
     let hold = false;
-    const h = pluginHarness(req => hold && new URL(req.url).port === "23119" && new URL(req.url).searchParams.get("limit") === "1" ? gate.promise : libraryHttp(req));
+    const h = pluginHarness(req => hold && new URL(req.url).pathname.includes("/users/0/") && new URL(req.url).searchParams.get("limit") === "1" ? gate.promise : libraryHttp(req));
     await h.plugin.loadLibrary(false);
     hold = true;
     const old = h.plugin.syncLibrary();
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    await change(h, "libraryPath", "groups/42");
     await h.plugin.syncLibrary();
     const date = h.plugin.lastSyncAt();
     gate.resolve(reply(snapshot().entities, 7));
@@ -141,14 +139,14 @@ describe("finalizaciones antiguas", () => {
     const http: HttpClient = req => {
       const u = new URL(req.url);
       if (u.pathname.endsWith("/items") && !u.searchParams.has("itemType")) {
-        if (u.port === "23119") return a.promise;
+        if (u.pathname.includes("/users/0/")) return a.promise;
         bRequests++; return b.promise;
       }
       return libraryHttp(req);
     };
     const h = pluginHarness(http);
     const old = h.plugin.loadLibrary(false);
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    await change(h, "libraryPath", "groups/42");
     const fresh = h.plugin.loadLibrary(false);
     a.resolve(reply(snapshot().entities));
     await old;
@@ -243,7 +241,7 @@ describe("hallazgos finales de concurrencia", () => {
   });
   it("una caché tardía no reemplaza una descarga ya adoptada", async () => {
     const h = pluginHarness();
-    h.disk.set(cachePath, Uint8Array.from(await packCache(snapshot("ITEMOLD1", 7), { sourceId: "http://127.0.0.1:23119/api/users/0", libraryPath: "users/0", plugin: "0.9.13", savedAt: 1 })).buffer);
+    h.disk.set(cachePath, Uint8Array.from(await packCache(snapshot("ITEMOLD1", 7), { sourceId: "http://localhost:23119/api/users/0", libraryPath: "users/0", plugin: "0.9.13", savedAt: 1 })).buffer);
     const gate = deferred<ArrayBuffer>(), started = deferred<void>();
     h.adapter.readBinary = async () => { started.resolve(); return gate.promise; };
     const oldBytes = h.disk.get(cachePath)!; const loading = h.plugin.loadFromCache(); await started.promise;
@@ -273,7 +271,7 @@ describe("hallazgos finales de concurrencia", () => {
   });
   it("invalidar con la vista cerrada borra las colecciones persistidas", async () => {
     const h = pluginHarness(); h.plugin.settings.viewState = { collections: ["OLDCOLL1"], searchText: "texto" };
-    await change(h, "baseUrl", "http://127.0.0.1:23120");
+    await change(h, "libraryPath", "groups/42");
     expect(h.plugin.settings.viewState.collections).toEqual([]); expect(h.plugin.settings.viewState.searchText).toBe("texto");
   });
   it("avisa fuera del panel si una nota ya enviada termina tras invalidar", async () => {
@@ -282,14 +280,14 @@ describe("hallazgos finales de concurrencia", () => {
     h.app.vault.create = async (p, t, o) => { started.resolve(); await gate.promise; return create(p, t, o); };
     const output = h.plugin.runOutput("note", { kind: "meta", template: "", style: "" }, { type: "all" }, derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] }));
     const rejected = expect(output).rejects.toThrow(/acciones ya iniciadas/); await started.promise;
-    const before = noticeState.length; await change(h, "baseUrl", "http://127.0.0.1:23120"); gate.resolve(); await rejected;
+    const before = noticeState.length; await change(h, "libraryPath", "groups/42"); gate.resolve(); await rejected;
     expect(h.notes).toHaveLength(1); expect(noticeState.slice(before).some(m => /acciones ya iniciadas/.test(m))).toBe(true);
   });
   it("cancelar un incremental bloquea la recarga de la conexión anterior", async () => {
     const gate = deferred<HttpResponse>(), started = deferred<void>(); let hold = false, calls = 0;
     const h = pluginHarness(async req => { calls++; const u = new URL(req.url); if (hold && u.searchParams.has("since")) { started.resolve(); return gate.promise; } return u.pathname.endsWith("/collections") || u.searchParams.has("itemType") ? reply([], hold ? 8 : 7) : reply([item("ITEMAAA1"), attachment("ATTAAA01", "ITEMAAA1"), annotation("ANNAAA01", "ATTAAA01")], hold ? 8 : 7); });
     await h.plugin.loadLibrary(false); hold = true; const syncing = h.plugin.syncLibrary(); await started.promise;
-    await change(h, "baseUrl", "http://127.0.0.1:23120"); const before = calls; gate.resolve({ status: 500, headers: {}, text: "", json: null }); await syncing;
+    await change(h, "libraryPath", "groups/42"); const before = calls; gate.resolve({ status: 500, headers: {}, text: "", json: null }); await syncing;
     expect(calls).toBe(before);
   });
 });
@@ -302,6 +300,6 @@ it("avisa si una inserción enviada termina después de desmontar el panel", asy
   h.app.vault.append = async () => { started.resolve(); await gate.promise; };
   const output = h.plugin.runOutput("insert", { kind: "meta", template: "", style: "" }, { type: "all" }, derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] }));
   const rejected = expect(output).rejects.toThrow(/acciones ya iniciadas/); await started.promise;
-  const before = noticeState.length; await change(h, "baseUrl", "http://127.0.0.1:23120"); gate.resolve(); await rejected;
+  const before = noticeState.length; await change(h, "libraryPath", "groups/42"); gate.resolve(); await rejected;
   expect(noticeState.slice(before).some(m => /acciones ya iniciadas/.test(m))).toBe(true);
 });

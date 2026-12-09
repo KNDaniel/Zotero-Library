@@ -17,7 +17,7 @@ El tag debe ser exactamente la versión estable `x.y.z` de `package.json` y `man
 - [x] Definir la siguiente versión SemVer y mantenerla igual en `package.json` y `manifest.json`.
 - [x] Instalar con el lockfile congelado y pasar tipos, toda la suite, build y cinco smoke sobre la fuente exacta.
 - [x] Confirmar un build determinista y que el paquete solo contiene los tres archivos instalables.
-- [x] Instalar, actualizar y reinstalar el candidato en una bóveda sintética; comprobar conexión, consulta, selección, plantillas, salidas y disposición visual.
+- [ ] Instalar, actualizar y reinstalar el candidato en una bóveda sintética; comprobar conexión, consulta, selección, plantillas, salidas y disposición visual.
 - [x] Mantener README, especificaciones, guías y metadatos acordes con el código. Describir los cambios que se van a publicar sin reintroducir informes antiguos.
 - [ ] Ejecutar la revisión del directorio comunitario sobre el commit que se publicará y resolver o justificar sus resultados.
 - [ ] Comprobar CI en Windows, macOS y Linux sobre el commit que se publicará. Cuando se habiliten atestaciones, verificar las de cada artefacto; los hashes de los adjuntos publicados deben coincidir con los del candidato verificado.
@@ -37,14 +37,15 @@ Comprobación del 9 de diciembre de 2026 en Windows, Node.js 26.13.1 y pnpm 12.1
 | Ámbito | Evidencia y estado |
 | --- | --- |
 | Instalación de dependencias | Lockfile congelado correcto; sin cambios de dependencias |
-| Tipos y regresiones | `pnpm run check` correcto: 552 pruebas en 34 archivos; identidades, descargas parciales, salidas canceladas, campos traducidos, recuperación, renders y menú seleccionados |
+| Tipos y regresiones | `pnpm run check` correcto: 560 pruebas en 35 archivos; identidades, descargas parciales, salidas canceladas, campos traducidos, recuperación, renders y menú seleccionados |
 | Bundle y candidato | Dos builds con igual SHA-256; cinco smoke correctos; prepare/verify correctos; solo tres archivos instalables |
 | Contratos conservados | Nota dorada byte por byte; tipos estrictos; ciclo de vida de vistas y concurrencia PNG cubiertos por la suite |
 | Menú contextual y rutas relativas | Reproducción sintética: `attachments:book.pdf` no se resuelve y «Encontrar local» queda desactivado. Soporte de carpeta base fuera del alcance; limitación en changelog y guía |
-| Instalación/actualización/reinstalación en Obsidian | Correctas en Obsidian 1.15.1 para Windows, perfil y bóveda aislados: base 0.9.12 local → 0.9.13; reinstalación de los tres archivos y recarga, conservando dos notas sintéticas; una vista y tres paneles, sin errores capturados |
-| Interfaz real | Capturas y DOM en Windows: temas claro/oscuro, viewport 1600 y 950 px (vista de 1256 y 606 px), cuatro condiciones largas, título de 855 caracteres con elipsis, navegación Tab hasta el botón de quitar condición. No es una auditoría completa de teclado o accesibilidad |
-| Datos y salidas en Obsidian | Fallo y recuperación en la misma vista; cambio a otro origen con claves propias; búsqueda por sugerencia canónica; dos notas sin sobrescritura; renombrado y eliminación del seleccionado con menú abierto, búsqueda y foco conservados; carrera «Mostrar más» con 60 tarjetas y cero cuerpos vacíos. Caché y copia de imágenes desactivadas |
+| Instalación y recarga en Obsidian | Candidato cargado en Obsidian 1.15.1 para Windows con perfil aislado, sin errores capturados. Ajustes heredados de servidor descartados; vista de biblioteca cerrada y caché desactivada |
+| Interfaz real | Ajustes renderizados: URL oficial fija visible, sin campos de URL ni permiso remoto. Repetir antes de publicar los recorridos completos de biblioteca, ancho reducido, condiciones largas, teclado y temas usando fixtures en el puerto oficial con Zotero cerrado |
+| Conexión real con Zotero | «Probar conexión» y sondeo desde la fuente real correctos contra `http://localhost:23119/api/`, API v3. Sin cargar índice, abrir vista de biblioteca ni crear caché real en la bóveda sintética |
+| Datos y salidas | Cinco smoke del bundle y regresiones con fixtures correctos: separación por biblioteca, recuperación, búsquedas, salidas, no sobrescritura y flotantes. No equivalen a repetir esos recorridos completos en la instalación real de este candidato |
 | Windows, macOS y Linux en GitHub | Pendiente de subir la rama y comprobar CI remoto; Node en Windows y jsdom no certifican los demás sistemas |
 | Publicación y comunidad | Pendiente: revisión comunitaria, acceso al código, adjuntos y atestaciones disponibles. Sin push, tag ni release |
 
-Para ampliar o repetir la validación real, abre únicamente una bóveda sintética y sigue el ciclo de recarga, errores, DOM y captura de [la guía de desarrollo](desarrollo.md). La revisión independiente de toda la rama se completó; sus diez hallazgos importantes tienen regresiones que fallaron antes de corregirse y pasan ahora. Quedan aplazados tres detalles menores: etiqueta homónima al reconstruir una condición, aviso de errores en algunos comandos con conexión inválida y comentario interno del contador O. No reutilices una bóveda o caché personal.
+Para ampliar o repetir la validación real, abre únicamente una bóveda sintética y sigue el ciclo de recarga, errores, DOM y captura de [la guía de desarrollo](desarrollo.md). La revisión independiente de toda la rama se completó; sus diez hallazgos importantes tienen regresiones que fallaron antes de corregirse y pasan ahora. Quedan aplazados tres detalles menores: etiqueta homónima al reconstruir una condición, aviso de errores en algunos comandos con biblioteca inválida y comentario interno del contador O. No reutilices una bóveda o caché personal.

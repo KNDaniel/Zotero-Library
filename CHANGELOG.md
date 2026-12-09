@@ -2,8 +2,9 @@
 
 Candidato local de estabilización del 9 de diciembre de 2026, derivado de 0.9.12 local con cambios de desarrollo incorporados. No publicado; esa base no se considera idéntica al artefacto histórico con el mismo número.
 
+- La conexión usa exclusivamente la API oficial `http://localhost:23119/api/`. Se retiran la URL editable y el permiso remoto, se ignoran sus valores antiguos y se conserva la selección de biblioteca personal/grupo.
 - La caché queda vinculada al origen y a la biblioteca. Las copias antiguas sin identidad se descartan; se necesita Zotero para la primera recarga.
-- Cambiar de conexión invalida índices, vistas, diálogos y operaciones pendientes. Una escritura ya enviada puede terminar; se informa de posibles efectos parciales.
+- Cambiar de biblioteca invalida índices, vistas, diálogos y operaciones pendientes. Una escritura ya enviada puede terminar; se informa de posibles efectos parciales.
 - Los inventarios incompletos no infieren bajas falsas; se rechazan páginas duplicadas o con versiones inconsistentes. Versiones desconocidas o restauradas fuerzan recarga completa.
 - El borrado espera los guardados anteriores; cargas simultáneas no hacen retroceder el índice. Descargar el plugin detiene su inicialización pendiente.
 - Las descargas truncadas no reemplazan una biblioteca completa ni avanzan su versión. Las vías alternativas de anotaciones usan recarga completa al cambiar la versión.

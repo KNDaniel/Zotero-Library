@@ -264,7 +264,7 @@ describe("0.9.4: imágenes que faltan en la caché de Zotero", () => {
     const headers = { "content-type": "application/json" };
     const http: HttpClient = async () => ({ status: 200, headers, text: "[]", json: [] });
     const fs = (existing: string[]): FsLike => ({ exists: async (p) => existing.includes(p), readdir: async () => ["library"] });
-    const source = new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http });
+    const source = new LocalApiSource({ libraryPath: "users/0", http });
 
     it("cuenta cuántas anotaciones de imagen tienen PNG y nombra las que no", async () => {
       const checks = await runVerification({ source, index: idx, fs: fs(["/z", "/z/storage", "/z/cache", "/z/cache/library/IMGCON01.png"]), dataDir: "/z" });

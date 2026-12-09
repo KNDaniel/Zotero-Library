@@ -2,17 +2,14 @@ import type { ZoteroApiObject } from "../model/types";
 import { ZoteroConnectionError, type HttpClient, type HttpResponse } from "./http";
 import { bibHtmlToEntries } from "../output/bibliography";
 import type { AnnotationSource, Changes, PingResult, ProgressCallback, RawLibrary, ZoteroSource } from "./ZoteroSource";
-import { validateLibraryPath, validateZoteroBaseUrl } from "./endpoint";
+import { validateLibraryPath, ZOTERO_LOCAL_API_URL } from "./endpoint";
 
 export interface LocalApiOptions {
-  /** p. ej. http://localhost:23119 */
-  baseUrl: string;
   /** users/0 para la biblioteca personal, groups/<id> para un grupo */
   libraryPath: string;
   http: HttpClient;
   pageSize?: number;
   concurrency?: number;
-  allowRemoteHost?: boolean;
   assertCurrent?: () => void;
 }
 
@@ -60,7 +57,7 @@ export class LocalApiSource implements ZoteroSource {
   private readonly assertCurrent: () => void;
 
   constructor(opts: LocalApiOptions) {
-    this.apiRoot = `${validateZoteroBaseUrl(opts.baseUrl, opts.allowRemoteHost)}/api`;
+    this.apiRoot = ZOTERO_LOCAL_API_URL.replace(/\/$/, "");
     this.libraryRoot = `${this.apiRoot}/${validateLibraryPath(opts.libraryPath)}`;
     this.http = opts.http;
     this.assertCurrent = opts.assertCurrent ?? (() => {});

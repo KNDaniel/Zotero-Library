@@ -314,15 +314,13 @@ export default class ZoteroLibraryPlugin extends Plugin {
     const guard = (http: HttpClient): HttpClient => req => { assertCurrent(); return http(req); };
     return new LocalApiSource({
       assertCurrent,
-      baseUrl: this.settings.baseUrl,
-      allowRemoteHost: this.settings.allowRemoteHost,
       libraryPath: this.settings.libraryPath,
       http: withFallback(guard(obsidianHttp), guard(nodeHttp)),
     });
   }
 
   async diagnose(): Promise<void> {
-    const d = await diagnoseConnection(TRANSPORTS, this.settings.baseUrl, this.settings.libraryPath, this.settings.allowRemoteHost);
+    const d = await diagnoseConnection(TRANSPORTS, this.settings.libraryPath);
     new ReportModal(this.app, renderDiagnosis(d), null, "Diagnóstico de conexión").open();
   }
 

@@ -16,9 +16,9 @@ Las alternativas consideradas fueron agrupar todas las correcciones en un único
 
 ### Identidad y vigencia de los datos
 
-La identidad es el origen HTTP validado y normalizado más la ruta de biblioteca validada. `localhost` y `127.0.0.1` se consideran identidades distintas; no se intenta resolver equivalencias por DNS. La política `allowRemoteHost` sigue validándose antes de usar cualquier origen.
+El único punto de conexión es `http://localhost:23119/api/`. La identidad combina ese prefijo fijo con la biblioteca validada. `baseUrl` y `allowRemoteHost` ya no son ajustes del producto; los valores heredados se descartan sin enviar peticiones a ellos. La selección de biblioteca personal o grupo permanece dentro de la API local.
 
-La caché debe llevar esa identidad y un esquema nuevo. Las cachés anteriores se descartan para volver a descargarlas; no se atribuyen a un servidor por conjetura. Un cambio efectivo de conexión invalida índice, fecha de sincronización y estado de las vistas. La interfaz pide sincronizar con el nuevo origen; no inicia descargas por cada pulsación al editar los ajustes. La selección del origen anterior no se traslada al nuevo.
+La caché debe llevar esa identidad y un esquema nuevo. Las cachés anteriores se descartan para volver a descargarlas; no se atribuyen a un servidor por conjetura. Un cambio efectivo de biblioteca invalida índice, fecha de sincronización y estado de las vistas. La interfaz pide sincronizar con la nueva biblioteca; no inicia descargas por cada pulsación al editar los ajustes. La selección de la biblioteca anterior no se traslada a la nueva.
 
 Cada operación asíncrona captura la identidad y una generación. Una respuesta, lectura de caché o escritura antigua no puede adoptar datos ni marcar como sincronizado otro origen. Las promesas compartidas de carga y sincronización pertenecen a una generación. El guardado de caché conserva la identidad del snapshot que serializa y las escrituras se ordenan para evitar que una antigua reemplace una reciente.
 
@@ -59,7 +59,7 @@ Tras subir las fuentes se debe ejecutar CI remoto y configurar revisión de PR y
 
 ## Límites
 
-Se mantienen Node.js 26.13.1, pnpm 12.18.0, Obsidian mínimo 1.15.0, escritorio y versión local 0.9.12 durante la estabilización. La siguiente versión se decide al cerrar el candidato. No se añaden dependencias ni un linter de código en esta preparación.
+Se mantienen Node.js 26.13.1, pnpm 12.18.0, Obsidian mínimo 1.15.0, escritorio y candidato local 0.9.13, todavía no publicado. No se añaden dependencias ni un linter de código en esta preparación.
 
 No se modifica la nota dorada, el sandbox inexistente de Nunjucks ni el límite de ocho comprobaciones PNG. No se refactorizan alturas de VirtualList, componentes Markdown por tarjeta ni cachés de plantillas sin reproducción o medición. La carrera se corrige en el orden de adopción del render.
 

@@ -15,7 +15,7 @@ function fake(map: Record<string, { ping: Behaviour; api: Behaviour }>): HttpCli
   return async ({ url }) => {
     const u = new URL(url);
     const cfg = map[u.hostname];
-    const v = !cfg ? "net::ERR_CONNECTION_REFUSED" : u.pathname.endsWith("/connector/ping") ? cfg.ping : cfg.api;
+    const v = !cfg ? "net::ERR_CONNECTION_REFUSED" : u.pathname === "/api/" ? cfg.ping : cfg.api;
     if (typeof v === "string") throw new Error(v);
     return res(v);
   };
@@ -26,44 +26,28 @@ const same = (c: HttpClient): Transport[] => [T("requestUrl de Obsidian", c), T(
 
 describe("diagnóstico de conexión", () => {
   it("conexión rechazada en todo: nada escucha", async () => {
-    const d = await diagnoseConnection(same(fake({})), "http://127.0.0.1:23119", "users/0");
-    expect(d.verdict).toContain("Nada escucha");
+    expect((await diagnoseConnection(same(fake({})), "users/0")).verdict).toContain("Nada escucha");
   });
-
-  it("respuesta vacía: algo escucha pero no contesta (tu caso)", async () => {
-    const e = "net::ERR_EMPTY_RESPONSE";
-    const c = fake({ "127.0.0.1": { ping: e, api: e }, localhost: { ping: e, api: e } });
-    const d = await diagnoseConnection(same(c), "http://127.0.0.1:23119", "users/0");
-    expect(d.verdict).toContain("Algo escucha");
-    expect(d.verdict).not.toContain("Nada escucha");
-    expect(d.verdict).toContain("netstat");
-    expect(renderDiagnosis(d)).toContain("ERR_EMPTY_RESPONSE");
+  it("distingue una conexión vacía de una rechazada", async () => {
+    const e = "net::ERR_EMPTY_RESPONSE", d = await diagnoseConnection(same(fake({ localhost: { ping: e, api: e } })), "users/0");
+    expect(d.verdict).toContain("Algo escucha"); expect(d.verdict).not.toContain("Nada escucha"); expect(d.verdict).toContain("netstat"); expect(renderDiagnosis(d)).toContain("ERR_EMPTY_RESPONSE");
   });
-
-  it("API local desactivada (403)", async () => {
-    const c = fake({ "127.0.0.1": { ping: 200, api: 403 }, localhost: { ping: 200, api: 403 } });
-    const d = await diagnoseConnection(same(c), "http://127.0.0.1:23119", "users/0");
+  it("explica cómo habilitar la API local al responder 403", async () => {
+    const d = await diagnoseConnection(same(fake({ localhost: { ping: 200, api: 403 } })), "users/0");
     expect(d.verdict).toContain("API local está desactivada");
   });
-
-  it("funciona solo con Node http: lo indica y el plugin lo usará", async () => {
-    const bad = fake({ "127.0.0.1": { ping: "net::ERR_EMPTY_RESPONSE", api: "net::ERR_EMPTY_RESPONSE" } });
-    const good = fake({ "127.0.0.1": { ping: 200, api: 200 } });
-    const d = await diagnoseConnection([T("requestUrl de Obsidian", bad), T("Node http", good)], "http://127.0.0.1:23119", "users/0");
-    expect(d.workingTransport).toBe("Node http");
-    expect(d.verdict).toContain("automáticamente");
+  it("usa el transporte Node alternativo sobre la misma URL", async () => {
+    const bad = fake({ localhost: { ping: "net::ERR_EMPTY_RESPONSE", api: "net::ERR_EMPTY_RESPONSE" } }), good = fake({ localhost: { ping: 200, api: 200 } });
+    const d = await diagnoseConnection([T("requestUrl de Obsidian", bad), T("Node http", good)], "users/0");
+    expect(d.workingTransport).toBe("Node http"); expect(d.verdict).toContain("automáticamente");
   });
-
-  it("funciona con 127.0.0.1 y no con localhost", async () => {
-    const d = await diagnoseConnection(same(fake({ "127.0.0.1": { ping: 200, api: 200 } })), "http://localhost:23119", "users/0");
-    expect(d.workingBaseUrl).toBe("http://127.0.0.1:23119");
-    expect(d.verdict).toContain("Cambia la URL");
+  it("no busca otro host aunque otro servidor simulado funcione", async () => {
+    const d = await diagnoseConnection(same(fake({ "127.0.0.1": { ping: 200, api: 200 } })), "users/0");
+    expect(d.workingBaseUrl).toBeUndefined(); expect(d.verdict).not.toContain("Cambia la URL");
   });
-
-  it("404 sugiere Zotero 7; URL inválida se detecta", async () => {
-    const d = await diagnoseConnection(same(fake({ "127.0.0.1": { ping: 200, api: 404 } })), "http://127.0.0.1:23119", "users/0");
-    expect(d.verdict).toContain("Zotero 7");
-    expect((await diagnoseConnection(same(fake({})), "no es url", "users/0")).verdict).toContain("no es válida");
+  it("404 identifica una API antigua; recurso inválido se detecta sin peticiones", async () => {
+    const d = await diagnoseConnection(same(fake({ localhost: { ping: 200, api: 404 } })), "users/0");
+    expect(d.verdict).toContain("Zotero 7"); expect((await diagnoseConnection(same(fake({})), "users/0/items")).verdict).toContain("biblioteca");
   });
 });
 
@@ -117,4 +101,8 @@ describe("nodeHttp contra un servidor real", () => {
   it("un puerto cerrado falla con ECONNREFUSED", async () => {
     await expect(nodeHttp({ url: "http://127.0.0.1:1/" })).rejects.toThrow(/ECONNREFUSED/);
   });
+});
+
+it("localhost rechazado conserva un mensaje útil aunque Node emita AggregateError sin texto", async () => {
+  await expect(nodeHttp({ url: "http://localhost:1/" })).rejects.toThrow(/ECONNREFUSED/);
 });

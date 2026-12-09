@@ -109,7 +109,7 @@ describe("LocalApiSource.fetchChanges", () => {
     };
     return { http, calls };
   }
-  const src = (http: HttpClient) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+  const src = (http: HttpClient) => new LocalApiSource({ libraryPath: "users/0", http });
 
   it("pide lo modificado desde la versión, con la papelera, y lee los borrados", async () => {
     const { http, calls } = server({ deleted: "ok" });
@@ -140,7 +140,7 @@ describe("borrados sin /deleted: comparación de claves", () => {
       }
       return res([], { "total-results": "0", "last-modified-version": "50" });
     };
-    return new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+    return new LocalApiSource({ libraryPath: "users/0", http });
   }
   const keysText = (ks: string[]) => ks.join("\n");
   const base = ["AAAAAAA1", "AAAAAAA2", "AAAAAAA3", "AAAAAAA4"];

@@ -7,12 +7,12 @@ Esta guía describe el candidato local 0.9.13, todavía no publicado. El plugin 
 1. Instala/activa el plugin copiando `main.js`, `manifest.json` y `styles.css` a `.obsidian/plugins/zotero-library/` y activándolo en Complementos de la comunidad.
 2. Abre Zotero y activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero**.
 3. En **Ajustes → Zotero Library**, revisa:
-   - **URL del servidor**: por defecto `http://127.0.0.1:23119`. Loopback es el único destino permitido de forma predeterminada. Para otro host, activa **Permitir servidor remoto**; los hosts remotos deben usar HTTPS y recibirán las solicitudes de lectura y las claves consultadas.
+   - **API local de Zotero**: punto de conexión fijo `http://localhost:23119/api/`. Se muestra como información; no hay que escribir ni cambiar la URL.
    - **Biblioteca**: `users/0` para la personal o `groups/<id>` para un grupo.
    - **Carpeta de datos de Zotero**: la que contiene `storage/` y `cache/`; el plugin consulta la existencia de algunos adjuntos e imágenes, y solo lee PNG de `cache/library/` al copiarlos al vault durante una salida.
 4. Pulsa **Probar conexión** o ejecuta **Probar conexión con Zotero** desde la paleta.
 
-Al cambiar el servidor, la biblioteca o el permiso remoto se retiran los datos anteriores y se cancelan las operaciones pendientes y se limpia el filtro de colecciones de la conexión anterior. Pulsa **Sincronizar con Zotero** para cargar la nueva conexión. Si una escritura ya había comenzado, puede terminar y un aviso visible informa de posibles efectos parciales aunque la vista se haya vaciado.
+Al cambiar la biblioteca se retiran los datos anteriores y se cancelan las operaciones pendientes y se limpia el filtro de colecciones de la conexión anterior. Pulsa **Sincronizar con Zotero** para cargar la biblioteca elegida. Si una escritura ya había comenzado, puede terminar y un aviso visible informa de posibles efectos parciales aunque la vista se haya vaciado.
 
 La primera carga puede tardar; el estado aparece en la vista. Si la copia en disco está activada, el plugin puede mostrar datos de la última sincronización con Zotero cerrado.
 
@@ -68,7 +68,9 @@ Al generar una salida con anotaciones de imagen, el plugin puede copiar el PNG d
 
 **Copia de la biblioteca en disco** guarda una copia comprimida en `.obsidian/plugins/zotero-library/library-cache.json.gz`. Contiene datos de la biblioteca. Puedes desactivarla, borrarla o solicitar una recarga completa desde los ajustes. La copia solo se reutiliza para la misma URL de origen y ruta de biblioteca. Las cachés antiguas sin identidad se descartan y requieren una nueva carga. Una descarga incompleta no sustituye el último snapshot completo ni avanza su versión. Si la versión del servidor es desconocida o retrocede al restaurar Zotero, se recarga la biblioteca completa. Borrar la copia espera a que terminen los guardados solicitados anteriormente. La caché se conserva dentro del vault; considera esto antes de sincronizar `.obsidian` o compartir el vault.
 
-El plugin usa la URL configurada para las peticiones HTTP de la API local. El valor predeterminado apunta a loopback (`127.0.0.1`); si configuras otro host, ese servidor recibirá solicitudes y parámetros de consulta, y el plugin recibirá sus respuestas. El plugin no sube la biblioteca local ni realiza escrituras a Zotero. Usa solo un host de confianza. Habilitar en Zotero **Permitir que otras aplicaciones de este equipo se comuniquen con Zotero** permite a aplicaciones locales leer la biblioteca por esa API. El plugin no envía datos a un servicio del proyecto. Consulta la [documentación de la API local de Zotero](https://www.zotero.org/support/dev/web_api/v3/local_api).
+El plugin solo envía peticiones de lectura a `http://localhost:23119/api/`, la API local oficial de Zotero. No admite otros servidores ni puertos y no realiza escrituras a Zotero. Habilitar **Permitir que otras aplicaciones de este equipo se comuniquen con Zotero** permite esa lectura local. El plugin no envía datos a un servicio del proyecto. Consulta la [documentación oficial](https://www.zotero.org/support/dev/web_api/v3/local_api).
+
+Las URL y permisos remotos guardados por versiones de desarrollo anteriores se descartan al cargar los ajustes. Se conservan biblioteca, carpetas y plantillas; si la URL antigua no identificaba el Zotero local, se limpia la fecha y el filtro de colecciones de esa conexión. Una caché cuyo identificador no coincida con la biblioteca local no se reutiliza.
 
 La carpeta de datos de Zotero se encuentra fuera del vault. El plugin consulta rutas de `storage/` y `cache/` para localizar adjuntos e imágenes; al generar una salida, puede leer de esa caché y copiar los PNG referenciados al vault si está activada la opción. Los enlaces a archivos locales se abren solo cuando eliges abrirlos.
 

@@ -18,5 +18,6 @@ Estos contratos se aplican al código actual. Los resultados concretos de la úl
 - Instalar con `pnpm install --frozen-lockfile`; conservar `pnpm-workspace.yaml`, que autoriza el paso de compilación de esbuild.
 - No mantener un `package-lock.json`. No editar dependencias ni lockfile durante una limpieza de archivos.
 - `main.js`, `dist/`, dependencias y almacenes de paquetes son regenerables.
+- El producto solo conecta con `http://localhost:23119/api/`; las pruebas inyectan transportes, sin opciones de URL en la fuente ni en los ajustes.
 - Los smoke usan adaptadores simulados y no deben leer ni escribir la biblioteca real de Zotero.
 - Mantener las versiones de paquete y manifiesto iguales. No publicar automáticamente al preparar una carpeta o candidato.

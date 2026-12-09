@@ -58,10 +58,12 @@ Las bóvedas anteriores no se incluyen ni son necesarias para las pruebas automa
 Los servidores sintéticos disponibles son:
 
 - `pnpm exec node scripts/mock-local-api.mjs`: fixture funcional local.
-- `pnpm exec node scripts/mock-security-api.mjs`: fixture de seguridad en `127.0.0.1:23121`.
-- `pnpm exec node scripts/mock-scale-api.mjs`: fixture de escala en `127.0.0.1:23122`.
+- `pnpm exec node scripts/mock-security-api.mjs`: fixture de seguridad local.
+- `pnpm exec node scripts/mock-scale-api.mjs`: fixture de escala local.
 
-Antes de abrir o sincronizar la bóveda, comprueba el puerto que anuncia el mock y configura el plugin para esa URL, biblioteca `users/0`, carpeta de datos ficticia y caché en disco desactivada. Nunca copies una caché bibliográfica real a una bóveda sintética.
+Los tres servidores sintéticos usan el mismo puerto oficial `23119`: cierra Zotero y ejecuta solo uno a la vez para una validación visual con fixtures. Si el puerto está ocupado, no lo cambies ni alteres el destino del plugin; detén el ensayo. Configura en la bóveda sintética la biblioteca `users/0`, carpeta de datos ficticia y caché en disco desactivada. Nunca copies una caché bibliográfica real a esa bóveda. Las pruebas automatizadas inyectan su transporte HTTP y no necesitan reservar ese puerto ni cerrar Zotero.
+
+Para comprobar solo la conexión con Zotero real puede consultarse la raíz `/api/` o usar «Probar conexión» sin abrir la biblioteca ni generar una caché en una bóveda sintética.
 
 El manifiesto requiere Obsidian 1.15.0 o posterior y declara uso exclusivo de escritorio. La verificación de Node en Windows y los mocks no prueban la integración visual en otros sistemas. Sigue [la lista de publicación](lista-release.md) antes de distribuir otra versión.
 

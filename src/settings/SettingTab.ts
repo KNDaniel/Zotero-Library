@@ -2,8 +2,7 @@ import { Notice, PluginSettingTab, Setting, type App, type SettingDefinitionItem
 import type ZoteroLibraryPlugin from "../main";
 import type { ZoteroLibrarySettings } from "../settings";
 import { BUILTIN_PREFIX, ROW_FORMATS } from "../template/rowFormats";
-import { validateZoteroBaseUrl } from "../source/endpoint";
-import { validateLibraryPath } from "../source/endpoint";
+import { ZOTERO_LOCAL_API_URL, validateLibraryPath } from "../source/endpoint";
 import { normalizeVaultFolder } from "../vaultPaths";
 import { sourceIdentity } from "../source/identity";
 import { isAbsolute } from "node:path";
@@ -20,9 +19,10 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {
+    if (!(key in this.plugin.settings)) return; // Incluye URL y permiso remoto retirados.
     const connection = () => {
-      try { return `${sourceIdentity(this.plugin.settings)}|${this.plugin.settings.allowRemoteHost}`; }
-      catch { return `${this.plugin.settings.baseUrl}|${this.plugin.settings.libraryPath}|${this.plugin.settings.allowRemoteHost}`; }
+      try { return sourceIdentity(this.plugin.settings); }
+      catch { return this.plugin.settings.libraryPath; }
     };
     const previous = connection();
     const settings = this.plugin.settings as unknown as Record<string, unknown>;
@@ -32,13 +32,12 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
       : ["templatesFolder", "newNoteFolder", "imagesFolder"].includes(key) && typeof normalized === "string"
         ? normalized.replace(/^\/+|\/+$/g, "")
         : normalized;
-    if (["baseUrl", "libraryPath", "allowRemoteHost"].includes(key) && connection() !== previous) this.plugin.invalidateLibrary();
+    if (key === "libraryPath" && connection() !== previous) this.plugin.invalidateLibrary();
     await this.plugin.saveSettings();
     this.refreshDomState();
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const settings = this.plugin.settings;
     const saveButton = (name: string, desc: string, label: string, action: () => void | Promise<void>) => ({
       name,
       desc,
@@ -71,19 +70,7 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
         type: "group",
         heading: "Conexión con Zotero",
         items: [
-          {
-            ...textControl("URL del servidor", "Zotero debe estar abierto y permitir conexiones de otras aplicaciones. Por defecto, las solicitudes solo van a este equipo.", "baseUrl", "http://127.0.0.1:23119"),
-            aliases: ["localhost", "API local", "URL"],
-            control: {
-              type: "text" as const,
-              key: "baseUrl",
-              placeholder: "http://127.0.0.1:23119",
-              validate: (value: string) => {
-                try { validateZoteroBaseUrl(value, settings.allowRemoteHost); } catch (error) { return (error as Error).message; }
-              },
-            },
-          },
-          toggleControl("Permitir servidor remoto", "Confirma que confías en el host configurado. Ese servidor recibirá las solicitudes y los datos de Zotero consultados; para hosts remotos se exige HTTPS.", "allowRemoteHost"),
+          { name: "API local de Zotero", desc: `Punto de conexión fijo: ${ZOTERO_LOCAL_API_URL}. Zotero debe estar abierto y permitir la comunicación con otras aplicaciones.` },
           {
             ...textControl("Biblioteca", "users/0 para la biblioteca personal; groups/<id> para una biblioteca de grupo.", "libraryPath", "users/0"),
             control: { type: "text" as const, key: "libraryPath", placeholder: "users/0", validate: (value: string) => { try { validateLibraryPath(value); } catch (error) { return (error as Error).message; } } },
@@ -92,7 +79,7 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
             ...textControl("Carpeta de datos de Zotero", "El plugin consulta la existencia de algunos adjuntos en storage/ y cache/library/. Lee PNG de cache/library/ solo cuando una salida los referencia y activas su copia al vault.", "zoteroDataDir"),
             control: { type: "text" as const, key: "zoteroDataDir", validate: (value: string) => !isAbsolute(value.trim()) ? "Indica una ruta absoluta a la carpeta de datos de Zotero." : undefined },
           },
-          saveButton("Probar conexión", "Consulta Zotero usando el host validado de arriba.", "Probar conexión", () => this.plugin.testConnection()),
+          saveButton("Probar conexión", "Comprueba la conexión con la API local oficial de Zotero.", "Probar conexión", () => this.plugin.testConnection()),
           toggleControl("Copia local comprimida", "Guarda una copia de la biblioteca en la carpeta de datos del plugin dentro del vault; puede contener metadatos bibliográficos.", "useDiskCache"),
           saveButton("Borrar la copia local", "Elimina solo la caché local de Zotero de este plugin.", "Borrar la copia", async () => { new Notice((await this.plugin.clearCache()) ? "Copia borrada." : "No había ninguna copia."); }),
           saveButton("Recargar la biblioteca", "Vuelve a pedir la biblioteca a Zotero.", "Recargar todo", async () => { await this.plugin.loadLibrary(true); }),

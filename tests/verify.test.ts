@@ -52,7 +52,7 @@ const fsWith = (existing: string[]): FsLike => ({
   readdir: async () => ["library"],
 });
 
-const source = new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http });
+const source = new LocalApiSource({ libraryPath: "users/0", http });
 
 describe("informe de verificación", () => {
   it("encuentra la regla de nombres que reproduce la nota de referencia", async () => {
@@ -271,7 +271,6 @@ describe("informe de verificación", () => {
 
   it("con Zotero cerrado no hay una cascada de errores: un solo aviso y el resto se omite", async () => {
     const down = new LocalApiSource({
-      baseUrl: "http://localhost:23119",
       libraryPath: "users/0",
       http: async () => {
         throw new Error("net::ERR_CONNECTION_REFUSED");
@@ -293,7 +292,6 @@ describe("informe de verificación", () => {
 
   it("un error de red que no es «Zotero cerrado» sigue siendo un fallo (p. ej. la API desactivada)", async () => {
     const off = new LocalApiSource({
-      baseUrl: "http://localhost:23119",
       libraryPath: "users/0",
       http: async () => {
         throw new Error("net::ERR_EMPTY_RESPONSE");
@@ -328,7 +326,7 @@ describe("informe: sincronización incremental", () => {
   const run = async (opts: { respectSince: boolean; deleted: boolean }) => {
     const idx = library(ok);
     idx.libraryVersion = 500;
-    const src = new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http: mk(opts) });
+    const src = new LocalApiSource({ libraryPath: "users/0", http: mk(opts) });
     const checks = await runVerification({ source: src, index: idx, fs: fsWith(["/z"]), dataDir: "/z" });
     return checks.find((c) => c.id === "sync")!;
   };
@@ -363,7 +361,7 @@ describe("informe: sin /deleted pero con lista de claves", () => {
       if (u.searchParams.has("since")) return { status: 200, headers: { ...headers, "total-results": "0" }, text: "", json: [] };
       return { status: 200, headers: { ...headers, "total-results": "2" }, text: "[]", json: [] };
     };
-    const src = new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http });
+    const src = new LocalApiSource({ libraryPath: "users/0", http });
     const c = (await runVerification({ source: src, index: idx, fs: fsWith(["/z"]), dataDir: "/z" })).find((x) => x.id === "sync")!;
     expect(c.status).toBe("ok");
     expect(c.details.join("\n")).toContain("comparando la lista de claves");
