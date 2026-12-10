@@ -1,8 +1,8 @@
-import { availableTemplatePaths, type TemplateKind } from "./template/choices";
+import { availableTemplatePaths, reconcileTemplateSelections, type TemplateKind } from "./template/choices";
 import { sourceIdentity, LibraryOperationInvalidatedError, type LibraryOperationToken } from "./source/identity";
 import { createWatchdog } from "./watchdog";
 import { promises as fsp } from "fs";
-import { Menu, Notice, Platform, Plugin, TFile, TFolder, moment, normalizePath, type Modal } from "obsidian";
+import { Menu, Notice, Platform, Plugin, TFile, TFolder, moment, normalizePath, type Modal, type TAbstractFile } from "obsidian";
 import { attachmentChoices, buildItemMenu, type MenuEntry, type OpenDeps } from "./services/itemActions";
 import { trace } from "./log";
 import { mergeChanges, packCache, unpackCache } from "./index/cache";
@@ -60,7 +60,9 @@ export default class ZoteroLibraryPlugin extends Plugin {
     trace.init(this.app.vault.adapter, this.app.vault.configDir, this.manifest.id, this.manifest.version, platform);
     trace.log("onload: ajustes cargados");
     this.installWatchdog();
-    this.addSettingTab(new ZoteroLibrarySettingTab(this.app, this));
+    const settingsTab = new ZoteroLibrarySettingTab(this.app, this);
+    this.addSettingTab(settingsTab);
+    this.watchTemplateFiles(settingsTab);
 
     this.registerView(VIEW_TYPE, (leaf) => {
       trace.log("Obsidian pide crear la vista");
@@ -539,6 +541,23 @@ export default class ZoteroLibraryPlugin extends Plugin {
     }
   }
 
+  private watchTemplateFiles(tab: ZoteroLibrarySettingTab): void {
+    const changed = (file: TAbstractFile, oldPath?: string) => {
+      const folder = this.settings.templatesFolder;
+      const touches = (path: string) => !folder || path === folder || path.startsWith(`${folder}/`) || folder.startsWith(`${path}/`);
+      if (!touches(file.path) && !(oldPath && touches(oldPath))) return;
+      const paths = this.templatePaths();
+      const stateChanged = reconcileTemplateSelections(this.settings.viewState, this.settings.templateLists, paths);
+      tab.refreshTemplateControls();
+      this.refreshTemplateSettings();
+      if (stateChanged) void this.saveSettings();
+    };
+    this.registerEvent(this.app.vault.on("create", changed));
+    this.registerEvent(this.app.vault.on("delete", changed));
+    this.registerEvent(this.app.vault.on("modify", changed));
+    this.registerEvent(this.app.vault.on("rename", changed));
+  }
+
   /** Actualiza las vistas abiertas sin volver a pedir la biblioteca a Zotero. */
   refreshTemplateSettings(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -596,7 +615,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
     const { engine, templates } = await this.createEngine();
     if (!this.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError();
     const source = templates.get(templatePath);
-    if (source === undefined) throw new Error(`No encuentro la plantilla «${templatePath}» en «${this.settings.templatesFolder}».`);
+    if (!this.templatePaths().includes(templatePath) || source === undefined) throw new Error(`No encuentro la plantilla «${templatePath}» en «${this.settings.templatesFolder}».`);
     const all = index.annotationsOf(itemKey);
     return engine.render(source, itemContext(index, item, all, all, this.contextOptions(engine)), templatePath);
   }

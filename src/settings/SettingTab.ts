@@ -1,7 +1,7 @@
 import { Notice, PluginSettingTab, Setting, type App, type DropdownComponent, type SettingDefinitionItem } from "obsidian";
 import type ZoteroLibraryPlugin from "../main";
 import type { ZoteroLibrarySettings } from "../settings";
-import { parseTemplateLists, templateVaultPath, type TemplateKind } from "../template/choices";
+import { parseTemplateLists, reconcileTemplateSelections, templateVaultPath, type TemplateKind } from "../template/choices";
 import { ZOTERO_LOCAL_API_URL, validateLibraryPath } from "../source/endpoint";
 import { normalizeVaultFolder } from "../vaultPaths";
 import { sourceIdentity } from "../source/identity";
@@ -40,6 +40,11 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
     }
   }
 
+  refreshTemplateControls(): void {
+    const paths = this.plugin.templatePaths();
+    for (const control of this.templateControls) this.fillTemplateControl(control, paths);
+  }
+
   getControlValue(key: string): unknown {
     return this.plugin.settings[key as keyof ZoteroLibrarySettings];
   }
@@ -59,15 +64,14 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
         ? normalized.replace(/^\/+|\/+$/g, "")
         : normalized;
     if (key === "libraryPath" && connection() !== previous) this.plugin.invalidateLibrary();
-    await this.plugin.saveSettings();
-    if (key === "templatesFolder" || key === "templateLists") {
-      const paths = this.plugin.templatePaths();
-      for (const control of this.templateControls) this.fillTemplateControl(control, paths);
-    }
-    this.refreshDomState();
-    if (key === "templatesFolder" || key === "templateLists") {
+    const templateChange = key === "templatesFolder" || key === "templateLists";
+    if (templateChange) {
+      reconcileTemplateSelections(this.plugin.settings.viewState, this.plugin.settings.templateLists, this.plugin.templatePaths());
       this.plugin.refreshTemplateSettings();
     }
+    await this.plugin.saveSettings();
+    if (templateChange) this.refreshTemplateControls();
+    this.refreshDomState();
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {

@@ -11,7 +11,7 @@ El producto es un plugin de escritorio para explorar ítems, colecciones, etique
 - Tres paneles coordinados: Ítems, Etiquetas y Resultados. En ancho reducido se usan pestañas.
 - Ítems: filtros por colección, subcolecciones y campos; búsqueda simple y compleja; selección múltiple que puede conservar ítems fuera de la búsqueda.
 - «Todos» añade los ítems que pasan el filtro, conserva la selección previa y excluye adjuntos sin contenedor. «Ninguno» vacía toda la selección.
-- «Seleccionados» abre un menú flotante con el buscador fijo arriba y «Quitar toda la selección» fijo abajo; solo se desplaza la lista de ítems. Usa la plantilla de fila elegida, centra su título y limita su ancho al disparador/panel; los nombres largos terminan en puntos suspensivos.
+- «Seleccionados» abre un menú flotante con el buscador fijo arriba y «Limpiar» fijo abajo; solo se desplaza la lista de ítems. Usa la plantilla de fila elegida, centra su título y limita su ancho al disparador/panel; los nombres largos terminan en puntos suspensivos.
 - En ese menú, el doble clic retira un ítem; no hay botón individual «Quitar». Las filas muestran un resaltado sutil al pasar el puntero.
 - Las etiquetas disponibles se muestran dentro del panel. «Etiquetas elegidas» abre únicamente los chips seleccionados; su título está centrado y su flotante toma el ancho del disparador.
 - Los chips tienen fondo transparente, borde de color y texto con el color normal del tema. No muestran una X; un clic en el chip quita la etiqueta.
@@ -63,18 +63,24 @@ El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) reg
 
 Los controles automatizados se pueden ejecutar en esta carpeta con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`.
 
-Verificación local del 9 de diciembre de 2026, en Windows con Node.js 26.13.1 y pnpm 12.18.0:
+Verificación local del 10 de diciembre de 2026, en Windows con Node.js 26.13.1 y pnpm 12.18.0:
 
 | Control | Resultado |
 | --- | --- |
 | Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 564 pruebas en 36 archivos |
+| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 593 pruebas en 37 archivos |
 | Compilación de producción | Correcta |
 | Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
 | Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |
 
-La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La comprobación real cubre los ajustes y la conexión en Windows, sin certificar macOS/Linux ni accesibilidad exhaustiva. «Encontrar local» conserva la limitación documentada de rutas relativas.
+La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La nueva interfaz tiene comprobaciones en Chromium con CSS de Obsidian y pruebas de integración simulada; su comprobación nativa en Obsidian sigue pendiente. No se certifican macOS/Linux ni accesibilidad exhaustiva. «Encontrar local» conserva la limitación documentada de rutas relativas.
 
-## Selección de plantillas
+## Selección de plantillas y controles
 
-Cambiar la carpeta de plantillas actualiza los ocho selectores generales y los selectores de las vistas abiertas, sin recargar Zotero ni sobrescribir el estado guardado por otra vista. Se enumeran archivos `.md`, `.njk` y `.txt`, incluidas subcarpetas. Los controles generales conservan sus nodos al renovar opciones para no interrumpir la escritura de la carpeta. Los formatos de fila adoptan el motor y los includes de la nueva carpeta aunque la plantilla principal conserve nombre y contenido.
+Los ajustes generales contienen siete listas de plantillas: visualización de ítems/anotaciones y cinco clases de salida. Cada lista permite añadir y quitar archivos `.md`, `.njk` o `.txt`, incluidas subcarpetas, y muestra su ruta completa dentro de la bóveda. Las elecciones individuales antiguas se migran a listas; una lista explícita vacía se respeta. Las rutas conservan su identidad, incluidos espacios iniciales.
+
+Los paneles ofrecen solo las plantillas habilitadas y existentes de la función correspondiente, con el nombre del archivo visible y la ruta como valor y ayuda. «Por defecto» siempre utiliza la plantilla incluida; nunca la primera personalizada. Los enlaces conservan sus cinco formatos incluidos. Retirar o borrar una plantilla activa devuelve la elección actual y guardada a «Por defecto», sin modificar filtros de otra vista. Las altas, cambios, renombrados y bajas de archivos actualizan los controles. Las rutas físicas prevalecen sobre los alias de Nunjucks y la salida valida la ruta exacta habilitada.
+
+«Formato de fila» aparece exclusivamente en Ítems y ofrece los seis formatos incluidos; los formatos personalizados de fila se retiran. El menú de colecciones permite plegar/desplegar todas sus ramas sin cambiar la selección. El selector de visualización de Resultados ocupa el final de la barra de orden y agrupación, alineado a la derecha.
+
+El selector de ítems del Explorador permanece dentro del modal para aceptar foco y clics en su buscador. Su ancho no supera el contenido del modal y los títulos largos usan puntos suspensivos. Toda la biblioteca puede recorrerse y filtrarse mediante una lista virtual de filas fijas, sin corte de 200 entradas.

@@ -1,4 +1,4 @@
-import { reconcileTemplateSelections, type TemplateKind } from "../template/choices";
+import { reconcileTemplateSelections, selectedTemplatePath, type TemplateKind } from "../template/choices";
 import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
 import { attachmentFilePath } from "../template/context";
@@ -528,8 +528,9 @@ export class ZoteroLibraryView extends ItemView {
     const settings = { ...this.host.settings };
     const { engine, templates } = await this.host.createEngine();
     if (!isCurrent()) throw new LibraryOperationInvalidatedError();
-    const itemName = state.renderItemTemplate;
-    const annName = state.renderAnnotationTemplate;
+    const paths = this.host.templatePaths();
+    const itemName = selectedTemplatePath("item", state.renderItemTemplate, settings.templateLists, paths);
+    const annName = selectedTemplatePath("annotation", state.renderAnnotationTemplate, settings.templateLists, paths);
     const itemSource = (itemName && templates.get(itemName)) || DEFAULT_ITEM_RENDER;
     const annSource = (annName && templates.get(annName)) || DEFAULT_ANNOTATION_RENDER;
     const opts = { ...this.host.contextOptions(engine), dataDir: settings.zoteroDataDir, imagesFolder: settings.imagesFolder, imageNameTemplate: settings.imageNameTemplate };

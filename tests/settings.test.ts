@@ -84,3 +84,8 @@ it("cada función empieza con su propia lista vacía", () => {
   settings.templateLists.item.push("item.md");
   expect(settings.templateLists.annotation).toEqual([]); expect(defaultSettings().templateLists.item).toEqual([]);
 });
+
+
+it("conserva los espacios iniciales de las rutas elegidas para no seleccionar otro archivo", () => {
+  expect(mergeStoredSettings({ templateLists: { item: [" Ficha.md", "Ficha.md"] } }).templateLists.item).toEqual([" Ficha.md", "Ficha.md"]);
+});

@@ -41,6 +41,12 @@ Solo pnpm; conservar nota dorada y lockfile; API fija `http://localhost:23119/ap
 
 **Archivos:** guías, especificaciones, changelog y matriz de publicación; candidato local `dist/zotero-library-0.9.13`.
 
-- [ ] Verificar geometría con fixtures en Chromium aislado, foco/búsqueda y selección del último ítem; no certificar Obsidian real si no se comprueba.
-- [ ] Una revisión independiente de todo el cambio. Corregir hallazgos importantes con RED→GREEN y suite completa.
-- [ ] `pnpm run check`, build determinista, cinco smoke, prepare/verify, hashes de golden/lock y solo tres archivos instalables. Actualizar documentación vigente, commit y limpiar temporales propios. Sin integrar ni publicar.
+- [x] Verificar geometría con fixtures en Chromium aislado, foco/búsqueda y selección del último ítem; no certificar Obsidian real si no se comprueba.
+- [x] Una revisión independiente de todo el cambio. Corregir hallazgos importantes con RED→GREEN y suite completa.
+- [x] `pnpm run check`, build determinista, cinco smoke, prepare/verify, hashes de golden/lock y solo tres archivos instalables. Actualizar documentación vigente, commit y limpiar temporales propios. Sin integrar ni publicar.
+
+La revisión independiente cerró cuatro defectos importantes con regresiones observadas RED→GREEN: elecciones retiradas que reaparecían al reabrir, rutas exactas sustituidas por alias o por archivos no habilitados, espacios iniciales perdidos y plegado con colecciones huérfanas. La suite final pasa 593 pruebas en 37 archivos. Las operaciones de plantilla actualizan elecciones persistidas sin sobrescribir filtros; los eventos de archivos actualizan listas y paneles.
+
+El 10 de diciembre se repitieron cuatro casos en Chromium aislado con CSS de Obsidian, anchos 280/760 y temas claro/oscuro. Se verificaron ancho, puntos suspensivos, recorrido al último de 1000 ítems, cierre, foco, clic y escritura en el buscador y la posición del selector de visualización. Esta evidencia no certifica integración nativa en Obsidian.
+
+Se aplaza un detalle menor de texto: la lista vacía de enlaces muestra «Solo la plantilla incluida», aunque conserva cinco formatos incluidos. La funcionalidad de estos cinco formatos está verificada y no queda bloqueada por ese mensaje.

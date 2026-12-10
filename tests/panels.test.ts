@@ -1547,3 +1547,14 @@ it("los selectores muestran solo las plantillas de su función y nombres sin rut
   h.host.patch({ mode: "annotation" }); await h.settle();
   expect([...render.options].map(o => o.value)).toEqual(["", "render/Marca.njk"]);
 });
+
+
+it("Plegar todas pliega las ramas existentes aunque haya una colección huérfana", async () => {
+  const index = LibraryIndex.fromRaw({ entities: [], collections: [collection("ROOT0001", "Raíz"), collection("CHILD001", "Hija", "ROOT0001"), collection("ORPHAN01", "Huérfana", "MISSING1")], total: 0, truncated: false, libraryVersion: 1 });
+  const h = harness(index); await h.settle(); click(h.root.querySelector(".zl-coll-btn")!);
+  const menu = [...document.querySelectorAll(".zl-float-collections")].pop()!;
+  click([...menu.querySelectorAll(".zl-tree-row .zl-chevron")].find(e => e.textContent === "▸")!);
+  const toggle = menu.querySelector<HTMLButtonElement>(".zl-coll-expand")!;
+  expect(toggle.getAttribute("aria-label")).toBe("Plegar todas las colecciones");
+  click(toggle); expect(menu.querySelectorAll(".zl-tree-row")).toHaveLength(2);
+});

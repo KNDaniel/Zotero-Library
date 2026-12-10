@@ -253,6 +253,10 @@ it("cambiar la carpeta actualiza los selectores generales y los de una vista abi
   await vi.waitFor(() => expect(h.plugin.settings.templateLists.item).toEqual([]));
   await vi.waitFor(() => expect(render.value).toBe(""));
   expect([...render.options].map(o => o.value)).toEqual([""]);
+  expect(h.plugin.settings.viewState.renderItemTemplate).toBe("");
+  await tab.setControlValue("templateLists", { ...h.plugin.settings.templateLists, item: ["sub/Ficha.md"] });
+  const reopened = await mount(h);
+  await vi.waitFor(() => expect(reopened.contentEl.querySelector<HTMLSelectElement>(".zl-render-template")?.value).toBe(""));
   await tab.setControlValue("templatesFolder", "NoExiste");
   expect(options().every(select => ![...select.options].some(o => o.value === "sub/Ficha.md"))).toBe(true);
   cleanup.forEach(fn => fn()); settingsRoot.remove();
@@ -330,4 +334,59 @@ it("Por defecto usa las plantillas incluidas aunque haya personalizadas habilita
   expect(h.notes[0].text).toContain("ITEMAAA1"); expect(h.notes[0].text).not.toContain("PERSONALIZADA");
   await h.plugin.runOutput("note", { kind: "meta", template: "propia.md", style: "" }, { type: "all" }, d);
   expect(h.notes[1].text).toBe("PERSONALIZADA");
+});
+
+
+function templatesHarness(entries: Record<string, string>) {
+  const h = pluginHarness(), files = new Map<string, TFile | TFolder>();
+  const root = Object.assign(Object.create(TFolder.prototype), { path: "T", children: [] as Array<TFile | TFolder> }); files.set("T", root);
+  for (const path of Object.keys(entries)) {
+    let folder = root;
+    for (const part of path.split("/").slice(0, -1)) {
+      const parentPath = `${folder.path}/${part}`;
+      if (!files.has(parentPath)) { const child = Object.assign(Object.create(TFolder.prototype), { path: parentPath, children: [] }); files.set(parentPath, child); folder.children.push(child); }
+      folder = files.get(parentPath) as typeof root;
+    }
+    const file = Object.assign(Object.create(TFile.prototype), { path: `T/${path}`, extension: path.split(".").pop() }); files.set(file.path, file); folder.children.push(file);
+  }
+  h.app.vault.getAbstractFileByPath = path => files.get(path) ?? null;
+  h.app.vault.cachedRead = async file => entries[file.path.slice(2)];
+  h.plugin.settings.templatesFolder = "T"; h.plugin.settings.copyImagesOnOutput = false; h.plugin.settings.openNewNote = false;
+  h.plugin.settings.templateLists.item = ["Ficha.md"]; h.plugin.settings.templateLists.meta = ["Ficha.md"];
+  return { ...h, files, root };
+}
+it("renderiza el archivo exacto elegido cuando otro archivo genera el mismo alias", async () => {
+  const h = templatesHarness({ "Ficha.md": "ELEGIDA", "Ficha.md.njk": "OCULTA" });
+  h.plugin.settings.viewState.renderItemTemplate = "Ficha.md";
+  const view = await mount(h); view.contentEl.querySelector<HTMLElement>(".zl-item-label")!.click();
+  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-card-body")?.textContent).toBe("ELEGIDA"));
+});
+it("la salida usa el archivo exacto y nunca otro archivo con un alias coincidente", async () => {
+  const h = templatesHarness({ "Ficha.md": "ELEGIDA", "Ficha.md.njk": "OCULTA" });
+  const index = (await h.plugin.loadLibrary(false))!, d = derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] });
+  await h.plugin.runOutput("note", { kind: "meta", template: "Ficha.md", style: "" }, { type: "all" }, d);
+  expect(h.notes[0].text).toBe("ELEGIDA");
+});
+it.each(["borrada", "retirada"])("la salida vuelve a la incluida si la plantilla fue %s sin interacción en el panel", async reason => {
+  const h = templatesHarness({ "Ficha.md": "ELEGIDA", "sub/Ficha.md": "OCULTA" });
+  const index = (await h.plugin.loadLibrary(false))!, d = derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] });
+  if (reason === "borrada") { h.files.delete("T/Ficha.md"); h.root.children = h.root.children.filter((file: TFile | TFolder) => file.path !== "T/Ficha.md"); }
+  else h.plugin.settings.templateLists.meta = [];
+  await h.plugin.runOutput("note", { kind: "meta", template: "Ficha.md", style: "" }, { type: "all" }, d);
+  expect(h.notes[0].text).toContain("ITEMAAA1"); expect(h.notes[0].text).not.toContain("OCULTA"); expect(h.notes[0].text).not.toContain("ELEGIDA");
+});
+it("los eventos de plantilla actualizan controles y elecciones sin cambiar filtros guardados", async () => {
+  const h = templatesHarness({ "Ficha.md": "ELEGIDA", "sub/Ficha.md": "OCULTA" });
+  h.plugin.settings.viewState = { renderItemTemplate: "Ficha.md", searchText: "guardada" };
+  const view = await mount(h); h.app.workspace.getLeavesOfType = () => [{ view }] as never;
+  const tab = new ZoteroLibrarySettingTab(h.app, h.plugin), callbacks = new Map<string, (file: TFile, oldPath?: string) => void>();
+  Object.assign(h.app.vault, { on: (name: string, handler: (file: TFile, oldPath?: string) => void) => { callbacks.set(name, handler); return {}; } });
+  Object.assign(h.plugin, { registerEvent: vi.fn() });
+  Reflect.get(h.plugin, "watchTemplateFiles").call(h.plugin, tab);
+  const removed = h.files.get("T/Ficha.md") as TFile;
+  h.files.delete(removed.path); h.root.children = h.root.children.filter((file: TFile | TFolder) => file !== removed);
+  callbacks.get("delete")!(removed);
+  await vi.waitFor(() => expect(view.contentEl.querySelector<HTMLSelectElement>(".zl-render-template")?.value).toBe(""));
+  expect(h.plugin.settings.viewState.renderItemTemplate).toBe(""); expect(h.plugin.settings.viewState.searchText).toBe("guardada");
+  expect([...callbacks.keys()]).toEqual(expect.arrayContaining(["create", "delete", "modify", "rename"]));
 });

@@ -98,7 +98,8 @@ export class ItemsPanel {
     this.subToggle.addEventListener("change", () => this.host.patch({ includeSubcollections: this.subToggle.checked }));
     actionButton(subRow, "Limpiar", () => this.host.patch({ collections: [] }));
     this.collExpand = actionButton(subRow, "+", () => {
-      const branches = [...this.host.index().collections.values()].flatMap(c => c.parentKey ? [c.parentKey] : []);
+      const index = this.host.index();
+      const branches = [...index.collections.values()].flatMap(c => c.parentKey && index.collections.has(c.parentKey) ? [c.parentKey] : []);
       if (branches.every(key => this.expanded.has(key))) this.expanded.clear();
       else for (const key of branches) this.expanded.add(key);
       this.renderTree(new Set(this.host.state().collections));

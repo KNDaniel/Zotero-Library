@@ -36,11 +36,15 @@ export function isTemplatePath(path: string): boolean {
 export function buildTemplateMap(files: TemplateFile[], folder: string): Map<string, string> {
   const map = new Map<string, string>();
   const byBase = new Map<string, string[]>();
+  // Reservar primero las rutas físicas: ningún alias puede sustituir otro archivo.
+  for (const file of files) {
+    const rel = relativeToFolder(file.path, folder);
+    if (rel !== null && isTemplatePath(rel)) map.set(rel, file.content);
+  }
   for (const f of files) {
     const rel = relativeToFolder(f.path, folder);
     if (rel === null || !isTemplatePath(rel)) continue;
-    map.set(rel, f.content);
-    map.set(stripExt(rel), f.content);
+    if (!map.has(stripExt(rel))) map.set(stripExt(rel), f.content);
     byBase.set(baseName(rel), [...(byBase.get(baseName(rel)) ?? []), f.content]);
     byBase.set(baseName(stripExt(rel)), [...(byBase.get(baseName(stripExt(rel))) ?? []), f.content]);
   }

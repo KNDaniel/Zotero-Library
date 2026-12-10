@@ -30,6 +30,7 @@ const buildTree = () => {
   return entries;
 };
 const vault = {
+  on: () => ({}),
   adapter: { exists: async (p) => files.has(p) || folders.has(p), readBinary: async (p) => files.get(p).content, writeBinary: async (p, b) => void putFile(p, b), remove: async (p) => void files.delete(p) },
   getFiles: () => [...files.values()].map((f) => f.file),
   cachedRead: async (f) => files.get(f.path).content,
@@ -98,6 +99,7 @@ async function session(dataDir) {
   const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
   await p.onload();
   p.settings.zoteroDataDir = dataDir;
+  p.settings.templateLists.full = ["import.md"];
   const view = p.views["zotero-library-view"]({ app });
   await view.open(document.body);
   await view.ready;

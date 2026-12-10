@@ -24,7 +24,7 @@ En vistas estrechas (hasta 900 px), aparecen las pestañas **Ítems**, **Etiquet
 
 ### Ítems
 
-El panel permite filtrar por colección, incluir subcolecciones y buscar con texto o condiciones por campos. Las filas muestran el formato elegido; se puede seleccionar más de un ítem. Los ítems ocultos por una búsqueda pueden permanecer seleccionados. **Todos** añade los ítems que pasan el filtro y excluye adjuntos sin contenedor; **Ninguno** vacía toda la selección. El menú contextual permite abrir o localizar el ítem/adjunto en Zotero o en el sistema de archivos.
+El panel permite filtrar por colección, incluir subcolecciones y buscar con texto o condiciones por campos. El botón discreto «+»/«−» del menú de colecciones despliega o pliega todas las ramas sin cambiar las colecciones elegidas. Las filas muestran el formato elegido; se puede seleccionar más de un ítem. Los ítems ocultos por una búsqueda pueden permanecer seleccionados. **Todos** añade los ítems que pasan el filtro y excluye adjuntos sin contenedor; **Ninguno** vacía toda la selección. El menú contextual permite abrir o localizar el ítem/adjunto en Zotero o en el sistema de archivos.
 
 La búsqueda simple acepta texto y condiciones como `@autor: Marx` o `@año: XIX`. El botón «?» muestra ejemplos de sintaxis, incluidos los operadores como `|`, sin ejemplos pulsables. Los campos estándar muestran etiquetas en español con mayúscula inicial; también se puede buscar por su identificador original. Los campos personalizados mantienen su nombre. Las sugerencias se ordenan alfabéticamente por su etiqueta visible en español y guardan el identificador original; etiquetas repetidas como «Número» distinguen `issue` y `number`.
 
@@ -38,15 +38,15 @@ En modo **O**, el número junto a cada etiqueta es su total propio de anotacione
 
 ### Resultados
 
-El modo **Ítems** renderiza la metadata de los ítems seleccionados. El modo **Anotaciones** renderiza las anotaciones que sobreviven a los filtros de etiqueta. Se puede cambiar orden, dirección y agrupación. La lista de anotaciones carga por lotes; **Mostrar más** incorpora más tarjetas.
+El modo **Ítems** renderiza la metadata de los ítems seleccionados. El modo **Anotaciones** renderiza las anotaciones que sobreviven a los filtros de etiqueta. Se puede cambiar orden, dirección y agrupación. El selector de plantilla de visualización está al final de esa misma fila, a la derecha. La lista de anotaciones carga por lotes; **Mostrar más** incorpora más tarjetas.
 
 ## Plantillas
 
-En **Ajustes → Zotero Library → Plantillas**, define una carpeta del vault; admite `.md`, `.njk` y `.txt`. Se incluyen los archivos de sus subcarpetas. Al cambiar la carpeta, se actualizan los selectores generales y los de las vistas abiertas; puedes elegir una plantilla personalizada inmediatamente. Puedes compartirla con Zotero Integration. Las plantillas pueden incluir o importar archivos de esa carpeta mediante `{% include "fragmento" %}` o `{% import "macros" as m %}`.
+En **Ajustes → Zotero Library → Plantillas**, define una carpeta del vault; admite `.md`, `.njk` y `.txt`. Se incluyen los archivos de sus subcarpetas. En cada función, añade las plantillas que quieras tener disponibles. Las listas generales muestran la ruta completa dentro de la bóveda; los paneles muestran solo el nombre del archivo y conservan la ruta al elegirlo. «Por defecto» usa siempre la plantilla incluida. Quitar o borrar una plantilla activa restablece esa elección a «Por defecto». Al cambiar la carpeta se actualizan las listas y los paneles abiertos. Puedes compartirla con Zotero Integration. Las plantillas pueden incluir o importar archivos de esa carpeta mediante `{% include "fragmento" %}` o `{% import "macros" as m %}`.
 
 El contexto de ítem ofrece campos de Zotero en el nivel superior y variables como `title`, `authors`, `year`, `creators`, `annotations`, `allAnnotations`, `attachments`, `relations`, `item` y `raw`. El contexto de anotación añade `annotation` e `index`; la anotación también está expuesta dentro de `annotations` en plantillas de ítem. El comando **Explorar los datos de un ítem (variables para plantillas)** permite consultar el contexto disponible.
 
-Hay plantillas independientes para el formato de fila, tarjetas de ítems/anotaciones, salidas de metadata, anotaciones y enlaces. El desplegable **Por defecto** usa la plantilla incluida. El botón **Editar una plantilla por defecto** crea una nota editable en la raíz del vault; después muévela a la carpeta configurada y selecciónala.
+Hay siete listas independientes: tarjetas de ítems, tarjetas de anotaciones, metadata + anotaciones, solo metadata, solo anotaciones, bibliografía y enlaces Markdown. El formato de fila se elige únicamente en Ítems y ofrece los seis formatos incluidos. El desplegable **Por defecto** usa la plantilla incluida. El botón **Editar una plantilla por defecto** crea una nota editable en la raíz del vault; después muévela a la carpeta configurada y selecciónala.
 
 **Confianza:** Nunjucks no aísla las plantillas y el plugin desactiva el autoescape para conservar HTML. Trata las plantillas como código de confianza y no uses plantillas de procedencia desconocida. Obsidian neutraliza ciertos elementos y atributos activos al renderizar, pero el plugin no garantiza la neutralización de todo contenido HTML posible.
 
@@ -90,10 +90,12 @@ Para informar un problema, adjunta la versión de Obsidian/Zotero, la acción re
 
 «Todos» selecciona los ítems que pasan la búsqueda y conserva la selección previa. Los adjuntos sin contenedor se seleccionan manualmente o desde su propio grupo. «Ninguno» quita también los seleccionados fuera de la búsqueda.
 
-El desplegable «Seleccionados» permite buscar entre los ítems elegidos. El buscador queda siempre visible arriba y «Quitar toda la selección» abajo; el desplazamiento afecta solo a la lista. Haz doble clic en una fila para retirarla; no hay botón individual «Quitar». La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición. Al sincronizar, el menú abierto actualiza títulos, bajas y contador; conserva su búsqueda, foco y desplazamiento cuando la altura restante lo permite.
+El desplegable «Seleccionados» permite buscar entre los ítems elegidos. El buscador queda siempre visible arriba y «Limpiar» abajo; el desplazamiento afecta solo a la lista. Haz doble clic en una fila para retirarla; no hay botón individual «Quitar». La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición. Al sincronizar, el menú abierto actualiza títulos, bajas y contador; conserva su búsqueda, foco y desplazamiento cuando la altura restante lo permite.
 
-El selector de visualización de Resultados cambia la plantilla de las tarjetas. Ítems y Anotaciones recuerdan su elección por separado; «por defecto» usa la plantilla de ajustes. Esta elección es independiente de la plantilla de salida para copiar, insertar o crear notas.
+El selector de visualización de Resultados cambia la plantilla de las tarjetas. Ítems y Anotaciones recuerdan su elección por separado; «por defecto» usa la plantilla incluida del plugin. Esta elección es independiente de la plantilla de salida para copiar, insertar o crear notas.
 
 Los adjuntos sin contenedor muestran «Sin archivo» junto a «Adjunto» cuando se confirma que el archivo local falta.
 
 «Encontrar local» comprueba que el archivo existe antes de mostrarlo y admite enlaces `file://`. Las rutas relativas de adjuntos enlazados requieren su carpeta base de Zotero y no se resuelven automáticamente; comprueba la ruta en Zotero si la acción no está disponible. Los casos pendientes de reproducción están en [las especificaciones](especificaciones.md).
+
+El selector de ítems del **Explorador de datos** permite recorrer toda la biblioteca, también cuando supera los 200 ítems. El buscador acepta clics y escritura dentro del modal. Los títulos largos se cortan con puntos suspensivos para conservar su ancho; la ayuda del título muestra el texto completo.

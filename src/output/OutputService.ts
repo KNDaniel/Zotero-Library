@@ -1,3 +1,4 @@
+import { selectedTemplatePath } from "../template/choices";
 import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
 import { Notice, TFile, normalizePath, type App, type MarkdownView } from "obsidian";
@@ -21,6 +22,7 @@ export interface OutputHost {
   app: App;
   settings: ZoteroLibrarySettings;
   getIndex(): LibraryIndex | null;
+  templatePaths(): string[];
   createEngine(): Promise<{ engine: TemplateEngine; templates: Map<string, string> }>;
   contextOptions(engine: TemplateEngine): ContextOptions;
   createSource(): LocalApiSource;
@@ -59,7 +61,9 @@ export class OutputService {
     try {
       const { engine, templates } = await host.createEngine();
       assertCurrent();
-      const built = await buildOutput(d, request, scope, {
+      if (host.settings.templatesFolder !== s.templatesFolder) throw new Error("La carpeta de plantillas cambió durante la salida; repite la acción.");
+      const template = selectedTemplatePath(request.kind, request.template, host.settings.templateLists, host.templatePaths());
+      const built = await buildOutput(d, { ...request, template }, scope, {
         index,
         engine,
         templates,
