@@ -1189,7 +1189,7 @@ describe("0.9.3: panel de ítems", () => {
     const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1", "FENOMEN1"] });
     await h.settle();
     await expandSelected(h);
-    click([...selectedMenu().querySelectorAll("button")].find((b) => text(b) === "Quitar toda la selección")!);
+    click([...selectedMenu().querySelectorAll("button")].find((b) => text(b) === "Limpiar")!);
     await h.settle();
     expect(h.state.selectedItems).toEqual([]);
   });
@@ -1351,7 +1351,7 @@ describe("plantilla de visualización", () => {
     expect(h.state.renderItemTemplate).toBe("print/completa.md");
     expect(h.state.renderAnnotationTemplate).toBe("");
     expect(h.state.outputTemplates.full).toBe("");
-    const head = select.parentElement!;
+    const head = h.root.querySelector(".zl-results .zl-panel-head")!;
     expect(head.lastElementChild?.classList.contains("zl-results-count")).toBe(true);
   });
 });
@@ -1491,10 +1491,38 @@ it("desplaza solo la lista de seleccionados y conserva su posición al actualiza
   const list = menu.querySelector<HTMLElement>(".zl-selected-list")!;
   expect(list).not.toBeNull();
   const input = menu.querySelector<HTMLInputElement>("input")!;
-  const clear = [...menu.querySelectorAll("button")].find(e => e.textContent === "Quitar toda la selección")!;
+  const clear = [...menu.querySelectorAll("button")].find(e => e.textContent === "Limpiar")!;
   expect(list.contains(input)).toBe(false); expect(list.contains(clear)).toBe(false);
   input.focus(); list.scrollTop = 70;
   h.items.redrawRows();
   expect(list.scrollTop).toBe(70); expect(document.activeElement).toBe(input);
   click(clear); await h.settle(); expect(h.state.selectedItems).toEqual([]);
+});
+
+
+it("despliega y pliega todas las colecciones sin modificar filtros ni selección", async () => {
+  const h = harness(sampleIndex(), { collections: ["COLMARX"], selectedItems: ["CAPITAL1"] }); await h.settle();
+  click(h.root.querySelector(".zl-coll-btn")!);
+  const menu = [...document.querySelectorAll(".zl-float-collections")].pop()!;
+  const button = menu.querySelector<HTMLButtonElement>(".zl-coll-expand")!;
+  expect(button).not.toBeNull();
+  click(button); expect(menu.querySelectorAll(".zl-tree-row")).toHaveLength(3);
+  expect(button.getAttribute("aria-label")).toBe("Plegar todas las colecciones");
+  click(button); expect(menu.querySelectorAll(".zl-tree-row")).toHaveLength(2);
+  expect(h.state.collections).toEqual(["COLMARX"]); expect(h.state.selectedItems).toEqual(["CAPITAL1"]);
+  expect(menu.classList.contains("is-hidden")).toBe(false);
+});
+
+it("el menú de seleccionados ofrece Limpiar para vaciar toda la selección", async () => {
+  const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"] }); await expandSelected(h);
+  const menu = selectedMenu(), button = [...menu.querySelectorAll("button")].find(e => e.textContent === "Limpiar");
+  expect(button).toBeDefined(); click(button!); await h.settle(); expect(h.state.selectedItems).toEqual([]);
+});
+
+it("la plantilla de visualización está al final de la barra de orden y agrupación", async () => {
+  const h = harness(sampleIndex()); await h.settle();
+  const selector = h.root.querySelector('select[aria-label="Plantilla de visualización"]')!;
+  expect(selector.closest(".zl-panel-head")).toBeNull();
+  const bar = selector.closest(".zl-toolbar")!; expect(bar).not.toBeNull();
+  expect(bar.lastElementChild).toBe(selector); expect(selector.classList.contains("zl-render-template")).toBe(true);
 });

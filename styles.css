@@ -245,3 +245,14 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 .zl-help-examples { display: flex; flex-wrap: wrap; gap: var(--zl-gap-s); margin-top: var(--zl-gap); }
 
 .zl-float-chosen-tags { max-width: min(420px, calc(100vw - 16px)); }
+
+/* Controles compactos y selector del explorador dentro del ámbito del modal. */
+.zl-coll-expand { margin-left: auto; padding: 2px 6px; min-width: 24px; background: transparent; box-shadow: none; }
+.zl-render-template { margin-left: auto; max-width: 100%; }
+.zl-explorer, .zl-ex-pick, .zl-ex-pick .zl-ex-head { min-width: 0; }
+.zl-ex-pick .zl-ex-head { flex: 1 1 0; text-align: left; }
+.zl-float-explorer { display: flex; overflow: hidden; }
+.zl-ex-picker { display: flex; flex-direction: column; min-height: 0; min-width: 0; width: 100%; }
+.zl-ex-pick-search { flex: 0 0 auto; box-sizing: border-box; }
+.zl-ex-pick-list.zl-vlist { min-height: 0; height: 300px; flex: 0 1 auto; overscroll-behavior: contain; }
+.zl-ex-pick-item { box-sizing: border-box; line-height: 22px; }

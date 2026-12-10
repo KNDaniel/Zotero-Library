@@ -56,6 +56,7 @@ export class ItemsPanel {
   private readonly collSummary: HTMLElement;
   private readonly collFloat: Floating;
   private fieldFloat: Floating | null = null;
+  private readonly collExpand: HTMLElement;
   private readonly collBody: HTMLElement;
   private readonly subToggle: HTMLInputElement;
   private readonly pickSeg: Segmented<"all" | "none">;
@@ -98,6 +99,13 @@ export class ItemsPanel {
     subLabel.createSpan({ text: " Incluir subcolecciones" });
     this.subToggle.addEventListener("change", () => this.host.patch({ includeSubcollections: this.subToggle.checked }));
     actionButton(subRow, "Limpiar", () => this.host.patch({ collections: [] }));
+    this.collExpand = actionButton(subRow, "+", () => {
+      const branches = [...this.host.index().collections.values()].flatMap(c => c.parentKey ? [c.parentKey] : []);
+      if (branches.every(key => this.expanded.has(key))) this.expanded.clear();
+      else for (const key of branches) this.expanded.add(key);
+      this.renderTree(new Set(this.host.state().collections));
+    }, "Desplegar todas las colecciones");
+    this.collExpand.addClass("zl-coll-expand");
     this.collBody = collMenu.createDiv({ cls: "zl-tree" });
     this.collFloat = new Floating(collBtn, collMenu, { cls: "zl-float-collections", maxHeight: 420, minWidth: 320 });
     collBtn.addEventListener("click", () => this.collFloat.toggle());
@@ -156,7 +164,7 @@ export class ItemsPanel {
     this.selectedBody = menu.createDiv({ cls: "zl-selected-list", attr: { tabindex: "0", "aria-label": "Ítems seleccionados" } });
     this.selectedSearch = selectedSearch;
     selectedSearch.addEventListener("input", () => this.drawSelected());
-    actionButton(menu, "Quitar toda la selección", () => this.host.patch({ selectedItems: [] }));
+    actionButton(menu, "Limpiar", () => this.host.patch({ selectedItems: [] }));
     this.selectedFloat = new Floating(this.selectedButton, menu, { cls: "zl-float-selected", maxHeight: 360, fixedWidth: this.el.clientWidth || 420 });
     this.selectedButton.addEventListener("click", () => { this.drawSelected(); this.selectedFloat.toggle(); });
 
@@ -336,6 +344,12 @@ export class ItemsPanel {
       if (c.parentKey && index.collections.has(c.parentKey)) children.set(c.parentKey, [...(children.get(c.parentKey) ?? []), c]);
       else roots.push(c);
     }
+    const allExpanded = children.size > 0 && [...children.keys()].every(key => this.expanded.has(key));
+    const expandLabel = allExpanded ? "Plegar todas las colecciones" : "Desplegar todas las colecciones";
+    this.collExpand.setText(allExpanded ? "−" : "+");
+    this.collExpand.setAttribute("aria-label", expandLabel);
+    this.collExpand.setAttribute("title", expandLabel);
+    (this.collExpand as HTMLButtonElement).disabled = children.size === 0;
     const byName = (a: ZoteroCollection, b: ZoteroCollection) => collator.compare(a.name, b.name);
     this.collBody.empty();
     const draw = (c: ZoteroCollection, depth: number) => {

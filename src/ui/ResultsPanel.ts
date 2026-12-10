@@ -105,8 +105,6 @@ export class ResultsPanel {
     ], (v) => this.host.patch({ mode: v }));
 
     head.appendChild(this.summary);
-    this.renderSel = head.createEl("select", { cls: "dropdown zl-select", attr: { title: "Plantilla para visualizar las tarjetas del modo actual; no cambia la plantilla de salida", "aria-label": "Plantilla de visualización" } });
-    this.renderSel.addEventListener("change", () => this.host.patch(this.host.state().mode === "item" ? { renderItemTemplate: this.renderSel.value } : { renderAnnotationTemplate: this.renderSel.value }));
     head.appendChild(this.summary);
     const bar = this.el.createDiv({ cls: "zl-toolbar" });
     this.itemSort = selectControl(bar, ITEM_SORTS, (v) => this.host.patch({ itemSort: { ...this.host.state().itemSort, key: v } }));
@@ -118,6 +116,8 @@ export class ResultsPanel {
     }, "Invertir el orden");
     this.itemGroup = selectControl(bar, ITEM_GROUPS, (v) => this.host.patch({ itemGroup: v }));
     this.annGroup = selectControl(bar, ANNOTATION_GROUPS, (v) => this.host.patch({ annotationGroup: v }));
+    this.renderSel = bar.createEl("select", { cls: "dropdown zl-select zl-render-template", attr: { title: "Plantilla para visualizar las tarjetas del modo actual; no cambia la plantilla de salida", "aria-label": "Plantilla de visualización" } });
+    this.renderSel.addEventListener("change", () => this.host.patch(this.host.state().mode === "item" ? { renderItemTemplate: this.renderSel.value } : { renderAnnotationTemplate: this.renderSel.value }));
 
     // --- Búsqueda de contenido de las anotaciones ---
     const find = this.el.createDiv({ cls: "zl-content-search" });

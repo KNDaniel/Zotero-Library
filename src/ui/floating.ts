@@ -4,6 +4,8 @@
  * cierra con un clic fuera. Solo DOM: no depende de Obsidian.
  */
 export interface FloatingOptions {
+  /** Contenedor de montaje; dentro de un modal permite respetar su ámbito de foco. */
+  container?: HTMLElement;
   /** Clase extra del contenedor flotante */
   cls?: string;
   /** Altura máxima en píxeles (además de no salirse de la ventana) */
@@ -53,7 +55,7 @@ export class Floating {
   ) {
     this.doc = trigger.ownerDocument;
     this.win = this.doc.defaultView ?? window;
-    this.el = this.doc.body.createDiv({ cls: `zl-float is-hidden ${opts.cls ?? ""}`.trim() });
+    this.el = (opts.container ?? this.doc.body).createDiv({ cls: `zl-float is-hidden ${opts.cls ?? ""}`.trim() });
     this.el.appendChild(content);
     Floating.all.add(this);
   }
