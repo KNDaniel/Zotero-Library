@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import moment from "moment";
+import { EventEmitter } from "node:events";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const mainUrl = pathToFileURL(path.join(root, "main.js")).href;
@@ -86,4 +87,33 @@ export function appWith(files, active = null) {
     parent.children.push(file);
   }
   return { vault: { adapter: { exists: async (p) => cache.has(p), readBinary: async (p) => cache.get(p), writeBinary: async (p, b) => cache.set(p, b), remove: async (p) => cache.delete(p) }, getRoot: () => root, getFiles: () => files.map((f) => f.file), cachedRead: async (f) => files.find((x) => x.file === f).content, getAbstractFileByPath: (p) => entries.get(p) ?? null, getAllLoadedFiles: () => [] }, workspace: { getActiveFile: () => active, getLastOpenFiles: () => [], getLeavesOfType: () => [], getLeaf: () => ({}), revealLeaf() {}, openLinkText() {} } };
+}
+
+/** Límite de Node http para los smoke: únicamente fixtures, nunca el Zotero real. */
+export function makeHttpTransport(request) {
+  return {
+    get(url, options, callback) {
+      const req = new EventEmitter();
+      let destroyed = false;
+      req.destroy = (error) => {
+        destroyed = true;
+        if (error) queueMicrotask(() => req.emit("error", error));
+        return req;
+      };
+      queueMicrotask(async () => {
+        try {
+          if (!String(url).startsWith("http://localhost:23119/api/")) throw new Error("El smoke intentó otra URL");
+          const result = await request({ url: String(url), headers: options?.headers });
+          if (destroyed) return;
+          const res = new EventEmitter();
+          res.statusCode = result.status; res.headers = result.headers ?? {};
+          callback(res);
+          const text = typeof result.text === "string" && (result.text.length || result.json == null)
+            ? result.text : JSON.stringify(result.json) ?? "";
+          res.emit("data", Buffer.from(text, "utf8")); res.emit("end");
+        } catch (error) { if (!destroyed) req.emit("error", error); }
+      });
+      return req;
+    },
+  };
 }

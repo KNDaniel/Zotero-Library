@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import Module from "node:module";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { ITEM, entities, golden, makeObsidian, note, mainUrl, template } from "./fake-zotero.mjs";
+import { ITEM, entities, golden, makeHttpTransport, makeObsidian, note, mainUrl, template } from "./fake-zotero.mjs";
 
 installDom();
 const clip = [];
@@ -60,6 +60,7 @@ base.requestUrl = async (req) => {
   }
   return original(req);
 };
+const simulatedHttp = makeHttpTransport(req => base.requestUrl(req));
 const origLoad = Module._load;
 const nativeFs = origLoad.call(Module, "fs");
 const simulatedFs = Object.create(nativeFs);
@@ -80,6 +81,7 @@ Object.defineProperty(simulatedFs, "promises", {
 });
 Module._load = function (r, ...rest) {
   if (r === "obsidian") return base;
+  if (r === "http" || r === "node:http") return simulatedHttp;
   if (r === "fs") return simulatedFs;
   return origLoad.call(this, r, ...rest);
 };

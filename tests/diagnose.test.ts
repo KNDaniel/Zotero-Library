@@ -106,3 +106,16 @@ describe("nodeHttp contra un servidor real", () => {
 it("localhost rechazado conserva un mensaje útil aunque Node emita AggregateError sin texto", async () => {
   await expect(nodeHttp({ url: "http://localhost:1/" })).rejects.toThrow(/ECONNREFUSED/);
 });
+
+it("Node devuelve 302 sin hacer una segunda petición al destino redirigido", async () => {
+  let targetHits = 0;
+  const server = http.createServer((req, res) => {
+    if (req.url === "/redirect") { res.writeHead(302, { Location: "/target" }); res.end(); }
+    else { targetHits++; res.writeHead(200); res.end("[]"); }
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const r = await nodeHttp({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/redirect` });
+    expect(r.status).toBe(302); expect(r.headers.location).toBe("/target"); expect(targetHits).toBe(0);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});

@@ -2,7 +2,7 @@
 // Simula clics y escritura como lo haría una persona.
 import Module from "node:module";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { ITEM, entities, appWith, makeObsidian, mainUrl, template, golden } from "./fake-zotero.mjs";
+import { ITEM, entities, appWith, makeHttpTransport, makeObsidian, mainUrl, template, golden } from "./fake-zotero.mjs";
 
 installDom();
 
@@ -10,8 +10,9 @@ const rendered = [];
 const obsidian = makeObsidian({
   MarkdownRenderer: { render: async (_app, md, el) => { rendered.push(md); el.textContent = md; } },
 });
+const simulatedHttp = makeHttpTransport(req => obsidian.requestUrl(req));
 const origLoad = Module._load;
-Module._load = function (request, ...rest) { return request === "obsidian" ? obsidian : origLoad.call(this, request, ...rest); };
+Module._load = function (request, ...rest) { return request === "obsidian" ? obsidian : request === "http" || request === "node:http" ? simulatedHttp : origLoad.call(this, request, ...rest); };
 
 const mod = await import(mainUrl);
 const Plugin = mod.default?.default ?? mod.default;

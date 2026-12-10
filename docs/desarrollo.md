@@ -84,3 +84,5 @@ En la revisión de Obsidian aplica las [guías oficiales de plugins](https://doc
 `tests/librarySession.test.ts` ejercita el plugin y la fuente reales con transporte y vault en memoria. `tests/viewIntegration.test.ts` monta la vista y los paneles reales con el límite de Obsidian simulado y promesas controladas. Las pruebas de paneles comprueban selección de campos por ID, cambios de índice y menús abiertos. Los smoke de sincronización y vista repiten recuperaciones y cambios de datos sobre `main.js` compilado.
 
 Ninguno de esos adaptadores certifica la apariencia o el ciclo de vida de una instalación real. La matriz vigente se conserva en [la lista de publicación](lista-release.md).
+
+El transporte de producción es Node HTTP y no sigue redirecciones. Los smoke sustituyen explícitamente ese módulo mediante `makeHttpTransport`; incluso con Zotero abierto, no envían peticiones reales al puerto 23119.

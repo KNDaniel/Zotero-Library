@@ -1,8 +1,7 @@
 // Copia en disco y sincronización incremental, con el paquete real y un Zotero simulado programable.
 import Module from "node:module";
-import { EventEmitter } from "node:events";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { ITEM, appWith, collectionsList, entities, golden, makeObsidian, mainUrl, template } from "./fake-zotero.mjs";
+import { ITEM, appWith, collectionsList, entities, golden, makeHttpTransport, makeObsidian, mainUrl, template } from "./fake-zotero.mjs";
 
 installDom();
 const server = { version: 7, list: structuredClone(entities), mods: new Map(entities.map((e) => [e.key, 7])), deleted: [], supportsSince: true, supportsDeleted: true, supportsKeys: false, down: false, delay: 0 };
@@ -39,15 +38,8 @@ const fullDownloads = () => calls.filter((c) => /\/items\?$|\/items$/.test(c)).l
 
 const rendered = [];
 const obsidian = makeObsidian({ requestUrl, MarkdownRenderer: { render: async (_a, md, el) => { rendered.push(md); el.textContent = md; } } });
-// El transporte alternativo del plugin nunca debe salir del simulador ni consultar Zotero en localhost.
-const simulatedHttp = {
-  get: () => {
-    const req = new EventEmitter();
-    req.destroy = (error) => { if (error) queueMicrotask(() => req.emit("error", error)); return req; };
-    queueMicrotask(() => req.emit("error", new Error("simulated offline")));
-    return req;
-  },
-};
+// El transporte nativo se mantiene dentro del simulador.
+const simulatedHttp = makeHttpTransport(req => obsidian.requestUrl(req));
 const origLoad = Module._load;
 Module._load = function (request, ...rest) {
   if (request === "obsidian") return obsidian;

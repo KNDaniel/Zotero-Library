@@ -19,7 +19,7 @@ Plugin de escritorio de Obsidian (`zotero-library`), escrito en TypeScript y emp
 - Usa siempre pnpm para instalar, actualizar, quitar y ejecutar paquetes o scripts. No uses npm ni npx ni generes `package-lock.json`.
 - Antes de implementar cambios de producto, resume el cambio previsto y pide confirmación si la tarea no lo autoriza expresamente o quedan decisiones de producto pendientes. La documentación, pruebas y verificación solicitadas pueden ejecutarse directamente.
 - Ejecuta `pnpm run check`; para empaquetar, compila y ejecuta `pnpm run smoke`, que reúne los cinco smoke de la guía de desarrollo.
-- La conexión usa exclusivamente `http://localhost:23119/api/`. No agregues configuración de servidor o puerto; `users/0` y `groups/<id>` son recursos de esa misma API.
+- La conexión usa exclusivamente `http://localhost:23119/api/`. Usa Node HTTP sin seguir redirecciones. No agregues configuración de servidor o puerto; `users/0` y `groups/<id>` son recursos de esa misma API.
 - No edites `main.js` manualmente: se genera desde `src/`.
 - No declares métodos del ciclo de vida/API de Obsidian (`open`, `close`, `load`, `unload`, `register*`) en clases de vista. `tests/viewContract.test.ts` protege este contrato.
 - La nota dorada `tests/fixtures/golden-note.md` debe coincidir byte por byte.

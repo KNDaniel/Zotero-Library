@@ -163,7 +163,7 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 - [x] Cerrar los defectos corregidos en las especificaciones y el plan, elegir versión, sincronizar metadatos y redactar el changelog de esa versión. Commit: `chore: preparar el candidato de estabilización`.
 - [ ] Con autorización para publicar, comprobar CI remoto, acceso al código, revisión comunitaria y atestaciones disponibles. Publicar únicamente los artefactos verificados y comparar sus hashes. La existencia del candidato local no cierra esta puerta.
 
-La preparación automatizada local de 0.9.13 y la comprobación de ajustes y conexión en Obsidian 1.15.1 para Windows están verificadas. Los recorridos completos con fixtures de la API fija permanecen como puerta de publicación en la matriz vigente. La revisión independiente añadió diez correcciones de integridad y concurrencia, todas con regresiones aprobadas; la suite vigente tiene 560 pruebas. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La cobertura real, los detalles menores aplazados y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
+La preparación automatizada local de 0.9.13 y la comprobación de ajustes y conexión en Obsidian 1.15.1 para Windows están verificadas. Los recorridos completos con fixtures de la API fija permanecen como puerta de publicación en la matriz vigente. La revisión independiente añadió diez correcciones de integridad y concurrencia, todas con regresiones aprobadas; la suite vigente tiene 564 pruebas. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La cobertura real, los detalles menores aplazados y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
 
 ## Criterio de cierre
 
@@ -171,7 +171,7 @@ La preparación local puede cerrarse con el commit revisado de la tarea 0 y las 
 
 ## Tarea 9 Usar exclusivamente la API local oficial de Zotero
 
-Solicitud expresa del usuario: el punto de conexión del producto queda fijo en `http://localhost:23119/api/`, conforme a la [documentación oficial](https://www.zotero.org/support/dev/web_api/v3/local_api). No se cambia el transporte ni el contrato de lectura. `users/0` y `groups/<id>` seleccionan recursos de esa misma API.
+Solicitud expresa del usuario: el punto de conexión del producto queda fijo en `http://localhost:23119/api/`, conforme a la [documentación oficial](https://www.zotero.org/support/dev/web_api/v3/local_api). El transporte nativo mantiene la lectura local y no sigue redirecciones. `users/0` y `groups/<id>` seleccionan recursos de esa misma API.
 
 **Archivos:** `src/source/endpoint.ts`, `LocalApiSource.ts`, `identity.ts`, `diagnose.ts`, `src/nodeHttp.ts`, `src/main.ts`, `src/settings.ts`, `src/settings/SettingTab.ts`; regresiones en `tests/localEndpoint.test.ts` y adaptación de fixtures de sesión, diagnóstico, identidad y smoke; guías, especificaciones y changelog.
 
@@ -180,6 +180,8 @@ Solicitud expresa del usuario: el punto de conexión del producto queda fijo en 
 - [x] Escribir y observar fallos de regresión: destino fijo con opciones antiguas, ajustes migrados, controles retirados, fábrica real e identidad canónica y diagnóstico sin rutas alternativas.
 - [x] Implementar constante única y retirar configuración variable. Adaptar reproducciones de dos orígenes a dos bibliotecas de la misma API; los fixtures se inyectan por transporte, sin habilitar otra ruta del producto.
 - [x] Ejecutar pruebas focalizadas, `pnpm run check`, build y los cinco smoke. Conservar byte a byte nota dorada y lockfile.
-- [ ] Comprobar únicamente metadatos de conexión con Zotero real y ajustes en Obsidian, sin volcar bibliografía o cachés reales a la bóveda sintética. Preparar y verificar el candidato actualizado; revisión independiente y commit local. No publicar ni integrar.
+- [x] Comprobar únicamente metadatos de conexión con Zotero real y ajustes en Obsidian, sin volcar bibliografía o cachés reales a la bóveda sintética. Preparar y verificar el candidato actualizado; revisión independiente y commit local. No publicar ni integrar.
 
 La reproducción de `localhost` con Zotero cerrado mostró además un `AggregateError` de Node sin mensaje. `src/nodeHttp.ts` conserva su código en el texto del error para que el diagnóstico identifique la conexión rechazada; la regresión usa un puerto local cerrado.
+
+La revisión confirmó que `requestUrl` de escritorio sigue redirecciones automáticamente. La fábrica y el diagnóstico usan exclusivamente Node HTTP, que devuelve 3xx sin seguirlos; una regresión de fábrica y un servidor sintético con 302 protegen este límite. Los cinco smoke inyectan también ese transporte para no consultar Zotero real.

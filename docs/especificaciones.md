@@ -39,7 +39,7 @@ Flujo: API de Zotero → modelo normalizado → índice/caché → filtros y sel
 
 ## Datos y límites de confianza
 
-La API es de lectura y usa exclusivamente `http://localhost:23119/api/`, conforme a la [documentación de Zotero](https://www.zotero.org/support/dev/web_api/v3/local_api). No hay ajuste de servidor, puerto ni permiso remoto. La biblioteca personal y los grupos son recursos dentro de ese mismo punto de conexión. Nunjucks se ejecuta sin sandbox y con autoescape desactivado: usar plantillas de confianza.
+La API es de lectura y usa exclusivamente `http://localhost:23119/api/`, conforme a la [documentación de Zotero](https://www.zotero.org/support/dev/web_api/v3/local_api). No hay ajuste de servidor, puerto ni permiso remoto. Se usa HTTP nativo de Node sin seguir redirecciones; los 3xx no autorizan peticiones a otra ruta o servidor. La biblioteca personal y los grupos son recursos dentro de ese mismo punto de conexión. Nunjucks se ejecuta sin sandbox y con autoescape desactivado: usar plantillas de confianza.
 
 La caché opcional contiene datos bibliográficos y vive en la carpeta del plugin. La lectura de adjuntos e imágenes fuera del vault debe validar las rutas canónicas; la copia de PNG al vault es opcional. El portapapeles solo se escribe a petición del usuario. Los registros deben revisarse antes de compartirlos.
 
@@ -48,7 +48,7 @@ Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas priv
 ## Contratos de estabilización implementados
 
 - La identidad es la URL local fija más la ruta de biblioteca normalizada. La caché de esquema 2 exige esa identidad y datos completos; no se reasignan cachés antiguas de otro origen.
-- Cambiar de biblioteca invalida la generación. Cargas, sincronizaciones, cachés, diálogos y salidas capturan fuente y generación; las operaciones caducadas no adoptan datos ni empiezan efectos nuevos. Cada petición HTTP nueva comprueba vigencia, incluidos lotes y transportes alternativos sobre la misma URL. Las escrituras ya iniciadas pueden terminar y un aviso visible informa de posibles efectos parciales aunque el panel se haya desmontado. Las colecciones persistidas se limpian también con la vista cerrada.
+- Cambiar de biblioteca invalida la generación. Cargas, sincronizaciones, cachés, diálogos y salidas capturan fuente y generación; las operaciones caducadas no adoptan datos ni empiezan efectos nuevos. Cada petición HTTP nueva comprueba vigencia, incluidos los lotes sobre la misma URL. Las escrituras ya iniciadas pueden terminar y un aviso visible informa de posibles efectos parciales aunque el panel se haya desmontado. Las colecciones persistidas se limpian también con la vista cerrada.
 - Los ajustes heredados `baseUrl` y `allowRemoteHost` se ignoran y no se exponen como controles. Si la URL antigua correspondía a otro destino, se descartan su fecha de sincronización y sus colecciones seleccionadas. La fuente construye la URL desde una constante; ni siquiera las propiedades antiguas inyectadas pueden cambiarla. El diagnóstico solo consulta la raíz oficial y el recurso de biblioteca elegido.
 - Las adopciones de carga, caché y sincronización se coordinan dentro de la misma generación: una continuación tardía no sustituye un snapshot ya adoptado. El borrado de caché espera los guardados solicitados antes de él.
 - El último snapshot completo conserva su versión y fecha de éxito si fallan tanto el incremental como la recarga. La procedencia de anotaciones sobrevive al índice y a la caché. Las vías `itemType-filter`, `children`, `none` y `unknown` usan recarga completa cuando sube la versión; `unknown` identifica metadata ausente.
@@ -68,7 +68,7 @@ Verificación local del 9 de diciembre de 2026, en Windows con Node.js 26.13.1 y
 | Control | Resultado |
 | --- | --- |
 | Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 560 pruebas en 35 archivos |
+| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 564 pruebas en 36 archivos |
 | Compilación de producción | Correcta |
 | Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
 | Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |

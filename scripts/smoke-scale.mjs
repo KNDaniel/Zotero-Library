@@ -1,7 +1,7 @@
 // La VISTA COMPLETA con una biblioteca del tamaño de la tuya (564 ítems, 10 500 anotaciones).
 import Module from "node:module";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { appWith, makeObsidian, mainUrl } from "./fake-zotero.mjs";
+import { appWith, makeHttpTransport, makeObsidian, mainUrl } from "./fake-zotero.mjs";
 
 installDom();
 let seed = 12345;
@@ -26,7 +26,8 @@ const requestUrl = async ({ url }) => {
 };
 const rendered = { n: 0 };
 const obsidian = makeObsidian({ requestUrl, MarkdownRenderer: { render: async (_a, md, el) => { rendered.n++; el.textContent = md; } } });
-const origLoad = Module._load; Module._load = function (r, ...rest) { return r === "obsidian" ? obsidian : origLoad.call(this, r, ...rest); };
+const simulatedHttp = makeHttpTransport(req => obsidian.requestUrl(req));
+const origLoad = Module._load; Module._load = function (r, ...rest) { return r === "obsidian" ? obsidian : r === "http" || r === "node:http" ? simulatedHttp : origLoad.call(this, r, ...rest); };
 const Plugin = (await import(mainUrl)).default?.default;
 const app = appWith([]);
 // This benchmark focuses on derivation/rendering, but the normal sync also

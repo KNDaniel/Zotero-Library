@@ -6,18 +6,16 @@ import { attachmentChoices, buildItemMenu, type MenuEntry, type OpenDeps } from 
 import { trace } from "./log";
 import { mergeChanges, packCache, unpackCache } from "./index/cache";
 import { LibraryIndex } from "./index/LibraryIndex";
-import { obsidianHttp } from "./obsidianHttp";
 import { ReportModal } from "./ReportModal";
 import { SearchPreviewModal } from "./SearchPreviewModal";
 import { mergeStoredSettings, type ZoteroLibrarySettings } from "./settings";
-import { ZoteroConnectionError, type HttpClient } from "./source/http";
+import { ZoteroConnectionError } from "./source/http";
 import { nodeHttp } from "./nodeHttp";
 import { CompareModal } from "./CompareModal";
 import { DataExplorerModal, ItemPickerModal } from "./DataExplorerModal";
 import { ConfirmReplaceModal, DefaultTemplatePicker } from "./DefaultTemplateModals";
 import { diagnoseConnection, renderDiagnosis, type Transport } from "./source/diagnose";
 import { IncompleteLibraryError, LocalApiSource } from "./source/LocalApiSource";
-import { withFallback } from "./source/resilient";
 import type { RawLibrary } from "./source/ZoteroSource";
 import { itemContext, type ContextOptions } from "./template/context";
 import type { DefaultTemplateEntry } from "./template/defaultNotes";
@@ -39,7 +37,6 @@ import { getElectronShell } from "./electronShell";
 const REPORT_NOTE = "Zotero Library — informe de verificación.md";
 
 const TRANSPORTS: Transport[] = [
-  { name: "requestUrl de Obsidian", http: obsidianHttp },
   { name: "Node http", http: nodeHttp },
 ];
 
@@ -311,11 +308,10 @@ export default class ZoteroLibraryPlugin extends Plugin {
   createSource(): LocalApiSource {
     const token = this.captureLibraryOperation();
     const assertCurrent = () => { if (!this.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError(); };
-    const guard = (http: HttpClient): HttpClient => req => { assertCurrent(); return http(req); };
     return new LocalApiSource({
       assertCurrent,
       libraryPath: this.settings.libraryPath,
-      http: withFallback(guard(obsidianHttp), guard(nodeHttp)),
+      http: nodeHttp, // Node devuelve los 3xx sin seguir Location a otro destino.
     });
   }
 
