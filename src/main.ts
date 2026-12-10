@@ -1,3 +1,4 @@
+import { availableTemplatePaths, type TemplateKind } from "./template/choices";
 import { sourceIdentity, LibraryOperationInvalidatedError, type LibraryOperationToken } from "./source/identity";
 import { createWatchdog } from "./watchdog";
 import { promises as fsp } from "fs";
@@ -543,6 +544,10 @@ export default class ZoteroLibraryPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof ZoteroLibraryView) leaf.view.refreshTemplates();
     }
+  }
+
+  templateChoices(kind: TemplateKind): string[] {
+    return availableTemplatePaths(kind, this.settings.templateLists, this.templatePaths());
   }
 
   /** Rutas relativas de las plantillas de la carpeta configurada. */

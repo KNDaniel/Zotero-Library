@@ -65,7 +65,7 @@ export class OutputService {
         templates,
         opts: { ...host.contextOptions(engine), dataDir: s.zoteroDataDir, imagesFolder: s.imagesFolder, imageNameTemplate: s.imageNameTemplate },
         settings: {
-          defaultTemplates: { full: s.defaultPrintFull, meta: s.defaultPrintMeta, annotations: s.defaultPrintAnnotations, bibliography: s.defaultPrintBibliography, link: s.defaultPrintLink },
+          defaultTemplates: { full: "", meta: "", annotations: "", bibliography: "", link: "" },
           defaultStyle: s.bibliographyStyle,
           stripFrontmatterMulti: s.stripFrontmatterMulti,
           groupHeaders: s.groupHeaders,

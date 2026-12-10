@@ -80,15 +80,17 @@ click($(".zl-chips .zl-chip")); await sleep(250);
 check("quitar la etiqueta restaura las tarjetas", $$(".zl-card").length === 30);
 
 // Plantilla propia del usuario como plantilla de renderizado de ítems (se le quita el frontmatter)
-p.settings.defaultItemRender = "import.md";
+p.settings.templateLists.item = ["import.md"];
+view.state.renderItemTemplate = "import.md";
 click($$(".zl-results .zl-panel-head .zl-seg button")[0]); await sleep(300);
 const card = $(".zl-card")?.textContent ?? "";
 check("modo ítem con la plantilla: sin frontmatter y con la metadata", !card.includes("titulo:") && card.includes("Metadata") && card.includes("Anotaciones."), card.slice(0, 40).replace(/\n/g, " "));
 
 // Error de plantilla visible, sin romper la vista
-p.settings.defaultItemRender = "";
+view.state.renderItemTemplate = "";
 files[0].content = "{% if %}";
-p.settings.defaultItemRender = "import.md";
+p.settings.templateLists.item = ["import.md"];
+view.state.renderItemTemplate = "import.md";
 click($$(".zl-results .zl-panel-head .zl-seg button")[1]); await sleep(100);
 click($$(".zl-results .zl-panel-head .zl-seg button")[0]); await sleep(300);
 check("un error de plantilla se muestra en la tarjeta", $(".zl-error")?.textContent.startsWith("Error en la plantilla"), $(".zl-error")?.textContent.slice(0, 60));
@@ -127,8 +129,8 @@ const groupRow = $(".zl-items .zl-group-row");
 click(groupRow); // plegar el grupo
 const groupChevron = $(".zl-items .zl-group-row")?.querySelector(".zl-chevron")?.textContent;
 // Cargar otro snapshot real desde la API sintética, conservando el menú abierto.
-p.settings.defaultItemRender = "";
-p.settings.defaultRowFormat = "";
+view.state.renderItemTemplate = "";
+view.state.rowFormat = "";
 const renamedTitle = "Título sintético revisado";
 entities.find((e) => e.key === ITEM).data.title = renamedTitle;
 entities.splice(entities.findIndex((e) => e.key === golden.related.key), 1);

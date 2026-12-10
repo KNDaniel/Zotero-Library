@@ -81,7 +81,7 @@ function harness(index: LibraryIndex, initial: Partial<ViewState> = {}, renderer
     setMarks: (marks: Partial<Pick<ViewState, "markedItems" | "markedAnnotations">>) => void Object.assign(state, marks),
     explore: (kind: "item" | "annotation", key: string) => void exploreCalls.push({ kind, key }),
     toggleTag: (t: string) => host.patch({ selectedTags: toggleInList(state.selectedTags, t) }),
-    templateNames: () => ["print/completa.md", "render/item.md"],
+    templateNames: (_kind?: string) => ["print/completa.md", "render/item.md"],
     rowLabel: (item: ZoteroItem) => itemLabel(item),
     onItemMenu: () => undefined,
     attachmentMissing: async (_item: ZoteroItem) => false,
@@ -618,15 +618,15 @@ describe("lista de ítems: secciones, adjuntos sin contenedor y opciones", () =>
     expect(h.state.rowFormat).toBe("builtin:title");
   });
 
-  it("el selector de formato ofrece los incluidos y las plantillas de la carpeta", async () => {
+  it("el selector de formato ofrece solo los incluidos", async () => {
     const h = harness(indexWithLooseAttachments());
     await h.settle();
     const sel = h.root.querySelector(".zl-items .zl-row-format") as HTMLSelectElement;
     const labels = [...sel.options].map((o) => o.text);
-    expect(labels[0]).toBe("Por defecto");
+    expect(labels[0]).toBe("Autor (Año) — Título");
     expect(labels).toContain("Autor (Año) — Título");
     expect(labels).toContain("Solo Título");
-    expect(labels).toContain("Plantilla: print/completa.md");
+    expect(labels).not.toContain("Plantilla: print/completa.md");
     expect([...sel.options].find((o) => o.text === "Solo Título")!.value).toBe("builtin:title");
   });
 });
@@ -1056,7 +1056,7 @@ describe("0.9.0: «Por defecto» explícito y botón Datos", () => {
     const withDefault = all.find((x) => x.options[0]?.text === "Por defecto" && x.options[0].value === "");
     expect(sel === null || !!sel).toBe(true);
     expect(withDefault).toBeTruthy();
-    expect([...withDefault!.options].map((o) => o.text)).toContain("print/completa.md");
+    expect([...withDefault!.options].map((o) => o.text)).toContain("completa.md");
   });
 
   it("cada tarjeta lleva un botón «Datos» que abre el explorador con su clave", async () => {
@@ -1525,4 +1525,25 @@ it("la plantilla de visualización está al final de la barra de orden y agrupac
   expect(selector.closest(".zl-panel-head")).toBeNull();
   const bar = selector.closest(".zl-toolbar")!; expect(bar).not.toBeNull();
   expect(bar.lastElementChild).toBe(selector); expect(selector.classList.contains("zl-render-template")).toBe(true);
+});
+
+
+it("el formato de fila ofrece únicamente los seis formatos incluidos", async () => {
+  const h = harness(sampleIndex()); await h.settle();
+  const select = h.root.querySelector<HTMLSelectElement>(".zl-row-format")!;
+  expect(select.options).toHaveLength(6);
+  expect([...select.options].every(o => o.value.startsWith("builtin:"))).toBe(true);
+});
+it("los selectores muestran solo las plantillas de su función y nombres sin ruta", async () => {
+  const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"] });
+  h.host.templateNames = kind => kind === "item" ? ["render/a/Ficha.md", "render/b/Ficha.md"] : kind === "annotation" ? ["render/Marca.njk"] : kind === "meta" ? ["print/Metadata.md"] : [];
+  h.host.patch({ outputKind: "meta" }); await h.settle();
+  const render = h.root.querySelector<HTMLSelectElement>('select[aria-label="Plantilla de visualización"]')!;
+  const output = h.root.querySelector<HTMLSelectElement>(".zl-output-template")!;
+  expect([...render.options].map(o => [o.value, o.text])).toEqual([["", "Visualización: por defecto"], ["render/a/Ficha.md", "Ficha.md"], ["render/b/Ficha.md", "Ficha.md"]]);
+  expect([...output.options].map(o => [o.value, o.text])).toEqual([["", "Por defecto"], ["print/Metadata.md", "Metadata.md"]]);
+  render.value = "render/b/Ficha.md"; render.dispatchEvent(new window.Event("change")); await h.settle();
+  expect(h.state.renderItemTemplate).toBe("render/b/Ficha.md");
+  h.host.patch({ mode: "annotation" }); await h.settle();
+  expect([...render.options].map(o => o.value)).toEqual(["", "render/Marca.njk"]);
 });

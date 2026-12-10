@@ -33,9 +33,9 @@ Solo pnpm; conservar nota dorada y lockfile; API fija `http://localhost:23119/ap
 **Archivos:** `settings.ts`, nueva `template/choices.ts`, `settings/SettingTab.ts`, `ItemsPanel.ts`, `ResultsPanel.ts`, `ZoteroLibraryView.ts`, `template/rowFormats.ts`, `output/OutputService.ts`; pruebas settings/panels/viewIntegration/v070 y smoke-view.
 **Interfaces:** `TemplateKind` con item/annotation/full/meta/annotations/bibliography/link; `templateLists: Record<TemplateKind,string[]>`. `ResultsHost.templateNames(kind: TemplateKind): string[]`; `resolveRowFormat(choice: string)` solo incluidos. Quitar ajustes individuales antiguos tras migrar. Los contextos/plantillas Nunjucks conservan contratos.
 
-- [ ] Añadir y observar RED de migración/deduplicación, listas explícitas vacías, siete listas en ajustes con rutas completas, selecciones persistentes y controles estables al cambiar carpeta; ninguna opción general de fila ni fila personalizada.
-- [ ] Implementar listas, controles con limpieza, nombres cortos en paneles y filtrado por función. Restablecer a incluida las elecciones retiradas; migrar formatos de fila incluidos y descartar personalizados.
-- [ ] Verificar defaults incluidos de render y salida, separación entre funciones, nombres iguales/rutas distintas y dos vistas. Adaptar pruebas de contratos anteriores y smoke a la solicitud vigente; focalizadas y suite completas; commit local.
+- [x] Añadir y observar RED de migración/deduplicación, listas explícitas vacías, siete listas en ajustes con rutas completas, selecciones persistentes y controles estables al cambiar carpeta; ninguna opción general de fila ni fila personalizada.
+- [x] Implementar listas, controles con limpieza, nombres cortos en paneles y filtrado por función. Restablecer a incluida las elecciones retiradas; migrar formatos de fila incluidos y descartar personalizados.
+- [x] Verificar defaults incluidos de render y salida, separación entre funciones, nombres iguales/rutas distintas y dos vistas. Adaptar pruebas de contratos anteriores y smoke a la solicitud vigente; focalizadas y suite completas; commit local.
 
 ## Tarea 3 Verificar y preparar
 

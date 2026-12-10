@@ -51,7 +51,7 @@ export interface ViewState {
   /** Lista de ítems: orden, agrupación y formato de fila propios (independientes de los de resultados) */
   listSort: { key: ItemSortKey; dir: SortDir };
   listGroup: ItemGroupKey;
-  /** Formato de fila: vacío = el de los ajustes; «builtin:<id>» = uno incluido; si no, ruta de una plantilla */
+  /** Formato de fila incluido: «builtin:<id>»; vacío = Autor (Año) — Título */
   rowFormat: string;
   // --- Panel de etiquetas ---
   tagSearch: string;
@@ -71,7 +71,7 @@ export interface ViewState {
   annotationGroup: AnnotationGroupKey;
   // --- Salida (copiar, insertar, nueva nota) ---
   outputKind: OutputKind;
-  /** Plantilla elegida para cada tipo de salida; vacío = la de los ajustes */
+  /** Plantilla elegida para cada tipo de salida; vacío = la incluida */
   outputTemplates: Record<OutputKind, string>;
   /** Estilo bibliográfico; vacío = el de los ajustes */
   outputStyle: string;

@@ -256,3 +256,11 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 .zl-ex-pick-search { flex: 0 0 auto; box-sizing: border-box; }
 .zl-ex-pick-list.zl-vlist { min-height: 0; height: 300px; flex: 0 1 auto; overscroll-behavior: contain; }
 .zl-ex-pick-item { box-sizing: border-box; line-height: 22px; }
+
+/* Listas por función en ajustes: rutas completas, con salto de línea. */
+.zl-template-setting { flex-wrap: wrap; }
+.zl-template-list { flex: 1 0 100%; min-width: 0; }
+.zl-template-entry { display: flex; align-items: center; gap: var(--size-4-2, 8px); padding: 4px 0; }
+.zl-template-path { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.zl-template-entry > button { flex: 0 0 auto; }
+.zl-template-missing { color: var(--text-muted); font-size: var(--font-ui-smaller); }

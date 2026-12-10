@@ -1,12 +1,12 @@
 import { Notice, PluginSettingTab, Setting, type App, type DropdownComponent, type SettingDefinitionItem } from "obsidian";
 import type ZoteroLibraryPlugin from "../main";
 import type { ZoteroLibrarySettings } from "../settings";
-import { BUILTIN_PREFIX, ROW_FORMATS } from "../template/rowFormats";
+import { parseTemplateLists, templateVaultPath, type TemplateKind } from "../template/choices";
 import { ZOTERO_LOCAL_API_URL, validateLibraryPath } from "../source/endpoint";
 import { normalizeVaultFolder } from "../vaultPaths";
 import { sourceIdentity } from "../source/identity";
 import { isAbsolute } from "node:path";
-type TemplateSettingKey = Extract<keyof ZoteroLibrarySettings, "defaultRowFormat" | "defaultItemRender" | "defaultAnnotationRender" | `defaultPrint${string}`>;
+type TemplateListControl = { kind: TemplateKind; dropdown: DropdownComponent; list: HTMLElement };
 
 export class ZoteroLibrarySettingTab extends PluginSettingTab {
   constructor(
@@ -16,15 +16,28 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  private readonly templateDropdowns = new Set<{ key: TemplateSettingKey; dropdown: DropdownComponent }>();
+  private readonly templateControls = new Set<TemplateListControl>();
 
-  private fillTemplateDropdown(key: TemplateSettingKey, dropdown: DropdownComponent, paths: string[]): void {
-    const options: Record<string, string> = key === "defaultRowFormat"
-      ? { "": "Por defecto (Autor (Año) — Título)", ...Object.fromEntries(ROW_FORMATS.map(f => [BUILTIN_PREFIX + f.id, f.label])) }
-      : { "": "Por defecto" };
-    for (const path of paths) options[path] = path;
+  private fillTemplateControl({ kind, dropdown, list }: TemplateListControl, paths: string[]): void {
+    const selected = this.plugin.settings.templateLists[kind];
+    const remaining = paths.filter(path => !selected.includes(path));
     dropdown.selectEl.replaceChildren();
-    dropdown.addOptions(options).setValue(this.plugin.settings[key]);
+    dropdown.addOption("", "Añadir plantilla…");
+    for (const path of remaining) dropdown.addOption(path, templateVaultPath(this.plugin.settings.templatesFolder, path));
+    dropdown.setValue(""); dropdown.selectEl.disabled = remaining.length === 0;
+    list.empty();
+    if (!selected.length) list.createDiv({ cls: "zl-empty", text: "Solo la plantilla incluida." });
+    for (const path of selected) {
+      const fullPath = templateVaultPath(this.plugin.settings.templatesFolder, path);
+      const row = list.createDiv({ cls: "zl-template-entry" });
+      row.createSpan({ cls: "zl-template-path", text: fullPath });
+      if (!paths.includes(path)) row.createSpan({ cls: "zl-template-missing", text: "No encontrada" });
+      const remove = row.createEl("button", { text: "Quitar", attr: { type: "button", "aria-label": `Quitar ${fullPath}` } });
+      remove.addEventListener("click", () => void this.setControlValue("templateLists", {
+        ...this.plugin.settings.templateLists,
+        [kind]: this.plugin.settings.templateLists[kind].filter(value => value !== path),
+      }));
+    }
   }
 
   getControlValue(key: string): unknown {
@@ -40,19 +53,19 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
     const previous = connection();
     const settings = this.plugin.settings as unknown as Record<string, unknown>;
     const normalized = typeof value === "string" ? value.trim() : value;
-    settings[key] = key === "zoteroDataDir" && typeof normalized === "string"
+    settings[key] = key === "templateLists" ? parseTemplateLists(value) : key === "zoteroDataDir" && typeof normalized === "string"
       ? normalized.replace(/\\/g, "/")
       : ["templatesFolder", "newNoteFolder", "imagesFolder"].includes(key) && typeof normalized === "string"
         ? normalized.replace(/^\/+|\/+$/g, "")
         : normalized;
     if (key === "libraryPath" && connection() !== previous) this.plugin.invalidateLibrary();
     await this.plugin.saveSettings();
-    if (key === "templatesFolder") {
+    if (key === "templatesFolder" || key === "templateLists") {
       const paths = this.plugin.templatePaths();
-      for (const { key: settingKey, dropdown } of this.templateDropdowns) this.fillTemplateDropdown(settingKey, dropdown, paths);
+      for (const control of this.templateControls) this.fillTemplateControl(control, paths);
     }
     this.refreshDomState();
-    if (key === "templatesFolder" || key === "defaultRowFormat" || key === "defaultItemRender" || key === "defaultAnnotationRender" || key.startsWith("defaultPrint")) {
+    if (key === "templatesFolder" || key === "templateLists") {
       this.plugin.refreshTemplateSettings();
     }
   }
@@ -63,19 +76,22 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
       desc,
       render: (setting: Setting) => { setting.addButton((button) => button.setButtonText(label).onClick(() => void action())); },
     });
-    const templateControl = (name: string, desc: string, key: TemplateSettingKey) => ({
+    const templateControl = (name: string, desc: string, kind: TemplateKind) => ({
       name,
-      desc,
+      desc: `${desc} «Por defecto» usa la plantilla incluida del plugin.`,
       render: (setting: Setting) => {
-        let binding: { key: TemplateSettingKey; dropdown: DropdownComponent };
-        setting.addDropdown(dropdown => {
-          dropdown.selectEl.setAttribute("aria-label", name);
-          this.fillTemplateDropdown(key, dropdown, this.plugin.templatePaths());
-          dropdown.onChange(value => void this.setControlValue(key, value));
-          binding = { key, dropdown };
-          this.templateDropdowns.add(binding);
+        setting.settingEl.addClass("zl-template-setting");
+        setting.settingEl.dataset.templateKind = kind;
+        let dropdown!: DropdownComponent;
+        setting.addDropdown(control => { dropdown = control; control.selectEl.setAttribute("aria-label", `Añadir plantilla: ${name}`); });
+        const binding = { kind, dropdown, list: setting.settingEl.createDiv({ cls: "zl-template-list" }) };
+        this.fillTemplateControl(binding, this.plugin.templatePaths());
+        this.templateControls.add(binding);
+        dropdown.onChange(path => {
+          if (!path || !this.plugin.templatePaths().includes(path)) return;
+          void this.setControlValue("templateLists", { ...this.plugin.settings.templateLists, [kind]: [...this.plugin.settings.templateLists[kind], path] });
         });
-        return () => { this.templateDropdowns.delete(binding); };
+        return () => { this.templateControls.delete(binding); };
       },
     });
     const textControl = (name: string, desc: string, key: keyof ZoteroLibrarySettings, placeholder?: string) => ({
@@ -119,14 +135,13 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
           },
           { name: "Carpeta de plantillas", desc: "Carpeta del vault donde se buscan archivos .md, .njk y .txt.", control: { type: "folder" as const, key: "templatesFolder", placeholder: "Zotero Library/Plantillas", validate: (value: string) => normalizeVaultFolder(value) === null ? "La carpeta debe quedar dentro del vault." : undefined } },
           saveButton("Editar plantilla incluida", "Crea una nota con una plantilla predeterminada para editarla.", "Elegir plantilla…", () => this.plugin.pickDefaultTemplate()),
-          templateControl("Formato de fila", "Formato de cada ítem en la lista.", "defaultRowFormat"),
-          templateControl("Renderizar ítems", "Plantilla para las tarjetas de ítems.", "defaultItemRender"),
-          templateControl("Renderizar anotaciones", "Plantilla para las tarjetas de anotaciones.", "defaultAnnotationRender"),
-          templateControl("Impresión: metadata + anotaciones", "Plantilla de salida completa por ítem.", "defaultPrintFull"),
-          templateControl("Impresión: solo metadata", "Plantilla de salida de metadata.", "defaultPrintMeta"),
-          templateControl("Impresión: solo anotaciones", "Plantilla de salida de anotaciones.", "defaultPrintAnnotations"),
-          templateControl("Impresión: bibliografía", "Plantilla para la bibliografía.", "defaultPrintBibliography"),
-          templateControl("Impresión: enlaces Markdown", "Plantilla para crear enlaces Markdown.", "defaultPrintLink"),
+          templateControl("Renderizar ítems", "Plantillas disponibles para las tarjetas de ítems.", "item"),
+          templateControl("Renderizar anotaciones", "Plantillas disponibles para las tarjetas de anotaciones.", "annotation"),
+          templateControl("Impresión: metadata + anotaciones", "Plantillas disponibles para la salida completa por ítem.", "full"),
+          templateControl("Impresión: solo metadata", "Plantillas disponibles para la salida de metadata.", "meta"),
+          templateControl("Impresión: solo anotaciones", "Plantillas disponibles para la salida de anotaciones.", "annotations"),
+          templateControl("Impresión: bibliografía", "Plantillas disponibles para la bibliografía.", "bibliography"),
+          templateControl("Impresión: enlaces Markdown", "Plantillas disponibles para crear enlaces Markdown.", "link"),
           textControl("Estilo bibliográfico", "Identificador CSL instalado en Zotero.", "bibliographyStyle", "apa"),
         ],
       },

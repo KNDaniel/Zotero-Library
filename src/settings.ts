@@ -1,3 +1,5 @@
+import { parseTemplateLists, type TemplateLists } from "./template/choices";
+import { isBuiltinRowFormat } from "./template/rowFormats";
 import { DEFAULT_NOTE_NAME_TEMPLATE } from "./output/noteName";
 import { homedir } from "os";
 import type { AnnotationSortKey, ItemSortKey, SortDir } from "./filter/sortGroup";
@@ -20,17 +22,8 @@ export interface ZoteroLibrarySettings {
 
   /** Carpeta del vault donde se buscan las plantillas */
   templatesFolder: string;
-  /** Formato de fila de la lista de ítems por defecto: «builtin:<id>» o ruta de una plantilla; vacío = Autor (Año) — Título */
-  defaultRowFormat: string;
-  /** Plantillas de renderizado por defecto (ruta relativa a la carpeta de plantillas) */
-  defaultItemRender: string;
-  defaultAnnotationRender: string;
-  /** Plantillas de impresión por defecto, una por salida */
-  defaultPrintFull: string;
-  defaultPrintMeta: string;
-  defaultPrintAnnotations: string;
-  defaultPrintBibliography: string;
-  defaultPrintLink: string;
+  /** Plantillas personalizadas habilitadas para cada función (rutas relativas a templatesFolder). */
+  templateLists: TemplateLists;
   /** Estilo CSL para la bibliografía (apa, iso690-author-date-es…) */
   bibliographyStyle: string;
 
@@ -67,14 +60,7 @@ export function defaultSettings(): ZoteroLibrarySettings {
     useDiskCache: true,
     lastSyncAt: 0,
     templatesFolder: "Zotero Library/Plantillas",
-    defaultRowFormat: "",
-    defaultItemRender: "",
-    defaultAnnotationRender: "",
-    defaultPrintFull: "",
-    defaultPrintMeta: "",
-    defaultPrintAnnotations: "",
-    defaultPrintBibliography: "",
-    defaultPrintLink: "",
+    templateLists: parseTemplateLists(undefined),
     bibliographyStyle: "apa",
     compareTemplate: "",
     compareItemKey: "",
@@ -121,8 +107,9 @@ function parseSort<K extends string>(value: unknown, keys: readonly K[]): { key:
 function parseViewState(value: unknown): Partial<ViewState> {
   if (!isRecord(value)) return {};
   const result: Partial<ViewState> = {};
-  const strings = ["searchText", "rowFormat", "outputStyle", "renderItemTemplate", "renderAnnotationTemplate"] as const;
+  const strings = ["searchText", "outputStyle", "renderItemTemplate", "renderAnnotationTemplate"] as const;
   for (const key of strings) if (typeof value[key] === "string") result[key] = value[key];
+  if (typeof value.rowFormat === "string") result.rowFormat = isBuiltinRowFormat(value.rowFormat) ? value.rowFormat : "";
   for (const key of ["collections"] as const) {
     const entries = stringArray(value[key]);
     if (entries) result[key] = entries;
@@ -167,9 +154,7 @@ export function mergeStoredSettings(saved: unknown): ZoteroLibrarySettings {
   if (!isRecord(saved)) return merged;
 
   const stringKeys: Array<keyof ZoteroLibrarySettings> = [
-    "libraryPath", "zoteroDataDir", "templatesFolder", "defaultRowFormat",
-    "defaultItemRender", "defaultAnnotationRender", "defaultPrintFull", "defaultPrintMeta",
-    "defaultPrintAnnotations", "defaultPrintBibliography", "defaultPrintLink", "bibliographyStyle",
+    "libraryPath", "zoteroDataDir", "templatesFolder", "bibliographyStyle",
     "compareTemplate", "compareItemKey", "compareNotePath", "newNoteFolder", "noteNameItem",
     "noteNameAnnotation", "imagesFolder", "imageNameTemplate",
   ];
@@ -191,6 +176,8 @@ export function mergeStoredSettings(saved: unknown): ZoteroLibrarySettings {
     merged.lastSyncAt = saved.lastSyncAt;
   }
   merged.viewState = parseViewState(saved.viewState);
+  merged.templateLists = parseTemplateLists(saved.templateLists, saved);
+  if (isBuiltinRowFormat(saved.defaultRowFormat) && (!isRecord(saved.viewState) || !saved.viewState.rowFormat)) merged.viewState.rowFormat = saved.defaultRowFormat;
   // No atribuir la fecha ni los filtros de un destino antiguo al Zotero local.
   if ("baseUrl" in saved) {
     let wasLocal = false;

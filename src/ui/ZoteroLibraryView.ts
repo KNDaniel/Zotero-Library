@@ -1,3 +1,4 @@
+import { reconcileTemplateSelections, type TemplateKind } from "../template/choices";
 import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
 import { attachmentFilePath } from "../template/context";
@@ -11,7 +12,7 @@ import type { ZoteroLibrarySettings } from "../settings";
 import { itemContext, standaloneAnnotationContext, type ContextOptions } from "../template/context";
 import { DEFAULT_ANNOTATION_RENDER, DEFAULT_ITEM_RENDER } from "../template/defaults";
 import type { TemplateEngine } from "../template/engine";
-import { oneLine, resolveRowFormat } from "../template/rowFormats";
+import { isBuiltinRowFormat, oneLine, resolveRowFormat } from "../template/rowFormats";
 import type { ZoteroItem } from "../model/types";
 import type { OutputRequest, OutputScope } from "../output/build";
 import type { OutputAction } from "../output/OutputService";
@@ -42,6 +43,7 @@ export interface ViewHost {
   syncLibrary(): Promise<{ status: "unchanged" | "incremental" | "full" | "offline" | "failed"; index: LibraryIndex | null; message?: string; ms: number }>;
   /** Rutas de las plantillas de la carpeta configurada */
   templatePaths(): string[];
+  templateChoices(kind: TemplateKind): string[];
   /** Saca el resultado (copiar, insertar, nota nueva) con lo que muestra la vista ahora mismo */
   runOutput(action: OutputAction, request: OutputRequest, scope: OutputScope, d: Derived): Promise<string>;
   /** Fecha de la copia en disco con la que se abrió, si se usó */
@@ -343,7 +345,6 @@ export class ZoteroLibraryView extends ItemView {
     this.rowCache.clear();
     const itemsHost: ItemsHost = {
       ...panelHost,
-      templateNames: () => this.host.templatePaths(),
       rowLabel: (item) => this.rowLabel(item),
       onItemMenu: (item, e) => this.host.showItemMenu(item, e),
       attachmentMissing: async (item) => {
@@ -360,7 +361,7 @@ export class ZoteroLibraryView extends ItemView {
     this.results = new ResultsPanel(right, {
       ...panelHost,
       toggleTag: (t) => this.patch({ selectedTags: toggleInList(this.state.selectedTags, t) }),
-      templateNames: () => this.host.templatePaths(),
+      templateNames: kind => this.host.templateChoices(kind),
       // Las marcas cambian el aspecto de la tarjeta, no los datos: se guardan sin redibujar los resultados.
       setMarks: (marks) => void Object.assign(this.state, marks),
       explore: (kind, key) => void this.host.openExplorer({ kind, key, selectedKeys: this.state.selectedItems }),
@@ -419,6 +420,8 @@ export class ZoteroLibraryView extends ItemView {
   /** Recalcula todo a partir del estado y actualiza los tres paneles. */
   private refresh(saveState = true): void {
     if (!this.index || !this.items || !this.tags || !this.results) return;
+    reconcileTemplateSelections(this.state, this.host.settings.templateLists, this.host.templatePaths());
+    if (!isBuiltinRowFormat(this.state.rowFormat)) this.state.rowFormat = "";
     const r0 = Date.now();
     const d0 = performance.now();
     const d = derive(this.index, this.state);
@@ -480,8 +483,8 @@ export class ZoteroLibraryView extends ItemView {
   }
 
   /** Adopta el formato de fila elegido (con el motor y las plantillas de ahora) y redibuja la lista si cambió. */
-  private syncRowFormat(engine: TemplateEngine, templates: Map<string, string>, opts: ContextOptions, rowFormat: string, defaultRowFormat: string): void {
-    const r = resolveRowFormat(rowFormat, defaultRowFormat, templates);
+  private syncRowFormat(engine: TemplateEngine, templates: Map<string, string>, opts: ContextOptions, rowFormat: string): void {
+    const r = resolveRowFormat(rowFormat);
     if (r.missing && this.rowError !== `missing:${r.missing}`) {
       this.rowError = `missing:${r.missing}`;
       new Notice(`No encuentro el formato de fila «${r.missing}»: se usa «Autor (Año) — Título».`, 6000);
@@ -525,12 +528,12 @@ export class ZoteroLibraryView extends ItemView {
     const settings = { ...this.host.settings };
     const { engine, templates } = await this.host.createEngine();
     if (!isCurrent()) throw new LibraryOperationInvalidatedError();
-    const itemName = state.renderItemTemplate || settings.defaultItemRender;
-    const annName = state.renderAnnotationTemplate || settings.defaultAnnotationRender;
+    const itemName = state.renderItemTemplate;
+    const annName = state.renderAnnotationTemplate;
     const itemSource = (itemName && templates.get(itemName)) || DEFAULT_ITEM_RENDER;
     const annSource = (annName && templates.get(annName)) || DEFAULT_ANNOTATION_RENDER;
     const opts = { ...this.host.contextOptions(engine), dataDir: settings.zoteroDataDir, imagesFolder: settings.imagesFolder, imageNameTemplate: settings.imageNameTemplate };
-    this.syncRowFormat(engine, templates, opts, state.rowFormat, settings.defaultRowFormat);
+    this.syncRowFormat(engine, templates, opts, state.rowFormat);
     // Con la misma firma una tarjeta de anotación dibujada vale otra vez; si cambia algo que la afecta, se vuelve a dibujar.
     if (!this.indexIds.has(index)) this.indexIds.set(index, this.nextIndexId++);
     const signature = [this.indexIds.get(index), hashText([...templates].map(([k, v]) => `${k}\u0001${v}`).join("\u0000")), annName, settings.imagesFolder, settings.imageNameTemplate, settings.zoteroDataDir].join("\u0002");

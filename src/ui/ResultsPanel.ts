@@ -1,3 +1,4 @@
+import { templateFileName, type TemplateKind } from "../template/choices";
 import { fileLinkToPath } from "../template/links";
 import { helpButton, helpRow } from "./floating";
 import { CONTENT_SCOPES, contentTerms, parseContentQuery, type ContentScope } from "../filter/content";
@@ -26,8 +27,8 @@ export interface CardRenderer {
 
 export interface ResultsHost extends PanelHost {
   toggleTag(tag: string): void;
-  /** Rutas de las plantillas de la carpeta configurada */
-  templateNames(): string[];
+  /** Plantillas habilitadas y existentes para esta función. */
+  templateNames(kind: TemplateKind): string[];
   /** Saca el contenido (copiar, insertar, nota nueva) y devuelve el resumen para mostrar */
   runOutput(action: OutputAction, request: OutputRequest, scope: OutputScope): Promise<string>;
   /** Guarda las marcas de tarjetas en el estado sin redibujar nada (la tarjeta ya cambió de aspecto) */
@@ -318,9 +319,9 @@ export class ResultsPanel {
     const renderChosen = isItem ? s.renderItemTemplate : s.renderAnnotationTemplate;
     this.renderSel.empty();
     this.renderSel.createEl("option", { value: "", text: "Visualización: por defecto" });
-    for (const name of this.host.templateNames()) this.renderSel.createEl("option", { value: name, text: name });
-    if (renderChosen && !this.host.templateNames().includes(renderChosen)) this.renderSel.createEl("option", { value: renderChosen, text: `${renderChosen} (no encontrada)` });
-    this.renderSel.value = renderChosen;
+    const renderNames = this.host.templateNames(s.mode);
+    for (const name of renderNames) this.renderSel.createEl("option", { value: name, text: templateFileName(name), attr: { title: name } });
+    this.renderSel.value = renderNames.includes(renderChosen) ? renderChosen : "";
     this.itemSort.el.toggleClass("is-hidden", !isItem);
     this.annSort.el.toggleClass("is-hidden", isItem);
     this.itemGroup.el.toggleClass("is-hidden", !isItem);
@@ -337,15 +338,14 @@ export class ResultsPanel {
 
     // Barra de salida
     this.kindSel.set(s.outputKind);
-    const names = this.host.templateNames();
+    const names = this.host.templateNames(s.outputKind);
     this.tplSel.empty();
-    this.tplSel.createEl("option", { text: "Por defecto", value: "", attr: { title: "La plantilla elegida en los ajustes; si no hay ninguna, la incluida en el plugin" } });
+    this.tplSel.createEl("option", { text: "Por defecto", value: "", attr: { title: "La plantilla incluida en el plugin" } });
     // «Enlace Markdown» trae cinco plantillas con nombre propio, además de las de la carpeta de plantillas
     if (s.outputKind === "link") for (const t of LINK_TEMPLATES) this.tplSel.createEl("option", { text: t.label, value: LINK_TEMPLATE_PREFIX + t.id });
-    for (const n of names) this.tplSel.createEl("option", { text: n, value: n });
+    for (const n of names) this.tplSel.createEl("option", { text: templateFileName(n), value: n, attr: { title: n } });
     const chosen = s.outputTemplates[s.outputKind] ?? "";
-    if (chosen && !names.includes(chosen) && !linkTemplateById(chosen)) this.tplSel.createEl("option", { text: `${chosen} (no encontrada)`, value: chosen });
-    this.tplSel.value = chosen;
+    this.tplSel.value = names.includes(chosen) || (s.outputKind === "link" && linkTemplateById(chosen)) ? chosen : "";
     this.styleBox.toggleClass("is-hidden", s.outputKind !== "bibliography");
     this.tplSel.toggleClass("is-hidden", false);
     if (this.styleInput.value !== s.outputStyle && this.styleInput.ownerDocument.activeElement !== this.styleInput) this.styleInput.value = s.outputStyle;

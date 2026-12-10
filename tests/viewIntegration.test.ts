@@ -7,6 +7,8 @@ import { deferred, libraryHttp, pluginHarness, reply } from "./pluginHarness";
 import { item, attachment, annotation } from "./fixtures";
 import { noticeState } from "./obsidianStub";
 import { installObsidianDom } from "./obsidianDom";
+import { defaultViewState, derive } from "../src/ui/state";
+import { TEMPLATE_KINDS } from "../src/template/choices";
 import { ZoteroLibraryView } from "../src/ui/ZoteroLibraryView";
 import { packCache } from "../src/index/cache";
 import { snapshot } from "./pluginHarness";
@@ -221,25 +223,36 @@ it("cambiar la carpeta actualiza los selectores generales y los de una vista abi
     }
   }
   const options = () => [...settingsRoot.querySelectorAll<HTMLSelectElement>("select")];
-  expect(options()).toHaveLength(8);
+  expect(options()).toHaveLength(7);
   expect(options().every(select => ![...select.options].some(o => o.value === "sub/Ficha.md"))).toBe(true);
   await tab.setControlValue("templatesFolder", "/Plantillas/");
   expect(h.plugin.settings.templatesFolder).toBe("Plantillas");
   expect(options().every(select => [...select.options].some(o => o.value === "sub/Ficha.md"))).toBe(true);
-  await vi.waitFor(() => {
-    for (const selector of [".zl-row-format", 'select[aria-label="Plantilla de visualización"]', ".zl-output-template"]) {
-      const select = view.contentEl.querySelector<HTMLSelectElement>(selector)!;
-      expect(select).not.toBeNull(); expect([...select.options].map(o => o.value)).toContain("sub/Ficha.md");
-    }
-  });
-  const keys = ["defaultRowFormat", "defaultItemRender", "defaultAnnotationRender", "defaultPrintFull", "defaultPrintMeta", "defaultPrintAnnotations", "defaultPrintBibliography", "defaultPrintLink"];
+  expect(options().every(select => [...select.options].find(o => o.value === "sub/Ficha.md")?.text === "Plantillas/sub/Ficha.md")).toBe(true);
+  const originalControls = options();
   for (const [i, select] of options().entries()) {
     select.value = "sub/Ficha.md"; select.dispatchEvent(new window.Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(tab.getControlValue(keys[i])).toBe("sub/Ficha.md"));
+    await vi.waitFor(() => expect(h.plugin.settings.templateLists[TEMPLATE_KINDS[i]]).toEqual(["sub/Ficha.md"]));
   }
+  await vi.waitFor(() => expect(settingsRoot.querySelectorAll(".zl-template-entry")).toHaveLength(7));
+  expect([...settingsRoot.querySelectorAll(".zl-template-path")].every(e => e.textContent === "Plantillas/sub/Ficha.md")).toBe(true);
+  expect(options()).toEqual(originalControls);
   const row = view.contentEl.querySelector<HTMLSelectElement>(".zl-row-format")!;
-  row.value = "sub/Ficha.md"; row.dispatchEvent(new window.Event("change", { bubbles: true }));
-  await vi.waitFor(() => expect(h.plugin.settings.viewState.rowFormat).toBe("sub/Ficha.md"));
+  expect([...row.options].map(o => o.value)).not.toContain("sub/Ficha.md");
+  await vi.waitFor(() => {
+    for (const selector of ['select[aria-label="Plantilla de visualización"]', ".zl-output-template"]) {
+      const select = view.contentEl.querySelector<HTMLSelectElement>(selector)!;
+      expect([...select.options].find(o => o.value === "sub/Ficha.md")?.text).toBe("Ficha.md");
+    }
+  });
+  const render = view.contentEl.querySelector<HTMLSelectElement>('.zl-render-template')!;
+  render.value = "sub/Ficha.md"; render.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await vi.waitFor(() => expect(h.plugin.settings.viewState.renderItemTemplate).toBe("sub/Ficha.md"));
+  const remove = settingsRoot.querySelector<HTMLButtonElement>('[data-template-kind="item"] .zl-template-entry button')!;
+  remove.click();
+  await vi.waitFor(() => expect(h.plugin.settings.templateLists.item).toEqual([]));
+  await vi.waitFor(() => expect(render.value).toBe(""));
+  expect([...render.options].map(o => o.value)).toEqual([""]);
   await tab.setControlValue("templatesFolder", "NoExiste");
   expect(options().every(select => ![...select.options].some(o => o.value === "sub/Ficha.md"))).toBe(true);
   cleanup.forEach(fn => fn()); settingsRoot.remove();
@@ -257,23 +270,23 @@ it("conserva el campo de carpeta y su foco mientras actualiza las plantillas", a
   container.remove();
 });
 
-it("cambiar carpeta adopta también los includes de un formato de fila con igual nombre y fuente", async () => {
+it("cambiar carpeta adopta los includes de una plantilla de visualización con igual nombre y fuente", async () => {
   const h = pluginHarness(), files = new Map<string, TFile | TFolder>(), contents = new Map<string, string>();
   for (const name of ["A", "B"]) {
-    const children = ["fila.njk", "detalle.njk"].map(base => {
+    const children = ["ficha.njk", "detalle.njk"].map(base => {
       const path = `${name}/${base}`, file = Object.assign(Object.create(TFile.prototype), { path, extension: "njk" });
-      files.set(path, file); contents.set(path, base === "fila.njk" ? '{% include "detalle.njk" %}' : name); return file;
+      files.set(path, file); contents.set(path, base === "ficha.njk" ? '{% include "detalle.njk" %}' : name); return file;
     });
     files.set(name, Object.assign(Object.create(TFolder.prototype), { path: name, children }));
   }
   h.app.vault.getAbstractFileByPath = path => files.get(path) ?? null;
   h.app.vault.cachedRead = async file => contents.get(file.path)!;
-  h.plugin.settings.templatesFolder = "A"; h.plugin.settings.defaultRowFormat = "fila.njk";
+  h.plugin.settings.templatesFolder = "A"; h.plugin.settings.templateLists.item = ["ficha.njk"]; h.plugin.settings.viewState.renderItemTemplate = "ficha.njk";
   const view = await mount(h); h.app.workspace.getLeavesOfType = () => [{ view }] as never;
-  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-item-label")?.textContent).toBe("A"));
-  view.contentEl.querySelector<HTMLButtonElement>(".zl-selected-button")!.click();
+  view.contentEl.querySelector<HTMLElement>(".zl-item-label")!.click();
+  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-card-body")?.textContent).toBe("A"));
   await new ZoteroLibrarySettingTab(h.app, h.plugin).setControlValue("templatesFolder", "B");
-  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-item-label")?.textContent).toBe("B"));
+  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-card-body")?.textContent).toBe("B"));
 });
 
 it("actualizar plantillas en varias vistas conserva el último estado guardado por el usuario", async () => {
@@ -291,4 +304,30 @@ it("actualizar plantillas en varias vistas conserva el último estado guardado p
   await new ZoteroLibrarySettingTab(h.app, h.plugin).setControlValue("templatesFolder", "Plantillas");
   await vi.advanceTimersByTimeAsync(800);
   expect(h.plugin.settings.viewState.searchText).toBe("Reciente");
+});
+
+
+it("los ajustes generales ofrecen siete listas de plantillas y ningún formato de fila", () => {
+  const h = pluginHarness(), tab = new ZoteroLibrarySettingTab(h.app, h.plugin);
+  const names = tab.getSettingDefinitions().flatMap(group => "items" in group ? (group.items ?? []).map(def => "name" in def ? def.name : "") : []);
+  expect(names).not.toContain("Formato de fila");
+});
+
+
+it("Por defecto usa las plantillas incluidas aunque haya personalizadas habilitadas", async () => {
+  const h = pluginHarness();
+  const file = Object.assign(Object.create(TFile.prototype), { path: "Plantillas/propia.md", extension: "md" });
+  const folder = Object.assign(Object.create(TFolder.prototype), { path: "Plantillas", children: [file] });
+  h.app.vault.getAbstractFileByPath = path => path === folder.path ? folder : path === file.path ? file : null;
+  h.app.vault.cachedRead = async () => "PERSONALIZADA";
+  h.plugin.settings.templatesFolder = "Plantillas"; h.plugin.settings.templateLists.item = ["propia.md"]; h.plugin.settings.templateLists.meta = ["propia.md"];
+  h.plugin.settings.copyImagesOnOutput = false; h.plugin.settings.openNewNote = false;
+  const view = await mount(h); view.contentEl.querySelector<HTMLElement>(".zl-item-label")!.click();
+  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-card-body")?.textContent).toContain("ITEMAAA1"));
+  expect(view.contentEl.querySelector(".zl-card-body")?.textContent).not.toContain("PERSONALIZADA");
+  const index = h.plugin.getIndex()!, d = derive(index, { ...defaultViewState(), selectedItems: ["ITEMAAA1"] });
+  await h.plugin.runOutput("note", { kind: "meta", template: "", style: "" }, { type: "all" }, d);
+  expect(h.notes[0].text).toContain("ITEMAAA1"); expect(h.notes[0].text).not.toContain("PERSONALIZADA");
+  await h.plugin.runOutput("note", { kind: "meta", template: "propia.md", style: "" }, { type: "all" }, d);
+  expect(h.notes[1].text).toBe("PERSONALIZADA");
 });

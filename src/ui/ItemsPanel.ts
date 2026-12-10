@@ -6,7 +6,7 @@ import type { ItemGroupKey, ItemSortKey } from "../filter/sortGroup";
 import { collator } from "../filter/text";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import type { ZoteroCollection, ZoteroItem } from "../model/types";
-import { BUILTIN_PREFIX, ROW_FORMATS } from "../template/rowFormats";
+import { BUILTIN_PREFIX, DEFAULT_ROW_FORMAT_ID, ROW_FORMATS } from "../template/rowFormats";
 import { Floating, helpButton, helpRow } from "./floating";
 import { SELECTED_SECTION, buildListRows, type ListRow } from "./listRows";
 import { ITEM_GROUPS, ITEM_SORTS } from "./options";
@@ -22,8 +22,6 @@ export interface PanelHost {
 }
 
 export interface ItemsHost extends PanelHost {
-  /** Rutas de las plantillas de la carpeta configurada (para elegir el formato de fila) */
-  templateNames(): string[];
   /** Texto de una fila de la lista según el formato de fila elegido */
   rowLabel(item: ZoteroItem): string;
   /** Clic derecho sobre un ítem de la lista (menú de abrir y encontrar) */
@@ -243,22 +241,13 @@ export class ItemsPanel {
     this.lastAvailableKey = key;
   }
 
-  /** Opciones del selector de formato de fila: incluidos + plantillas de la carpeta. */
+  /** Los formatos de fila se eligen únicamente aquí y son siempre los incluidos. */
   private syncRowFormats(chosen: string): void {
-    const names = this.host.templateNames();
-    const signature = `${names.join("|")}#${chosen}`;
-    if (signature !== this.rowFormatSignature) {
-      this.rowFormatSignature = signature;
-      this.rowFormatSel.empty();
-      this.rowFormatSel.createEl("option", { text: "Por defecto", value: "", attr: { title: "El formato elegido en los ajustes; si no hay ninguno, Autor (Año) — Título" } });
-      for (const f of ROW_FORMATS) this.rowFormatSel.createEl("option", { text: f.label, value: BUILTIN_PREFIX + f.id });
-      for (const n of names) this.rowFormatSel.createEl("option", { text: `Plantilla: ${n}`, value: n });
-      const known = chosen === "" || chosen.startsWith(BUILTIN_PREFIX) || names.includes(chosen);
-      if (!known) this.rowFormatSel.createEl("option", { text: `${chosen} (no encontrada)`, value: chosen });
+    if (!this.rowFormatSel.options.length) {
+      for (const format of ROW_FORMATS) this.rowFormatSel.createEl("option", { text: format.label, value: BUILTIN_PREFIX + format.id });
     }
-    if (this.rowFormatSel.value !== chosen) this.rowFormatSel.value = chosen;
+    this.rowFormatSel.value = chosen && ROW_FORMATS.some(format => BUILTIN_PREFIX + format.id === chosen) ? chosen : DEFAULT_ROW_FORMAT_ID;
   }
-  private rowFormatSignature = "";
 
   private renderHeaderRow(row: HTMLElement, r: Extract<ListRow, { type: "header" }>): void {
     row.addClass("zl-group-row");

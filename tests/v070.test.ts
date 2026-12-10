@@ -309,21 +309,15 @@ describe("formato de fila", () => {
     expect(render("{{ title }}\n  — {{ publisher }}\n{{ ISBN }}")).toBe("El Capital — Siglo Veintiuno 978-84-323-1592-3");
   });
 
-  it("se resuelve: elegido > ajustes > incluido, y avisa si la plantilla no existe", () => {
-    const templates = new Map([["filas/mia.md", "{{ title }}"]]);
-    expect(resolveRowFormat("", "", templates).name).toBe("builtin:author-year-title");
-    expect(resolveRowFormat("", "builtin:title", templates).name).toBe("builtin:title");
-    expect(resolveRowFormat("builtin:title-year", "builtin:title", templates).name).toBe("builtin:title-year");
-    expect(resolveRowFormat("filas/mia.md", "", templates)).toEqual({ name: "filas/mia.md", source: "{{ title }}" });
-    const missing = resolveRowFormat("filas/borrada.md", "", templates);
-    expect(missing.missing).toBe("filas/borrada.md");
-    expect(missing.name).toBe("builtin:author-year-title");
-    expect(resolveRowFormat("builtin:inexistente", "", templates).missing).toBe("builtin:inexistente");
+  it("solo resuelve formatos incluidos y avisa ante un formato retirado", () => {
+    expect(resolveRowFormat("").name).toBe("builtin:author-year-title");
+    expect(resolveRowFormat("builtin:title").name).toBe("builtin:title");
+    expect(resolveRowFormat("builtin:title-year").name).toBe("builtin:title-year");
+    expect(resolveRowFormat("filas/mia.md")).toEqual({ name: "builtin:author-year-title", source: ROW_FORMATS[0].source, missing: "filas/mia.md" });
+    expect(resolveRowFormat("builtin:inexistente").missing).toBe("builtin:inexistente");
   });
 
-  it("es independiente de las plantillas de ítem: usa su propio ajuste", () => {
-    // el formato de fila no se toma de defaultItemRender: se resuelve solo con rowFormat y defaultRowFormat
-    const templates = new Map([["render/item.md", "ITEM {{ title }}"]]);
-    expect(resolveRowFormat("", "", templates).source).toBe(ROW_FORMATS[0].source);
+  it("el formato vacío usa siempre el primer formato incluido", () => {
+    expect(resolveRowFormat("").source).toBe(ROW_FORMATS[0].source);
   });
 });

@@ -17,9 +17,14 @@ export async function mockObsidian() {
     setPlaceholder() {}
   }
   class Setting {
-    constructor(private readonly containerEl?: HTMLElement) {}
+    readonly settingEl: HTMLElement;
+    readonly controlEl: HTMLElement;
+    constructor(containerEl?: HTMLElement) {
+      this.settingEl = document.createElement("div"); this.settingEl.className = "setting-item";
+      containerEl?.append(this.settingEl); this.controlEl = document.createElement("div"); this.settingEl.append(this.controlEl);
+    }
     addDropdown(callback: (dropdown: unknown) => void) {
-      const selectEl = document.createElement("select"); this.containerEl?.append(selectEl);
+      const selectEl = document.createElement("select"); this.controlEl.append(selectEl);
       const dropdown = {
         selectEl,
         addOption(value: string, label: string) { selectEl.add(new window.Option(label, value)); return this; },
