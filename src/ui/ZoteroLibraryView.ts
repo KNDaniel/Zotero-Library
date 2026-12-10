@@ -411,8 +411,13 @@ export class ZoteroLibraryView extends ItemView {
     this.refresh();
   }
 
+  /** La carpeta y los valores por defecto pueden cambiar con la vista abierta. */
+  refreshTemplates(): void {
+    this.refresh(false);
+  }
+
   /** Recalcula todo a partir del estado y actualiza los tres paneles. */
-  private refresh(): void {
+  private refresh(saveState = true): void {
     if (!this.index || !this.items || !this.tags || !this.results) return;
     const r0 = Date.now();
     const d0 = performance.now();
@@ -429,7 +434,7 @@ export class ZoteroLibraryView extends ItemView {
     this.items.update(d);
     this.tags.update(d);
     this.scheduleResults(d);
-    this.scheduleSave();
+    if (saveState) this.scheduleSave();
     const took = Date.now() - r0;
     if (took > 300 || this.refreshes++ < 2) trace.log(`vista: refresh en ${took} ms, de ellos derive ${this.lastDeriveMs.toFixed(0)} ms (${d.available.length} disponibles, ${d.selectedItems.length} seleccionados, orden ${this.state.mode === "item" ? this.state.itemSort.key : this.state.annotationSort.key}, agrupación ${this.state.mode === "item" ? this.state.itemGroup : this.state.annotationGroup})`);
   }
@@ -481,9 +486,10 @@ export class ZoteroLibraryView extends ItemView {
       this.rowError = `missing:${r.missing}`;
       new Notice(`No encuentro el formato de fila «${r.missing}»: se usa «Autor (Año) — Título».`, 6000);
     }
+    const engineChanged = this.rowEngine !== engine;
     this.rowEngine = engine;
     this.rowOpts = opts;
-    if (r.source === this.rowSource && r.name === this.rowName) return;
+    if (!engineChanged && r.source === this.rowSource && r.name === this.rowName) return;
     this.rowSource = r.source;
     this.rowName = r.name;
     this.rowCache.clear();

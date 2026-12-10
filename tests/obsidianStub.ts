@@ -17,14 +17,31 @@ export async function mockObsidian() {
     setPlaceholder() {}
   }
   class Setting {
+    constructor(private readonly containerEl?: HTMLElement) {}
+    addDropdown(callback: (dropdown: unknown) => void) {
+      const selectEl = document.createElement("select"); this.containerEl?.append(selectEl);
+      const dropdown = {
+        selectEl,
+        addOption(value: string, label: string) { selectEl.add(new window.Option(label, value)); return this; },
+        addOptions(options: Record<string, string>) { for (const [value, label] of Object.entries(options)) this.addOption(value, label); return this; },
+        setValue(value: string) { selectEl.value = value; return this; },
+        onChange(callback: (value: string) => void) { selectEl.addEventListener("change", () => callback(selectEl.value)); return this; },
+      };
+      callback(dropdown); return this;
+    }
     setName() { return this; } setDesc() { return this; }
-    addText() { return this; } addDropdown() { return this; } addToggle() { return this; } addButton() { return this; }
+    addText() { return this; } addToggle() { return this; } addButton() { return this; }
   }
   return {
     moment, Modal, FuzzySuggestModal: Modal, Setting,
     TFile: class { constructor(public path: string) {} }, TFolder: class {},
     AbstractInputSuggest: class {},
-    PluginSettingTab: class { refreshDomState() {} },
+    PluginSettingTab: class {
+      settingItems: unknown[] = [];
+      getSettingDefinitions(): unknown[] { return []; }
+      update() { this.settingItems = this.getSettingDefinitions(); }
+      refreshDomState() {}
+    },
     Plugin: class {
       constructor(public app: unknown, public manifest: unknown) {}
       async loadData() { return {}; } async saveData() {}

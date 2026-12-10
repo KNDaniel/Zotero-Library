@@ -37,11 +37,13 @@ Comprobación del 9 de diciembre de 2026 en Windows, Node.js 26.13.1 y pnpm 12.1
 | Ámbito | Evidencia y estado |
 | --- | --- |
 | Instalación de dependencias | Lockfile congelado correcto; sin cambios de dependencias |
-| Tipos y regresiones | `pnpm run check` correcto: 564 pruebas en 36 archivos; identidades, descargas parciales, salidas canceladas, campos traducidos, recuperación, renders y menú seleccionados |
+| Tipos y regresiones | `pnpm run check` correcto: 570 pruebas en 36 archivos; identidades, descargas parciales, salidas canceladas, campos traducidos, recuperación, renders, orden de campos, menú seleccionados y selección de plantillas |
 | Bundle y candidato | Dos builds con igual SHA-256; cinco smoke correctos; prepare/verify correctos; solo tres archivos instalables |
 | Contratos conservados | Nota dorada byte por byte; tipos estrictos; ciclo de vida de vistas y concurrencia PNG cubiertos por la suite |
 | Menú contextual y rutas relativas | Reproducción sintética: `attachments:book.pdf` no se resuelve y «Encontrar local» queda desactivado. Soporte de carpeta base fuera del alcance; limitación en changelog y guía |
 | Instalación y recarga en Obsidian | Candidato cargado en Obsidian 1.15.1 para Windows con perfil aislado, sin errores capturados. Ajustes heredados de servidor descartados; vista de biblioteca cerrada y caché desactivada |
+| Geometría del menú Seleccionados | 24 casos correctos en Chromium aislado con el panel real, CSS y 200 ítems sintéticos: anchos 260/420, alturas máximas 180/360, inicio/mitad/final. Buscador y botón visibles; solo se desplaza la lista. Esta prueba no certifica temas ni integración en Obsidian |
+| Controles de plantillas | Regresiones jsdom: ocho selectores generales, carpeta anidada, foco/cursor, selectores de vista abierta, includes entre carpetas y estado guardado con dos vistas. Pendiente repetir la interacción con el bundle actual en Obsidian; la CLI disponible apunta a otra instancia y no se usó su bóveda |
 | Interfaz real | Ajustes renderizados: URL oficial fija visible, sin campos de URL ni permiso remoto. Repetir antes de publicar los recorridos completos de biblioteca, ancho reducido, condiciones largas, teclado y temas usando fixtures en el puerto oficial con Zotero cerrado |
 | Conexión real con Zotero | «Probar conexión» y sondeo desde la fuente de producción correctos; el transporte definitivo Node HTTP fue comprobado con Zotero real y no sigue redirecciones contra `http://localhost:23119/api/`, API v3. Sin cargar índice, abrir vista de biblioteca ni crear caché real en la bóveda sintética |
 | Datos y salidas | Cinco smoke del bundle y regresiones con fixtures correctos: separación por biblioteca, recuperación, búsquedas, salidas, no sobrescritura y flotantes. No equivalen a repetir esos recorridos completos en la instalación real de este candidato |

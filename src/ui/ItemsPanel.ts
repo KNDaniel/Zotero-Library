@@ -153,11 +153,11 @@ export class ItemsPanel {
     this.selectedButton = this.el.createEl("button", { cls: "zl-coll-btn zl-selected-button", text: "Seleccionados (0) ▾", attr: { type: "button", title: "Revisa y quita ítems de la selección, incluidos los que quedan fuera de la búsqueda" } });
     const menu = this.el.createDiv({ cls: "zl-selected-menu" });
     const selectedSearch = menu.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar entre seleccionados…", attr: { "aria-label": "Buscar entre seleccionados" } });
-    this.selectedBody = menu.createDiv();
+    this.selectedBody = menu.createDiv({ cls: "zl-selected-list", attr: { tabindex: "0", "aria-label": "Ítems seleccionados" } });
     this.selectedSearch = selectedSearch;
     selectedSearch.addEventListener("input", () => this.drawSelected());
     actionButton(menu, "Quitar toda la selección", () => this.host.patch({ selectedItems: [] }));
-    this.selectedFloat = new Floating(this.selectedButton, menu, { maxHeight: 360, fixedWidth: this.el.clientWidth || 420 });
+    this.selectedFloat = new Floating(this.selectedButton, menu, { cls: "zl-float-selected", maxHeight: 360, fixedWidth: this.el.clientWidth || 420 });
     this.selectedButton.addEventListener("click", () => { this.drawSelected(); this.selectedFloat.toggle(); });
 
     // --- Lista ---
@@ -168,7 +168,7 @@ export class ItemsPanel {
   }
 
   private drawSelected(): void {
-    const scroll = this.selectedFloat.el.scrollTop;
+    const scroll = this.selectedBody.scrollTop;
     this.selectedBody.empty();
     const query = this.selectedSearch.value.toLocaleLowerCase();
     const d = this.lastDerived;
@@ -181,7 +181,7 @@ export class ItemsPanel {
       row.addEventListener("dblclick", () => this.host.patch({ selectedItems: this.host.state().selectedItems.filter((k) => k !== item.key) }));
     }
     if (!this.selectedBody.childElementCount) this.selectedBody.createDiv({ cls: "zl-empty", text: "No hay ítems seleccionados que coincidan" });
-    this.selectedFloat.el.scrollTop = scroll;
+    this.selectedBody.scrollTop = scroll;
   }
 
   /** Vuelve a dibujar las filas visibles (p. ej. cuando cambia la plantilla del formato de fila). */
@@ -377,7 +377,8 @@ export class ItemsPanel {
       }
       const counts = new Map<string, number>();
       for (const option of byId.values()) counts.set(option.label, (counts.get(option.label) ?? 0) + 1);
-      this.fieldNames = [...byId.values()].map(option => ({ ...option, label: counts.get(option.label)! > 1 ? `${option.label} (${option.id})` : option.label }));
+      this.fieldNames = [...byId.values()].map(option => ({ ...option, label: counts.get(option.label)! > 1 ? `${option.label} (${option.id})` : option.label }))
+        .sort((a, b) => collator.compare(a.label, b.label));
       this.fieldIndex = index;
     }
     const typed = input.value.trim().toLocaleLowerCase("es");

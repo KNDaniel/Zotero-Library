@@ -163,7 +163,7 @@ Las tareas 1, 2 y 3 comparten contratos y se ejecutan en ese orden. Después se 
 - [x] Cerrar los defectos corregidos en las especificaciones y el plan, elegir versión, sincronizar metadatos y redactar el changelog de esa versión. Commit: `chore: preparar el candidato de estabilización`.
 - [ ] Con autorización para publicar, comprobar CI remoto, acceso al código, revisión comunitaria y atestaciones disponibles. Publicar únicamente los artefactos verificados y comparar sus hashes. La existencia del candidato local no cierra esta puerta.
 
-La preparación automatizada local de 0.9.13 y la comprobación de ajustes y conexión en Obsidian 1.15.1 para Windows están verificadas. Los recorridos completos con fixtures de la API fija permanecen como puerta de publicación en la matriz vigente. La revisión independiente añadió diez correcciones de integridad y concurrencia, todas con regresiones aprobadas; la suite vigente tiene 564 pruebas. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La cobertura real, los detalles menores aplazados y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
+La preparación automatizada local de 0.9.13 y la comprobación de ajustes y conexión en Obsidian 1.15.1 para Windows están verificadas. Los recorridos completos con fixtures de la API fija permanecen como puerta de publicación en la matriz vigente. La revisión independiente añadió diez correcciones de integridad y concurrencia, todas con regresiones aprobadas; la suite vigente tiene 570 pruebas. La reproducción separada de rutas relativas es sintética; no equivale a una comprobación del shell en Obsidian. La cobertura real, los detalles menores aplazados y las puertas pendientes se mantienen en [la lista de publicación](../../lista-release.md).
 
 ## Criterio de cierre
 
@@ -185,3 +185,15 @@ Solicitud expresa del usuario: el punto de conexión del producto queda fijo en 
 La reproducción de `localhost` con Zotero cerrado mostró además un `AggregateError` de Node sin mensaje. `src/nodeHttp.ts` conserva su código en el texto del error para que el diagnóstico identifique la conexión rechazada; la regresión usa un puerto local cerrado.
 
 La revisión confirmó que `requestUrl` de escritorio sigue redirecciones automáticamente. La fábrica y el diagnóstico usan exclusivamente Node HTTP, que devuelve 3xx sin seguirlos; una regresión de fábrica y un servidor sintético con 302 protegen este límite. Los cinco smoke inyectan también ese transporte para no consultar Zotero real.
+
+## Tarea 10 Corregir controles de ítems y plantillas
+
+Solicitud expresa: ejecutar las tres mejoras de interfaz sin alterar filtros, selección ni el motor de plantillas.
+
+**Archivos:** `ItemsPanel.ts`, `styles.css`, `SettingTab.ts`, `main.ts`, `ZoteroLibraryView.ts`; regresiones de paneles e integración y documentación vigente.
+
+- [x] Añadir regresiones y observar fallos: sugerencias ordenadas por etiqueta española (incluidos campos personalizados y etiquetas homónimas); lista de seleccionados con desplazamiento independiente y conservación de búsqueda/foco/scroll; cambiar carpeta actualiza los ocho selectores generales y los de una vista ya abierta, conservando la selección de una plantilla personalizada.
+- [x] Ordenar las sugerencias después de desambiguarlas. Hacer que solo el cuerpo de seleccionados se desplace, con buscador y acción fuera de él. Al guardar la carpeta, renovar las opciones de los selectores de ajustes sin reemplazar los campos de edición y notificar a las vistas abiertas para actualizar sus selectores sin recargar Zotero.
+- [x] Ejecutar pruebas focalizadas, `pnpm run check`, build y cinco smoke. Verificar la geometría del flotante y los ajustes en un entorno sintético, sin usar datos bibliográficos personales. Actualizar especificaciones/changelog, revisar el cambio y preparar el candidato local 0.9.13. No publicar ni integrar.
+
+La tarea 10 añade seis regresiones (570 pruebas totales). La revisión independiente encontró y se corrigieron dos regresiones del cambio de carpeta: includes de fila obsoletos y guardado del estado de una vista secundaria. Ambas fallaron antes de la corrección. Se conserva también el foco del campo de carpeta al renovar las opciones en sus controles existentes. La geometría del panel real con 200 filas pasó 24 casos en Chromium aislado; la interacción de ajustes y vistas pasó en jsdom. La repetición de esta interacción en Obsidian continúa pendiente y está indicada en la matriz vigente.

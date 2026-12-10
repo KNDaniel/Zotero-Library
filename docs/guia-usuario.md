@@ -26,7 +26,7 @@ En vistas estrechas (hasta 900 px), aparecen las pestañas **Ítems**, **Etiquet
 
 El panel permite filtrar por colección, incluir subcolecciones y buscar con texto o condiciones por campos. Las filas muestran el formato elegido; se puede seleccionar más de un ítem. Los ítems ocultos por una búsqueda pueden permanecer seleccionados. **Todos** añade los ítems que pasan el filtro y excluye adjuntos sin contenedor; **Ninguno** vacía toda la selección. El menú contextual permite abrir o localizar el ítem/adjunto en Zotero o en el sistema de archivos.
 
-La búsqueda simple acepta texto y condiciones como `@autor: Marx` o `@año: XIX`. El botón «?» muestra ejemplos de sintaxis, incluidos los operadores como `|`, sin ejemplos pulsables. Los campos estándar muestran etiquetas en español con mayúscula inicial; también se puede buscar por su identificador original. Los campos personalizados mantienen su nombre. Las sugerencias guardan el identificador original; etiquetas repetidas como «Número» distinguen `issue` y `number`.
+La búsqueda simple acepta texto y condiciones como `@autor: Marx` o `@año: XIX`. El botón «?» muestra ejemplos de sintaxis, incluidos los operadores como `|`, sin ejemplos pulsables. Los campos estándar muestran etiquetas en español con mayúscula inicial; también se puede buscar por su identificador original. Los campos personalizados mantienen su nombre. Las sugerencias se ordenan alfabéticamente por su etiqueta visible en español y guardan el identificador original; etiquetas repetidas como «Número» distinguen `issue` y `number`.
 
 ### Etiquetas
 
@@ -42,7 +42,7 @@ El modo **Ítems** renderiza la metadata de los ítems seleccionados. El modo **
 
 ## Plantillas
 
-En **Ajustes → Zotero Library → Plantillas**, define una carpeta del vault; admite `.md`, `.njk` y `.txt`. Puedes compartirla con Zotero Integration. Las plantillas pueden incluir o importar archivos de esa carpeta mediante `{% include "fragmento" %}` o `{% import "macros" as m %}`.
+En **Ajustes → Zotero Library → Plantillas**, define una carpeta del vault; admite `.md`, `.njk` y `.txt`. Se incluyen los archivos de sus subcarpetas. Al cambiar la carpeta, se actualizan los selectores generales y los de las vistas abiertas; puedes elegir una plantilla personalizada inmediatamente. Puedes compartirla con Zotero Integration. Las plantillas pueden incluir o importar archivos de esa carpeta mediante `{% include "fragmento" %}` o `{% import "macros" as m %}`.
 
 El contexto de ítem ofrece campos de Zotero en el nivel superior y variables como `title`, `authors`, `year`, `creators`, `annotations`, `allAnnotations`, `attachments`, `relations`, `item` y `raw`. El contexto de anotación añade `annotation` e `index`; la anotación también está expuesta dentro de `annotations` en plantillas de ítem. El comando **Explorar los datos de un ítem (variables para plantillas)** permite consultar el contexto disponible.
 
@@ -90,7 +90,7 @@ Para informar un problema, adjunta la versión de Obsidian/Zotero, la acción re
 
 «Todos» selecciona los ítems que pasan la búsqueda y conserva la selección previa. Los adjuntos sin contenedor se seleccionan manualmente o desde su propio grupo. «Ninguno» quita también los seleccionados fuera de la búsqueda.
 
-El desplegable «Seleccionados» permite buscar entre los ítems elegidos. Haz doble clic en una fila para retirarla; no hay botón individual «Quitar». La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición. Al sincronizar, el menú abierto actualiza títulos, bajas y contador; conserva su búsqueda, foco y desplazamiento cuando la altura restante lo permite.
+El desplegable «Seleccionados» permite buscar entre los ítems elegidos. El buscador queda siempre visible arriba y «Quitar toda la selección» abajo; el desplazamiento afecta solo a la lista. Haz doble clic en una fila para retirarla; no hay botón individual «Quitar». La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición. Al sincronizar, el menú abierto actualiza títulos, bajas y contador; conserva su búsqueda, foco y desplazamiento cuando la altura restante lo permite.
 
 El selector de visualización de Resultados cambia la plantilla de las tarjetas. Ítems y Anotaciones recuerdan su elección por separado; «por defecto» usa la plantilla de ajustes. Esta elección es independiente de la plantilla de salida para copiar, insertar o crear notas.
 

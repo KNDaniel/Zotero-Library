@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { JSDOM } from "jsdom";
 vi.mock("obsidian", async () => (await import("./obsidianStub")).mockObsidian());
+import { Setting, TFile, TFolder } from "obsidian";
 import { deferred, libraryHttp, pluginHarness, reply } from "./pluginHarness";
 import { item, attachment, annotation } from "./fixtures";
 import { noticeState } from "./obsidianStub";
@@ -195,4 +196,99 @@ it("sincronizar durante apertura no vuelve a montar los paneles al terminar la c
   gate.resolve(Uint8Array.from(bytes).buffer); await view.ready;
   expect(view.contentEl.querySelector(".zl-items")).toBe(panel); expect(menu.isConnected).toBe(true);
   expect(panel.querySelector(".zl-selected-button")?.textContent).toContain("(1)");
+});
+
+
+it("cambiar la carpeta actualiza los selectores generales y los de una vista abierta", async () => {
+  const h = pluginHarness();
+  const file = Object.assign(Object.create(TFile.prototype), { path: "Plantillas/sub/Ficha.md", extension: "md" });
+  const sub = Object.assign(Object.create(TFolder.prototype), { path: "Plantillas/sub", children: [file] });
+  const folder = Object.assign(Object.create(TFolder.prototype), { path: "Plantillas", children: [sub] });
+  h.app.vault.getAbstractFileByPath = path => path === folder.path ? folder : path === file.path ? file : null;
+  h.app.vault.cachedRead = async () => "Ficha: {{ item.title }}";
+  const view = await mount(h);
+  h.app.workspace.getLeavesOfType = () => [{ view }] as never;
+  const tab = new ZoteroLibrarySettingTab(h.app, h.plugin);
+  const settingsRoot = document.body.createDiv();
+  const cleanup: Array<() => void> = [];
+  for (const group of tab.getSettingDefinitions()) {
+    if (!("items" in group)) continue;
+    for (const def of group.items ?? []) {
+      if ("render" in def) {
+        const teardown = def.render?.(new Setting(settingsRoot), {} as never);
+        if (teardown) cleanup.push(teardown);
+      }
+    }
+  }
+  const options = () => [...settingsRoot.querySelectorAll<HTMLSelectElement>("select")];
+  expect(options()).toHaveLength(8);
+  expect(options().every(select => ![...select.options].some(o => o.value === "sub/Ficha.md"))).toBe(true);
+  await tab.setControlValue("templatesFolder", "/Plantillas/");
+  expect(h.plugin.settings.templatesFolder).toBe("Plantillas");
+  expect(options().every(select => [...select.options].some(o => o.value === "sub/Ficha.md"))).toBe(true);
+  await vi.waitFor(() => {
+    for (const selector of [".zl-row-format", 'select[aria-label="Plantilla de visualización"]', ".zl-output-template"]) {
+      const select = view.contentEl.querySelector<HTMLSelectElement>(selector)!;
+      expect(select).not.toBeNull(); expect([...select.options].map(o => o.value)).toContain("sub/Ficha.md");
+    }
+  });
+  const keys = ["defaultRowFormat", "defaultItemRender", "defaultAnnotationRender", "defaultPrintFull", "defaultPrintMeta", "defaultPrintAnnotations", "defaultPrintBibliography", "defaultPrintLink"];
+  for (const [i, select] of options().entries()) {
+    select.value = "sub/Ficha.md"; select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(tab.getControlValue(keys[i])).toBe("sub/Ficha.md"));
+  }
+  const row = view.contentEl.querySelector<HTMLSelectElement>(".zl-row-format")!;
+  row.value = "sub/Ficha.md"; row.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await vi.waitFor(() => expect(h.plugin.settings.viewState.rowFormat).toBe("sub/Ficha.md"));
+  await tab.setControlValue("templatesFolder", "NoExiste");
+  expect(options().every(select => ![...select.options].some(o => o.value === "sub/Ficha.md"))).toBe(true);
+  cleanup.forEach(fn => fn()); settingsRoot.remove();
+});
+
+
+it("conserva el campo de carpeta y su foco mientras actualiza las plantillas", async () => {
+  const h = pluginHarness(), tab = new ZoteroLibrarySettingTab(h.app, h.plugin);
+  const container = document.body.createDiv(), input = container.createEl("input", { value: "Plantillas/sub" });
+  Object.assign(tab, { containerEl: container });
+  vi.spyOn(tab, "update").mockImplementation(() => container.replaceChildren());
+  input.focus(); input.setSelectionRange(10, 10);
+  await tab.setControlValue("templatesFolder", input.value);
+  expect(input.isConnected).toBe(true); expect(document.activeElement).toBe(input); expect(input.selectionStart).toBe(10);
+  container.remove();
+});
+
+it("cambiar carpeta adopta también los includes de un formato de fila con igual nombre y fuente", async () => {
+  const h = pluginHarness(), files = new Map<string, TFile | TFolder>(), contents = new Map<string, string>();
+  for (const name of ["A", "B"]) {
+    const children = ["fila.njk", "detalle.njk"].map(base => {
+      const path = `${name}/${base}`, file = Object.assign(Object.create(TFile.prototype), { path, extension: "njk" });
+      files.set(path, file); contents.set(path, base === "fila.njk" ? '{% include "detalle.njk" %}' : name); return file;
+    });
+    files.set(name, Object.assign(Object.create(TFolder.prototype), { path: name, children }));
+  }
+  h.app.vault.getAbstractFileByPath = path => files.get(path) ?? null;
+  h.app.vault.cachedRead = async file => contents.get(file.path)!;
+  h.plugin.settings.templatesFolder = "A"; h.plugin.settings.defaultRowFormat = "fila.njk";
+  const view = await mount(h); h.app.workspace.getLeavesOfType = () => [{ view }] as never;
+  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-item-label")?.textContent).toBe("A"));
+  view.contentEl.querySelector<HTMLButtonElement>(".zl-selected-button")!.click();
+  await new ZoteroLibrarySettingTab(h.app, h.plugin).setControlValue("templatesFolder", "B");
+  await vi.waitFor(() => expect(view.contentEl.querySelector(".zl-item-label")?.textContent).toBe("B"));
+});
+
+it("actualizar plantillas en varias vistas conserva el último estado guardado por el usuario", async () => {
+  const h = pluginHarness(), first = await mount(h), second = await mount(h);
+  h.app.workspace.getLeavesOfType = () => [{ view: first }, { view: second }] as never;
+  const search = (view: ZoteroLibraryView, value: string) => {
+    const input = view.contentEl.querySelector<HTMLInputElement>(".zl-items input[type=search]")!;
+    input.value = value; input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  };
+  search(second, "Secundaria");
+  await vi.waitFor(() => expect(h.plugin.settings.viewState.searchText).toBe("Secundaria"));
+  search(first, "Reciente");
+  await vi.waitFor(() => expect(h.plugin.settings.viewState.searchText).toBe("Reciente"));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await new ZoteroLibrarySettingTab(h.app, h.plugin).setControlValue("templatesFolder", "Plantillas");
+  await vi.advanceTimersByTimeAsync(800);
+  expect(h.plugin.settings.viewState.searchText).toBe("Reciente");
 });

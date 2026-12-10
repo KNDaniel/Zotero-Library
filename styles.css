@@ -184,6 +184,10 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 
 /* ===== 10. Desplegables flotantes y ayuda «?» ===== */
 .zl-float { position: fixed; z-index: var(--layer-popover, 40); overflow: auto; box-sizing: border-box; padding: var(--zl-gap); background: var(--background-primary); border: 1px solid var(--zl-border); border-radius: var(--radius-m); box-shadow: var(--shadow-s); color: var(--text-normal); font-size: var(--font-ui-small); }
+.zl-float-selected { display: flex; overflow: hidden; }
+.zl-selected-menu { display: flex; flex-direction: column; min-height: 0; min-width: 0; width: 100%; gap: var(--zl-gap-s); }
+.zl-selected-menu > input, .zl-selected-menu > button { flex: 0 0 auto; }
+.zl-selected-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .zl-float-collections .zl-tree { max-height: none; }
 .zl-float-help { max-width: 380px; }
 .zl-help-title { margin-bottom: var(--zl-gap-s); font-weight: var(--font-semibold); }

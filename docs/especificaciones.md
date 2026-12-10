@@ -11,7 +11,7 @@ El producto es un plugin de escritorio para explorar ítems, colecciones, etique
 - Tres paneles coordinados: Ítems, Etiquetas y Resultados. En ancho reducido se usan pestañas.
 - Ítems: filtros por colección, subcolecciones y campos; búsqueda simple y compleja; selección múltiple que puede conservar ítems fuera de la búsqueda.
 - «Todos» añade los ítems que pasan el filtro, conserva la selección previa y excluye adjuntos sin contenedor. «Ninguno» vacía toda la selección.
-- «Seleccionados» abre un menú flotante con búsqueda. Usa la plantilla de fila elegida, centra su título y limita su ancho al disparador/panel; los nombres largos terminan en puntos suspensivos.
+- «Seleccionados» abre un menú flotante con el buscador fijo arriba y «Quitar toda la selección» fijo abajo; solo se desplaza la lista de ítems. Usa la plantilla de fila elegida, centra su título y limita su ancho al disparador/panel; los nombres largos terminan en puntos suspensivos.
 - En ese menú, el doble clic retira un ítem; no hay botón individual «Quitar». Las filas muestran un resaltado sutil al pasar el puntero.
 - Las etiquetas disponibles se muestran dentro del panel. «Etiquetas elegidas» abre únicamente los chips seleccionados; su título está centrado y su flotante toma el ancho del disparador.
 - Los chips tienen fondo transparente, borde de color y texto con el color normal del tema. No muestran una X; un clic en el chip quita la etiqueta.
@@ -53,7 +53,7 @@ Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas priv
 - Las adopciones de carga, caché y sincronización se coordinan dentro de la misma generación: una continuación tardía no sustituye un snapshot ya adoptado. El borrado de caché espera los guardados solicitados antes de él.
 - El último snapshot completo conserva su versión y fecha de éxito si fallan tanto el incremental como la recarga. La procedencia de anotaciones sobrevive al índice y a la caché. Las vías `itemType-filter`, `children`, `none` y `unknown` usan recarga completa cuando sube la versión; `unknown` identifica metadata ausente.
 - El incremental exige una versión conocida que avance. Ante versión desconocida o retroceso del servidor se descarga todo. Se validan claves únicas y versiones de páginas; sin total se avanza por el tamaño real hasta una página vacía. Para inferir bajas por `format=keys`, ambos inventarios deben declarar un total válido y coincidente; un `/deleted` sin los arrays esperados no prueba ausencia de bajas.
-- Las sugerencias tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
+- Las sugerencias se ordenan alfabéticamente por su etiqueta visible en español. Tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
 - Cada petición de resultados captura estado, índice y revisión antes de esperar al motor. Una petición nueva, la invalidación o el cierre impiden pintar resultados o errores antiguos. Los lotes, observadores y guardados en caché del panel se invalidan desde que se solicita una revisión nueva.
 - El menú de seleccionados abierto usa el mismo estado derivado que su contador; actualiza títulos y bajas sin reemplazar el flotante ni su input. En modo O, el contador de etiqueta es el total propio, no el de la unión.
 
@@ -74,3 +74,7 @@ Verificación local del 9 de diciembre de 2026, en Windows con Node.js 26.13.1 y
 | Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |
 
 La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La comprobación real cubre los ajustes y la conexión en Windows, sin certificar macOS/Linux ni accesibilidad exhaustiva. «Encontrar local» conserva la limitación documentada de rutas relativas.
+
+## Selección de plantillas
+
+Cambiar la carpeta de plantillas actualiza los ocho selectores generales y los selectores de las vistas abiertas, sin recargar Zotero ni sobrescribir el estado guardado por otra vista. Se enumeran archivos `.md`, `.njk` y `.txt`, incluidas subcarpetas. Los controles generales conservan sus nodos al renovar opciones para no interrumpir la escritura de la carpeta. Los formatos de fila adoptan el motor y los includes de la nueva carpeta aunque la plantilla principal conserve nombre y contenido.

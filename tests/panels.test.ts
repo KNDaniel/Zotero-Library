@@ -1429,7 +1429,7 @@ describe("seleccionados coherentes durante una sincronización", () => {
     const original = make(); const h = harness(original, { selectedItems: [...original.items.keys()] });
     await expandSelected(h);
     const menu = selectedMenu(), floating = menu.closest<HTMLElement>(".zl-float")!, input = menu.querySelector<HTMLInputElement>("input")!;
-    input.focus(); type(input, "Libro"); floating.scrollTop = 80;
+    input.focus(); type(input, "Libro"); const list = menu.querySelector<HTMLElement>(".zl-selected-list")!; list.scrollTop = 80;
     await h.replaceIndex(make(true));
     const labels = [...menu.querySelectorAll(".zl-selected-item-label")].map(e => e.textContent);
     expect(labels).toHaveLength(29);
@@ -1437,7 +1437,7 @@ describe("seleccionados coherentes durante una sincronización", () => {
     expect(labels.some(label => label?.includes("Libro 01 revisado"))).toBe(true);
     expect(h.root.querySelector(".zl-selected-button")?.textContent).toContain("(29)");
     expect(input.value).toBe("Libro"); expect(document.activeElement).toBe(input);
-    expect(floating.classList.contains("is-hidden")).toBe(false); expect(floating.scrollTop).toBe(80);
+    expect(floating.classList.contains("is-hidden")).toBe(false); expect(list.scrollTop).toBe(80);
   });
   it("vacía el menú abierto cuando desaparece el último seleccionado", async () => {
     const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"] }); await expandSelected(h);
@@ -1468,4 +1468,33 @@ it("la ayuda O describe el total de la etiqueta, no la unión de resultados", as
   expect(count.title).toMatch(/con esta etiqueta/);
   click(row); await h.settle();
   expect(h.root.querySelectorAll(".zl-card")).toHaveLength(5);
+});
+
+
+it("ordena alfabéticamente las sugerencias por su etiqueta visible en español", async () => {
+  const index = LibraryIndex.fromRaw({ entities: [item("SORTFLD1", { issue: "1", number: "2", ZetaPersonal: "z", AbacoPersonal: "a" })], collections: [], total: 1, truncated: false, libraryVersion: 1 });
+  const h = harness(index, { searchMode: "complex", complexConditions: [{ field: "*", op: "contains", value: "", negate: false }] });
+  await h.settle();
+  const field = h.root.querySelector<HTMLInputElement>(".zl-cond-field")!;
+  type(field, "");
+  const labels = [...document.querySelectorAll(".zl-float-suggest")].pop()!.querySelectorAll(".zl-suggest-item");
+  const actual = [...labels].map(e => e.textContent!);
+  expect(actual).toContain("AbacoPersonal");
+  expect(actual).toContain("Número (issue)"); expect(actual).toContain("Número (number)");
+  expect(actual).toEqual([...actual].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base", numeric: true })));
+});
+
+it("desplaza solo la lista de seleccionados y conserva su posición al actualizar", async () => {
+  const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1", "FENOMEN1", "SINANOT1"] });
+  await expandSelected(h);
+  const menu = selectedMenu();
+  const list = menu.querySelector<HTMLElement>(".zl-selected-list")!;
+  expect(list).not.toBeNull();
+  const input = menu.querySelector<HTMLInputElement>("input")!;
+  const clear = [...menu.querySelectorAll("button")].find(e => e.textContent === "Quitar toda la selección")!;
+  expect(list.contains(input)).toBe(false); expect(list.contains(clear)).toBe(false);
+  input.focus(); list.scrollTop = 70;
+  h.items.redrawRows();
+  expect(list.scrollTop).toBe(70); expect(document.activeElement).toBe(input);
+  click(clear); await h.settle(); expect(h.state.selectedItems).toEqual([]);
 });

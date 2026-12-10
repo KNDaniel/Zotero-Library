@@ -538,6 +538,13 @@ export default class ZoteroLibraryPlugin extends Plugin {
     }
   }
 
+  /** Actualiza las vistas abiertas sin volver a pedir la biblioteca a Zotero. */
+  refreshTemplateSettings(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof ZoteroLibraryView) leaf.view.refreshTemplates();
+    }
+  }
+
   /** Rutas relativas de las plantillas de la carpeta configurada. */
   templatePaths(): string[] {
     const folder = this.settings.templatesFolder;
