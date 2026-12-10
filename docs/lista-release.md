@@ -10,6 +10,8 @@ El candidato contiene solo `main.js`, `manifest.json` y `styles.css`. El código
 
 El tag debe ser exactamente la versión estable `x.y.z` de `package.json` y `manifest.json`, sin prefijo `v`. Obsidian obtiene los tres adjuntos individuales del release que coincide con ese tag. Los archivos de Actions son candidatos de revisión; el workflow no crea releases automáticamente.
 
+Las prioridades y criterios para continuar están en [la guía de continuidad](github.md#prioridades-para-continuar).
+
 ## Puertas antes de publicar
 
 - [ ] Resolver los pendientes de [las especificaciones](especificaciones.md) que afecten a la versión.
@@ -51,4 +53,4 @@ Comprobación del 10 de diciembre de 2026 en Windows, Node.js 26.13.1 y pnpm 12.
 | Windows, macOS y Linux en GitHub | Pendiente de subir la rama y comprobar CI remoto; Node en Windows y jsdom no certifican los demás sistemas |
 | Publicación y comunidad | Pendiente: revisión comunitaria, acceso al código, adjuntos y atestaciones disponibles. Sin push, tag ni release |
 
-Para ampliar o repetir la validación real, abre únicamente una bóveda sintética y sigue el ciclo de recarga, errores, DOM y captura de [la guía de desarrollo](desarrollo.md). Las revisiones independientes se cerraron tras corregir los hallazgos importantes con regresiones que fallaron antes de corregirse y pasan ahora. Quedan aplazados cinco detalles menores: etiqueta homónima al reconstruir una condición, aviso de errores en algunos comandos con biblioteca inválida, comentario interno del contador O y respuesta 404 del mock funcional en su raíz `/api/` (el recurso de biblioteca funciona; no afecta a Zotero real), y texto de lista vacía de enlaces («Solo la plantilla incluida» pese a conservar cinco formatos incluidos). No reutilices una bóveda o caché personal.
+Para ampliar o repetir la validación real, abre únicamente una bóveda sintética y sigue el ciclo de recarga, errores, DOM y captura de [la guía de desarrollo](desarrollo.md). Las revisiones independientes se cerraron tras corregir los hallazgos importantes con regresiones que fallaron antes de corregirse y pasan ahora. Quedan aplazados cuatro detalles menores: etiqueta homónima al reconstruir una condición, aviso de errores en algunos comandos con biblioteca inválida, comentario interno del contador O y respuesta 404 del mock funcional en su raíz `/api/` (el recurso de biblioteca funciona; no afecta a Zotero real). No reutilices una bóveda o caché personal.

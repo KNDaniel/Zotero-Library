@@ -26,7 +26,7 @@ export class ZoteroLibrarySettingTab extends PluginSettingTab {
     for (const path of remaining) dropdown.addOption(path, templateVaultPath(this.plugin.settings.templatesFolder, path));
     dropdown.setValue(""); dropdown.selectEl.disabled = remaining.length === 0;
     list.empty();
-    if (!selected.length) list.createDiv({ cls: "zl-empty", text: "Solo la plantilla incluida." });
+    if (!selected.length) list.createDiv({ cls: "zl-empty", text: "Sin plantillas personalizadas." });
     for (const path of selected) {
       const fullPath = templateVaultPath(this.plugin.settings.templatesFolder, path);
       const row = list.createDiv({ cls: "zl-template-entry" });

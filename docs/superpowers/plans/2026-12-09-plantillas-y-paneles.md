@@ -49,4 +49,4 @@ La revisión independiente cerró cuatro defectos importantes con regresiones ob
 
 El 10 de diciembre se repitieron cuatro casos en Chromium aislado con CSS de Obsidian, anchos 280/760 y temas claro/oscuro. Se verificaron ancho, puntos suspensivos, recorrido al último de 1000 ítems, cierre, foco, clic y escritura en el buscador y la posición del selector de visualización. Esta evidencia no certifica integración nativa en Obsidian.
 
-Se aplaza un detalle menor de texto: la lista vacía de enlaces muestra «Solo la plantilla incluida», aunque conserva cinco formatos incluidos. La funcionalidad de estos cinco formatos está verificada y no queda bloqueada por ese mensaje.
+Las listas vacías muestran «Sin plantillas personalizadas». Los cinco formatos incluidos de enlaces siguen disponibles; la ausencia de personalizadas no se confunde con una única opción incluida.

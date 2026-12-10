@@ -124,7 +124,11 @@ click(btn("Nueva nota")); await sleep(500);
 const created = [...files.keys()].filter((k) => k.startsWith("Zotero Library/Salidas/"));
 check("«Nueva nota» crea el archivo en la carpeta configurada", created.length === 1 && /^Zotero Library\/Salidas\/Zotero Library \d{4}-\d\d-\d\d \d{4}\.md$/.test(created[0]), created[0]);
 check("la nota nueva contiene la nota y se abre", files.get(created[0]).content === note && opened.length === 1 && folders.has("Zotero Library/Salidas"));
+// Repetir el mismo nombre explícito: el reloj puede cambiar de minuto entre ambas acciones.
+const savedNoteName = s.p.settings.noteNameItem;
+s.p.settings.noteNameItem = created[0].split("/").pop().replace(/\.md$/, "");
 click(btn("Nueva nota")); await sleep(500);
+s.p.settings.noteNameItem = savedNoteName;
 const created2 = [...files.keys()].filter((k) => k.startsWith("Zotero Library/Salidas/"));
 check("una segunda nota con el mismo nombre no pisa la primera y añade la clave de Zotero", created2.length === 2 && created2.some((k) => / [A-Z0-9]{8}\.md$/.test(k)), created2.map((k) => k.split("/").pop()).join(" | "));
 
