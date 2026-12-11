@@ -38,7 +38,7 @@ En modo **O**, el número junto a cada etiqueta es su total propio de anotacione
 
 ### Resultados
 
-El modo **Ítems** renderiza la metadata de los ítems seleccionados. El modo **Anotaciones** renderiza las anotaciones que sobreviven a los filtros de etiqueta. Se puede cambiar orden, dirección y agrupación. El selector de plantilla de visualización está al final de esa misma fila, a la derecha. La lista de anotaciones carga por lotes; **Mostrar más** incorpora más tarjetas.
+El modo **Ítems** renderiza la metadata de los ítems seleccionados. El modo **Anotaciones** renderiza las anotaciones que sobreviven a los filtros de etiqueta. Se puede cambiar orden, dirección y agrupación. El selector de plantilla de visualización está al final de esa misma fila, a la derecha. La lista de anotaciones carga por lotes; **Mostrar más** incorpora más tarjetas. Al filtrar u ordenar, el panel conserva la tarjeta que estabas leyendo si sigue en los resultados. Cuando queda lejos del principio, **Mostrar anteriores** permite recorrer las páginas previas.
 
 ## Plantillas
 

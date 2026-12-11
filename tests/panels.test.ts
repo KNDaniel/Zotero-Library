@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { LibraryIndex } from "../src/index/LibraryIndex";
 import type { OutputRequest, OutputScope } from "../src/output/build";
 import type { OutputAction } from "../src/output/OutputService";
@@ -405,7 +405,7 @@ describe("panel de resultados", () => {
     expect(text(more)).toBe(`Mostrar más (${72 - CHUNK} restantes)`);
     click(more);
     await h.settle();
-    await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(() => expect(h.root.querySelectorAll(".zl-more")).toHaveLength(1));
     expect(h.results.renderedCards).toBe(CHUNK * 2);
     expect(h.root.querySelectorAll(".zl-more")).toHaveLength(1);
   });
@@ -931,6 +931,81 @@ describe("caché de tarjetas de anotación dibujadas", () => {
     };
     return { renderer, calls };
   };
+
+  it("conserva el nodo y el plegado de una aparición al filtrar por su etiqueta", async () => {
+    const { renderer } = countingRenderer("estable");
+    const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"], mode: "annotation", annotationGroup: "tag" }, renderer);
+    await h.settle();
+    const group = h.root.querySelector<HTMLElement>(".zl-group-wrap")!;
+    const card = group.querySelector(".zl-card")!;
+    click(group.querySelector(".zl-group")!);
+    h.host.patch({ selectedTags: ["mercancía"] });
+    await h.settle();
+    expect(h.root.querySelector(".zl-group-wrap")).toBe(group);
+    expect(group.classList.contains("is-collapsed")).toBe(true);
+    expect(group.querySelector(".zl-card")).toBe(card);
+    expect(card.querySelector(".zl-badge.is-selected")?.textContent).toBe("mercancía");
+  });
+
+  it("permite cancelar un lote con Markdown pendiente antes de iniciar las demás tarjetas", async () => {
+    let complete!: () => void;
+    const gate = new Promise<void>(resolve => { complete = resolve; });
+    let started = 0;
+    const h = harness(sampleIndex(60), { selectedItems: ["CAPITAL1"], mode: "annotation" }, {
+      ...fakeRenderer, annotation: async () => { started++; await gate; },
+    });
+    const before = started;
+    h.results.invalidateRendering();
+    complete();
+    await h.settle();
+    expect(before).toBeGreaterThan(0);
+    expect(started).toBe(before);
+    expect(started).toBeLessThan(CHUNK);
+    expect(h.root.querySelector(".zl-more")).toBeNull();
+  });
+
+  it("mantiene el ancla si al quitar un filtro su posición pasa a otra página", async () => {
+    const { renderer } = countingRenderer("estable");
+    const h = harness(sampleIndex(160), { selectedItems: ["CAPITAL1"], mode: "annotation", selectedTags: ["t4"] }, renderer);
+    await h.settle();
+    const body = h.results.scrollEl;
+    const card = body.querySelectorAll<HTMLElement>(".zl-card")[15];
+    const key = card.dataset.key;
+    body.scrollTop = 100;
+    vi.spyOn(body, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 200, height: 200 } as DOMRect);
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue({ top: -5, bottom: 40, height: 45 } as DOMRect);
+    h.host.patch({ selectedTags: [] });
+    await h.settle();
+    expect(body.querySelector(`[data-key="${key}"]`)).not.toBeNull();
+    expect(body.querySelector(".zl-more")).not.toBeNull();
+  });
+
+  it("invertir un orden profundo conserva el ancla y pagina hacia atrás sin montar el prefijo entero", async () => {
+    const { renderer } = countingRenderer("estable");
+    const h = harness(sampleIndex(900), { selectedItems: ["CAPITAL1"], mode: "annotation", annotationGroup: "color" }, renderer);
+    await h.settle();
+    const body = h.results.scrollEl;
+    body.scrollTop = 40;
+    const anchor = body.querySelector<HTMLElement>(".zl-card")!;
+    const key = anchor.dataset.key;
+    vi.spyOn(body, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 200, height: 200 } as DOMRect);
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue({ top: -10, bottom: 80, height: 90 } as DOMRect);
+    h.host.patch({ annotationSort: { key: "page", dir: "desc" } });
+    const allocated = h.results.renderedCards;
+    await h.settle();
+    expect(allocated).toBeLessThanOrEqual(CHUNK * 3);
+    expect(body.querySelector(`[data-key="${key}"]`)).not.toBeNull();
+    const previous = body.querySelector<HTMLButtonElement>(".zl-previous button")!;
+    expect(previous).not.toBeNull();
+    const count = h.results.renderedCards;
+    click(previous); click(previous);
+    await vi.waitFor(() => expect(body.querySelector(".zl-previous button")).not.toBeNull());
+    expect(h.results.renderedCards).toBe(count + CHUNK);
+    expect(body.querySelectorAll(".zl-group-wrap")).toHaveLength(1);
+    const keys = [...body.querySelectorAll<HTMLElement>(".zl-card")].map(el => el.dataset.key);
+    const sorted = derive(h.host.index(), h.state).annotations.map(a => a.key);
+    expect(keys).toEqual(sorted.slice(sorted.indexOf(keys[0]!), sorted.indexOf(keys[0]!) + keys.length));
+  });
 
   it("al reagrupar, las tarjetas ya dibujadas se reutilizan sin volver a pasar por la plantilla", async () => {
     const { renderer, calls } = countingRenderer("sig-1");

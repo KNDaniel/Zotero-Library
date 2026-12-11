@@ -54,6 +54,8 @@ Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas priv
 - El último snapshot completo conserva su versión y fecha de éxito si fallan tanto el incremental como la recarga. La procedencia de anotaciones sobrevive al índice y a la caché. Las vías `itemType-filter`, `children`, `none` y `unknown` usan recarga completa cuando sube la versión; `unknown` identifica metadata ausente.
 - El incremental exige una versión conocida que avance. Ante versión desconocida o retroceso del servidor se descarga todo. Se validan claves únicas y versiones de páginas; sin total se avanza por el tamaño real hasta una página vacía. Para inferir bajas por `format=keys`, ambos inventarios deben declarar un total válido y coincidente; un `/deleted` sin los arrays esperados no prueba ausencia de bajas.
 - Las sugerencias se ordenan alfabéticamente por su etiqueta visible en español. Tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
+- Las opciones de salida actualizan sus controles y se guardan de forma independiente al dibujo. Las apariciones conservan su tarjeta cuando coinciden grupo, identidad y dependencias de plantilla. Para una anotación cuentan también la posición y el resaltado. Para un ítem cuenta la secuencia de anotaciones filtradas.
+- Las páginas contienen hasta 30 tarjetas. El Markdown se prepara en tandas cancelables. Si al filtrar u ordenar la tarjeta que se estaba leyendo pasa a una página lejana, el panel recupera esa zona y ofrece los resultados anteriores y posteriores. Un nuevo gesto de desplazamiento tiene prioridad sobre el ajuste final del ancla.
 - Cada petición de resultados captura estado, índice y revisión antes de esperar al motor. Una petición nueva, la invalidación o el cierre impiden pintar resultados o errores antiguos. Los lotes, observadores y guardados en caché del panel se invalidan desde que se solicita una revisión nueva.
 - El menú de seleccionados abierto usa el mismo estado derivado que su contador; actualiza títulos y bajas sin reemplazar el flotante ni su input. En modo O, el contador de etiqueta es el total propio, no el de la unión.
 
@@ -68,7 +70,7 @@ Verificación local del 10 de diciembre de 2026, en Windows con Node.js 26.13.1 
 | Control | Resultado |
 | --- | --- |
 | Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 593 pruebas en 37 archivos |
+| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 599 pruebas en 37 archivos |
 | Compilación de producción | Correcta |
 | Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
 | Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |

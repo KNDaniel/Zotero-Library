@@ -409,6 +409,11 @@ export class ZoteroLibraryView extends ItemView {
 
   private patch(p: Partial<ViewState>): void {
     Object.assign(this.state, p);
+    if (this.results && Object.keys(p).every(key => key === "outputKind" || key === "outputTemplates" || key === "outputStyle")) {
+      this.results.updateOutput(this.state);
+      this.scheduleSave();
+      return;
+    }
     this.refresh();
   }
 
@@ -446,7 +451,7 @@ export class ZoteroLibraryView extends ItemView {
     window.clearTimeout(this.resultsTimer);
     const revision = ++this.resultsRevision;
     this.results?.invalidateRendering();
-    this.resultsTimer = window.setTimeout(() => void this.renderResults(d, revision), 80);
+    this.resultsTimer = window.setTimeout(() => void this.renderResults(d, revision), 16);
   }
 
   private scheduleSave(): void {
@@ -554,6 +559,9 @@ export class ZoteroLibraryView extends ItemView {
 
     return {
       signature,
+      // El contexto de un ítem incluye sus anotaciones filtradas en orden.
+      // Las anotaciones totales y demás metadatos pertenecen al índice de la firma.
+      itemSignature: item => JSON.stringify([signature, itemName, d.results.annotations.get(item.key)?.map(a => a.key) ?? []]),
       item: (body, item) =>
         draw(body, () => {
           const ctx = itemContext(index, item, d.results.annotations.get(item.key) ?? [], d.results.allAnnotations.get(item.key) ?? [], opts);

@@ -155,6 +155,37 @@ describe("adopción de resultados asíncronos", () => {
 });
 
 
+it("cambiar la salida durante la preparación conserva la revisión y adopta el control más reciente", async () => {
+  const h = await controlledView(); await h.start();
+  const kind = h.view.contentEl.querySelector<HTMLSelectElement>(".zl-output select")!;
+  kind.value = "bibliography"; kind.dispatchEvent(new Event("change", { bubbles: true }));
+  h.gates[0].resolve(h.engine);
+  await h.renders[0];
+  expect(h.body.textContent).toContain("Libro inicial");
+  expect(kind.value).toBe("bibliography");
+  const first = h.body.querySelector(".zl-card");
+  const style = h.view.contentEl.querySelector<HTMLInputElement>(".zl-output-style input")!;
+  style.value = "apa"; style.dispatchEvent(new Event("input"));
+  await vi.waitFor(() => expect(h.plugin.settings.viewState.outputStyle).toBe("apa"));
+  expect(h.gates).toHaveLength(1);
+  expect(h.body.querySelector(".zl-card")).toBe(first);
+});
+
+it("reutiliza la ficha de ítem y la actualiza cuando cambia su lista de anotaciones filtradas", async () => {
+  const h = await controlledView(); await h.start();
+  h.gates[0].resolve(h.engine); await h.renders[0];
+  const original = h.body.querySelector(".zl-card");
+  h.pick("Libro segundo");
+  await vi.waitFor(() => expect(h.gates).toHaveLength(2));
+  h.gates[1].resolve(h.engine); await h.renders[1];
+  expect(h.body.querySelector('[data-key="FIRST001"]')).toBe(original);
+  const query = h.view.contentEl.querySelector<HTMLInputElement>(".zl-content-search input")!;
+  query.value = "sin-coincidencias"; query.dispatchEvent(new Event("input"));
+  await vi.waitFor(() => expect(h.gates).toHaveLength(3));
+  h.gates[2].resolve(h.engine); await h.renders[2];
+  expect(h.body.querySelector('[data-key="FIRST001"]')).not.toBe(original);
+});
+
 async function annotationsView() {
   const data = [item("FIRST001", { title: "Libro" }), attachment("ATTAAA01", "FIRST001"), ...Array.from({ length: 71 }, (_, i) => annotation(`AN${String(i).padStart(6, "0")}`, "ATTAAA01", { annotationText: `Texto ${i}` }))];
   const h = pluginHarness(async ({ url }) => reply(new URL(url).pathname.endsWith("/collections") ? [] : data));

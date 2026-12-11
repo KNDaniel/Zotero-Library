@@ -67,6 +67,34 @@ Para comprobar solo la conexión con Zotero real puede consultarse la raíz `/ap
 
 El manifiesto requiere Obsidian 1.15.0 o posterior y declara uso exclusivo de escritorio. La verificación de Node en Windows y los mocks no prueban la integración visual en otros sistemas. Sigue [la lista de publicación](lista-release.md) antes de distribuir otra versión.
 
+## Medición de las tarjetas de Resultados
+
+El instrumento abre la vista real del plugin en Obsidian con índice y plantillas sintéticos en memoria. Usa Nunjucks, el renderer Markdown de Obsidian y el CSS del plugin. La carga medida empieza al seleccionar el ítem en una vista con el índice listo.
+
+Para repetirlo en Windows, desde la raíz del proyecto:
+
+```powershell
+pnpm exec node scripts/bench-results/prepare.mjs tarjetas
+$perfilPrueba = (Resolve-Path dist/bench-tarjetas/profile).Path
+Start-Process -FilePath 'C:/Obsidian/Obsidian.exe' -WindowStyle Normal -ArgumentList ('--enable-precise-memory-info --js-flags=--expose-gc --disable-features=CalculateNativeWinOcclusion --user-data-dir="' + $perfilPrueba + '"')
+```
+
+Ajusta la ruta del ejecutable a tu instalación. La preparación exige un nombre de ensayo nuevo. En la ventana recién creada, habilita el plugin sintético si Obsidian pide confiar en esa bóveda. Mantenla visible hasta que `dist/bench-tarjetas/vault/benchmark.json` indique `complete: true`. Para comparar ramas, ejecuta el mismo instrumento sobre cada revisión. Cada tamaño tiene tres repeticiones con la plantilla incluida y tres con una personalizada que incluye un PNG local embebido. El fixture comprueba la decodificación del PNG.
+
+Resultados en Obsidian 1.15.1 para Windows, con seis observaciones por celda y versión. Cada par es la mediana en milisegundos de la base `1530bf7` y del candidato. La medida visible abarca desde la acción hasta el cuadro posterior a detectar contenido actualizado. Es una aproximación por cuadros de animación.
+
+| Anotaciones | Primera tarjeta | Primeras 30 completas | Aplicar etiqueta | Quitar etiqueta | Buscar y resaltar texto | Primera tarjeta de la página siguiente al desplazar |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 163 → 51 | 164 → 97 | 116 → 44 | 118 → 50 | 128 → 50 | Una página |
+| 300 | 129 → 52 | 129 → 73 | 109 → 46 | 115 → 50 | 151 → 65 | 52 → 37 |
+| 1000 | 135 → 54 | 135 → 115 | 123 → 48 | 122 → 50 | 160 → 88 | 81 → 37 |
+
+Con 1000 anotaciones, la mediana de derivación inicial fue 1,7 → 1,3 ms. El tiempo acumulado de plantillas fue 3,8 → 4,7 ms. El JSON también registra la suma de duraciones de las llamadas asíncronas de Markdown, que se solapan. La comparación visible incluye el cambio de espera de 80 a 16 ms al agrupar actualizaciones próximas.
+
+En los 18 recorridos del candidato la primera tarjeta conservó su nodo al filtrar y al cambiar el estilo de salida. El cambio de estilo produjo cero llamadas adicionales de Markdown. Al invertir el orden de 500 coincidencias dentro de la biblioteca de 1000, el ancla quedó a 0,1 px de su posición inicial. Se montaron 80 tarjetas alrededor de ella y «Mostrar anteriores» añadió 30.
+
+En los ciclos 4, 8 y 12 de aplicar y quitar filtros quedaron 392 elementos en el cuerpo de Resultados y 120 contenidos en caché. La memoria JavaScript de la ventana tras recolección fue 27,49, 27,51 y 27,51 MB, respectivamente. Esta muestra cubre filtros repetidos sobre páginas ya visitadas. La virtualización queda aplazada hasta medir sesiones que acumulen muchas páginas por desplazamiento continuo.
+
 ## Control de versiones y colaboración
 
 Esta entrega contiene una sola copia del código actual y sus documentos. `node_modules/`, `.pnpm-store/`, `main.js` y `dist/` se crean al instalar o compilar y no forman parte de la entrega limpia.

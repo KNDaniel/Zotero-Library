@@ -16,6 +16,7 @@ Candidato local de estabilización del 9 de diciembre de 2026, derivado de 0.9.1
 - «Formato de fila» queda exclusivamente en Ítems con los seis formatos incluidos. Colecciones incorpora plegar/desplegar todas sus ramas y el selector de visualización de Resultados pasa a la barra de orden/agrupación.
 - El Explorador permite recorrer toda la biblioteca, limita el ancho de su lista y conserva el foco y los clics del buscador dentro del modal.
 - Las rutas exactas de plantilla prevalecen sobre alias y conservan espacios iniciales. Borrar o retirar una plantilla impide usar otra por coincidencia de nombre; los eventos de archivos actualizan los controles sin sobrescribir filtros guardados.
+- Resultados reutiliza las tarjetas que siguen vigentes, muestra progresivamente su contenido y conserva la lectura al filtrar u ordenar. Los ajustes de salida se aplican sin reconstruir las tarjetas.
 - Se añaden regresiones y smoke con el bundle real, CI de tres sistemas y guías de contribución y publicación.
 
 Limitaciones: los adjuntos enlazados con rutas relativas a una carpeta base de Zotero no se resuelven automáticamente. La matriz de validación y las puertas pendientes de publicación están en [la lista de release](docs/lista-release.md).
