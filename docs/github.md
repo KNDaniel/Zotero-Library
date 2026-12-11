@@ -10,6 +10,8 @@ La preparación incluye fuente, fixtures sintéticos, documentación, licencia M
 
 ## Prioridades para continuar
 
+La revisión de código y las tareas concretas están en el [plan de mantenimiento](superpowers/plans/2026-12-10-mantenimiento.md).
+
 | Prioridad | Trabajo recomendado | Criterio de cierre |
 | --- | --- | --- |
 | P0 | Completar la validación nativa del candidato en una bóveda sintética. Verificar instalación, actualización y reinstalación; siete listas de plantillas; elección/retirada/renombrado; reapertura; Explorer con más de 200 ítems; ratón, teclado, temas y ancho reducido; salidas sin sobrescritura. | Recorridos completos sin errores capturados y matriz actualizada con lo realmente probado. La CLI debe apuntar a esa bóveda antes de ejecutar acciones. |
