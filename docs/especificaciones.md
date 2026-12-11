@@ -65,17 +65,17 @@ El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) reg
 
 Los controles automatizados se pueden ejecutar en esta carpeta con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`.
 
-Verificación local del 10 de diciembre de 2026, en Windows con Node.js 26.13.1 y pnpm 12.18.0:
+Verificación local del 11 de diciembre de 2026, en Windows con Node.js 26.13.1 y pnpm 12.18.0:
 
 | Control | Resultado |
 | --- | --- |
 | Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 599 pruebas en 37 archivos |
+| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 616 pruebas en 38 archivos |
 | Compilación de producción | Correcta |
 | Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
 | Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |
 
-La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La nueva interfaz tiene comprobaciones en Chromium con CSS de Obsidian y pruebas de integración simulada; su comprobación nativa en Obsidian sigue pendiente. No se certifican macOS/Linux ni accesibilidad exhaustiva. «Encontrar local» conserva la limitación documentada de rutas relativas.
+La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La interfaz se comprobó también en Obsidian 1.15.0 y 1.15.1 para Windows con una bóveda sintética por versión. No se certifican macOS/Linux ni accesibilidad exhaustiva. «Encontrar local» conserva la limitación documentada de rutas relativas.
 
 ## Selección de plantillas y controles
 

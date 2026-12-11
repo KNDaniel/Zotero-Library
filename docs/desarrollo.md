@@ -19,7 +19,7 @@ CI usa `pnpm/setup` fijado por SHA para descargar el ejecutable nativo de pnpm s
 
 Ejecuta los cinco smoke después de compilar. Usan adaptadores simulados y fixtures incluidos, sin Obsidian ni Zotero abiertos:
 
-`pnpm run smoke` ejecuta en orden los cinco comandos siguientes y se detiene en el primero que falle. CI los ejecuta, junto a tipos, suite y build, en Windows, macOS y Linux. No se añaden dependencias para este comando.
+`pnpm run smoke` ejecuta en orden los cinco comandos siguientes y se detiene en el primero que falle. CI los ejecuta, junto a tipos, suite y build, en Windows. No se añaden dependencias para este comando.
 
 ```powershell
 pnpm exec node scripts/smoke-bundle.mjs
@@ -44,7 +44,7 @@ Consulta [las especificaciones](especificaciones.md) para el comportamiento vige
 - `tests/`: pruebas, adaptadores y fixtures. Mantén `golden-note.md` byte por byte.
 - `scripts/`: smoke, servidores sintéticos, benchmark y empaquetado.
 - `docs/`: especificaciones y guías vigentes.
-- `.github/workflows/ci.yml`: tipos, suite, build y smoke en tres sistemas, build determinista, candidato en PR y tags y atestaciones cuando estén habilitadas. Las acciones se fijan por SHA y los permisos de atestación pertenecen a un job separado.
+- `.github/workflows/ci.yml`: tipos, suite, build y smoke en Windows, build determinista, candidato en PR y tags y atestaciones cuando estén habilitadas. Las acciones se fijan por SHA y los permisos de atestación pertenecen a un job separado.
 - `screenshots/`: recurso utilizado por el README; ilustra la interfaz y no certifica cada detalle visual actual.
 
 No declares métodos de ciclo de vida de Obsidian en clases de vista. Pasa la vista como `Component` al renderizador Markdown. Los flotantes cuelgan de `document.body`: conserva los asociados a paneles aún montados durante una sincronización y límpialos al reconstruir o desmontar esos paneles.
@@ -93,7 +93,39 @@ Con 1000 anotaciones, la mediana de derivación inicial fue 1,7 → 1,3 ms. El t
 
 En los 18 recorridos del candidato la primera tarjeta conservó su nodo al filtrar y al cambiar el estilo de salida. El cambio de estilo produjo cero llamadas adicionales de Markdown. Al invertir el orden de 500 coincidencias dentro de la biblioteca de 1000, el ancla quedó a 0,1 px de su posición inicial. Se montaron 80 tarjetas alrededor de ella y «Mostrar anteriores» añadió 30.
 
-En los ciclos 4, 8 y 12 de aplicar y quitar filtros quedaron 392 elementos en el cuerpo de Resultados y 120 contenidos en caché. La memoria JavaScript de la ventana tras recolección fue 27,49, 27,51 y 27,51 MB, respectivamente. Esta muestra cubre filtros repetidos sobre páginas ya visitadas. La virtualización queda aplazada hasta medir sesiones que acumulen muchas páginas por desplazamiento continuo.
+En los ciclos 4, 8 y 12 de aplicar y quitar filtros quedaron 392 elementos en el cuerpo de Resultados y 120 contenidos en caché. La memoria JavaScript de la ventana tras recolección fue 27,49, 27,51 y 27,51 MB, respectivamente. Esta muestra cubre filtros repetidos sobre páginas ya visitadas.
+
+### Edición de plantillas y desplazamiento continuo
+
+Para repetir este recorrido en una bóveda nueva, ejecuta los siguientes comandos y mantén visible la ventana hasta que `dist/bench-ediciones/vault/benchmark.json` indique `complete: true`.
+
+```powershell
+pnpm exec node scripts/bench-results/prepare.mjs ediciones maintenance
+$perfilPrueba = (Resolve-Path dist/bench-ediciones/profile).Path
+Start-Process -FilePath 'C:/Obsidian/Obsidian.exe' -WindowStyle Normal -ArgumentList ('--enable-precise-memory-info --js-flags=--expose-gc --disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --user-data-dir="' + $perfilPrueba + '"')
+```
+
+En Obsidian 1.15.1 para Windows, el ensayo abrió un ítem sintético con 1000 anotaciones. La carpeta tenía dos archivos. Solo `Ficha.md` estaba habilitada y mostraba el `index`, el texto y una imagen PNG por tarjeta. La plantilla no incluía ni importaba `Ajena.md`. Se modificó cada archivo tres veces con la primera página de 30 tarjetas visible. El observador de archivos, el motor y el renderer fueron los del plugin.
+
+| Archivo editado | Llamadas a `vault.cachedRead` por edición | Vaciados de caché | Entradas descartadas | Tarjetas dibujadas con Markdown | Página completa, mediana (mín.–máx.) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Ficha.md` | 2 | 1 | 30 | 30 | 117,8 ms (99,9–166,3) |
+| `Ajena.md` | 2 | 1 | 30 | 30 | 116,8 ms (116,8–132,4) |
+
+Cada edición leyó una vez cada plantilla mediante la API de caché de Obsidian. La tabla cuenta llamadas a esa API. El tiempo empieza antes de `vault.modify` y termina en el cuadro posterior a detectar que Resultados terminó de actualizar la página. Los seis cambios produjeron una actualización cada uno.
+
+En la misma sesión, el instrumento llevó el scroll al final de cada página para activar la siguiente mediante el observador de intersección. En cuatro puntos esperó la decodificación de las imágenes y forzó dos recolecciones. Contó los elementos descendientes del cuerpo de Resultados y comprobó el `index` de cada tarjeta montada.
+
+| Tarjetas montadas | Elementos del DOM | Contenidos en caché | Heap JavaScript de la ventana tras GC, MB |
+| ---: | ---: | ---: | ---: |
+| 30 | 362 | 30 | 25,82 |
+| 300 | 3602 | 300 | 26,11 |
+| 600 | 7202 | 600 | 26,47 |
+| 1000 | 12 000 | 800 | 26,74 |
+
+Conviene priorizar una firma de tarjeta que conserve el contenido al editar plantillas ajenas. Debe seguir invalidando por cambios en la plantilla activa o sus dependencias de Nunjucks (`include`, `import`, herencia y nombres dinámicos), y conservar la posición `index` cuando cambien los resultados. Este ensayo permite comparar la siguiente implementación con las 30 llamadas evitables actuales.
+
+Se mantiene la paginación del candidato. Al llegar a 1000 tarjetas, el DOM creció hasta 12 000 elementos y el heap aumentó 0,92 MB. La cifra de memoria cubre solo JavaScript de la ventana. Para decidir una virtualización de alturas variables conviene contrastar el coste de diseño y pintado con tarjetas de tamaños reales y desplazamiento manual en equipos de referencia.
 
 ## Control de versiones y colaboración
 

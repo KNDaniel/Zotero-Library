@@ -5,7 +5,7 @@ vi.mock("obsidian", async () => (await import("./obsidianStub")).mockObsidian())
 import { Setting, TFile, TFolder } from "obsidian";
 import { deferred, libraryHttp, pluginHarness, reply } from "./pluginHarness";
 import { item, attachment, annotation } from "./fixtures";
-import { noticeState } from "./obsidianStub";
+import { modalState, noticeState } from "./obsidianStub";
 import { installObsidianDom } from "./obsidianDom";
 import { defaultViewState, derive } from "../src/ui/state";
 import { TEMPLATE_KINDS } from "../src/template/choices";
@@ -33,6 +33,62 @@ const sync = (view: ZoteroLibraryView) => {
   const button = [...view.contentEl.querySelectorAll("button")].find(b => b.textContent === "Sincronizar con Zotero")!;
   button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 };
+
+describe.each(["openSearchPreview", "openCompare", "pickItemToExplore", "openReport"] as const)("comando %s", command => {
+  it("muestra una sola vez el error de Zotero y no abre un modal sin biblioteca", async () => {
+    const { plugin } = pluginHarness(async () => { throw new Error("Zotero desconectado"); });
+    const before = noticeState.length;
+    const opened = modalState.opened.length;
+    await plugin[command]();
+    const notices = noticeState.slice(before).filter(message => !message.startsWith("Cargando"));
+    expect(notices).toEqual([expect.stringContaining("Zotero desconectado")]);
+    expect(modalState.opened).toHaveLength(opened);
+  });
+
+  it("explica una ruta de biblioteca incompleta antes de consultar Zotero", async () => {
+    const http = vi.fn(libraryHttp);
+    const { plugin } = pluginHarness(http);
+    plugin.settings.libraryPath = "groups/";
+    const before = noticeState.length;
+    const opened = modalState.opened.length;
+    await plugin[command]();
+    expect(noticeState.slice(before)).toEqual([expect.stringContaining("groups/<id numérico>")]);
+    expect(http).not.toHaveBeenCalled();
+    expect(modalState.opened).toHaveLength(opened);
+  });
+
+  it("descarta una carga que termina después de cambiar de biblioteca", async () => {
+    const response = deferred<ReturnType<typeof reply>>();
+    const started = deferred<void>();
+    const { plugin } = pluginHarness(async () => { started.resolve(); return response.promise; });
+    const pending = plugin[command]();
+    await started.promise;
+    plugin.settings.libraryPath = "groups/42";
+    plugin.invalidateLibrary();
+    const before = noticeState.length;
+    const opened = modalState.opened.length;
+    response.resolve(reply(snapshot().entities));
+    await pending;
+    expect(noticeState).toHaveLength(before);
+    expect(modalState.opened).toHaveLength(opened);
+  });
+});
+
+it("el informe descarta el índice en memoria antes de consultar una biblioteca recién cambiada", async () => {
+  const http = vi.fn(libraryHttp);
+  const { plugin } = pluginHarness(http);
+  await plugin.loadLibrary(false);
+  http.mockClear();
+  const before = noticeState.length;
+  const opened = modalState.opened.length;
+  const pending = plugin.openReport();
+  plugin.settings.libraryPath = "groups/42";
+  plugin.invalidateLibrary();
+  await pending;
+  expect(http).not.toHaveBeenCalled();
+  expect(noticeState).toHaveLength(before);
+  expect(modalState.opened).toHaveLength(opened);
+});
 
 describe("recuperación de la vista", () => {
   it("monta tres paneles en la misma vista tras fallar la primera carga", async () => {

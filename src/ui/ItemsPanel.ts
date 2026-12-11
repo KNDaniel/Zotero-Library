@@ -368,10 +368,7 @@ export class ItemsPanel {
   private fieldNames: Array<{ id: string; label: string }> = [];
   private fieldIndex: LibraryIndex | null = null;
 
-  /** Lista flotante de campos bajo el cuadro de texto, filtrada por lo escrito; elegir uno lo pone en el cuadro. */
-  private suggestFields(input: HTMLInputElement, choose: (id: string) => void): void {
-    this.fieldFloat?.destroy();
-    this.fieldFloat = null;
+  private fieldOptions(): Array<{ id: string; label: string }> {
     const index = this.host.index();
     if (index !== this.fieldIndex) {
       const byId = new Map<string, { id: string; label: string }>();
@@ -385,8 +382,15 @@ export class ItemsPanel {
         .sort((a, b) => collator.compare(a.label, b.label));
       this.fieldIndex = index;
     }
+    return this.fieldNames;
+  }
+
+  /** Lista flotante de campos bajo el cuadro de texto, filtrada por lo escrito; elegir uno lo pone en el cuadro. */
+  private suggestFields(input: HTMLInputElement, choose: (id: string) => void): void {
+    this.fieldFloat?.destroy();
+    this.fieldFloat = null;
     const typed = input.value.trim().toLocaleLowerCase("es");
-    const matches = this.fieldNames.filter(f => f.label.toLocaleLowerCase("es").includes(typed) || f.id.toLowerCase().includes(typed)).slice(0, 60);
+    const matches = this.fieldOptions().filter(f => f.label.toLocaleLowerCase("es").includes(typed) || f.id.toLowerCase().includes(typed)).slice(0, 60);
     if (matches.length === 0) return;
     const box = this.el.createDiv({ cls: "zl-suggest" });
     for (const f of matches) {
@@ -435,7 +439,10 @@ export class ItemsPanel {
     };
 
     const field = row.createEl("input", { type: "text", cls: "zl-input zl-cond-field", placeholder: "(cualquier campo)" });
-    field.value = c.field === ANY_FIELD ? "" : fieldLabel(c.field);
+    if (c.field !== ANY_FIELD) {
+      const id = resolveFieldName(c.field);
+      field.value = this.fieldOptions().find(option => option.id === id)?.label ?? fieldLabel(id);
+    }
     const suggest = () => this.suggestFields(field, (id) => edit(cur => ({ ...cur, field: id })));
     field.addEventListener("input", () => {
       edit((cur) => ({ ...cur, field: fieldFromText(field.value) }));

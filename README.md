@@ -1,6 +1,6 @@
 # Zotero Library para Obsidian
 
-Plugin de escritorio para explorar una biblioteca de Zotero desde Obsidian, filtrar ítems y anotaciones, y generar notas o texto mediante plantillas Nunjucks. Candidato local de estabilización: **0.9.13**, derivado de la base 0.9.12 local. Aún no publicado. Esta carpeta contiene una sola fuente de continuación; no presupone que sea idéntica al release publicado.
+Explora tu biblioteca de Zotero, filtra ítems y anotaciones y crea notas de lectura en Obsidian con plantillas Nunjucks. Requiere Zotero abierto con su API local habilitada y Obsidian de escritorio 1.15.0 o posterior.
 
 ## Funciones
 
@@ -16,11 +16,11 @@ El plugin hace solicitudes de lectura a la **API local de Zotero**, cuyo acceso 
 ## Instalación manual
 
 1. En Zotero, activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero**.
-2. Descarga los tres archivos de la [última versión](https://github.com/KNDaniel/zotero-library/releases/latest) y cópialos en `<vault>/.obsidian/plugins/zotero-library/`.
+2. Obtén los tres archivos desde una compilación local o desde los adjuntos de una [versión publicada](https://github.com/KNDaniel/Zotero-Library/releases). Copia `main.js`, `manifest.json` y `styles.css` en `<vault>/.obsidian/plugins/zotero-library/`.
 3. Activa **Zotero Library** en **Ajustes → Complementos de la comunidad**.
 4. Abre la vista desde el icono de la cinta o la paleta de comandos y, si hace falta, usa **Probar conexión con Zotero**.
 
-Los artefactos se generan con `pnpm run build`; `main.js` no se mantiene a mano. Para instalar una compilación local, copia de nuevo los tres archivos anteriores después de compilar.
+Para compilar la versión local, sigue los pasos de la sección Desarrollo.
 
 ## Primeros pasos
 
@@ -62,7 +62,7 @@ Consulta [la guía de desarrollo](docs/desarrollo.md) para los smoke sintéticos
 
 ## Compatibilidad y límites
 
-El manifiesto requiere Obsidian **1.15.0** como mínimo y declara uso exclusivo de escritorio. La integración visual actual debe verificarse en Obsidian; las pruebas con mocks en Windows no certifican la integración en macOS/Linux ni en versiones anteriores. Las plantillas son código Nunjucks con autoescape desactivado para conservar HTML; usa solo plantillas de confianza.
+El manifiesto requiere Obsidian **1.15.0** como mínimo y declara uso exclusivo de escritorio. Se probaron la instalación, las plantillas, la búsqueda y la creación de notas en Obsidian 1.15.0 y 1.15.1 para Windows. Las plantillas son código Nunjucks con autoescape desactivado para conservar HTML; usa solo plantillas de confianza.
 
 ## Soporte
 

@@ -705,79 +705,86 @@ export default class ZoteroLibraryPlugin extends Plugin {
     this.openLibraryModal(new DataExplorerModal(this.app, source, copy, start), token);
   }
 
-  /** Comando: elegir un ítem de la biblioteca y explorar sus datos. */
-  async pickItemToExplore(): Promise<void> {
-    const token = this.captureLibraryOperation();
-    const index = this.getIndex() ?? (await this.loadLibrary(false));
-    if (!index) {
-      new Notice("No se pudo cargar la biblioteca de Zotero.", 6000);
+  private async withCommandLibrary(run: (index: LibraryIndex, token: LibraryOperationToken) => void | Promise<void>): Promise<void> {
+    let token: LibraryOperationToken;
+    try {
+      token = this.captureLibraryOperation();
+    } catch (error) {
+      this.reportError(error);
       return;
     }
-    const choices = [...index.items.values(), ...index.attachmentItems.values()].map((i) => ({ key: i.key, label: itemLabel(i) }));
-    this.openLibraryModal(new ItemPickerModal(this.app, choices, (key) => {
-      if (this.isCurrentLibraryOperation(token)) void this.openExplorer({ kind: "item", key });
-    }), token);
+    // La carga compartida ya informa del error si no logra obtener el índice.
+    const index = await (this.getIndex() ?? this.loadLibrary(false));
+    if (index && this.isCurrentLibraryOperation(token)) await run(index, token);
   }
 
-  async openCompare(): Promise<void> {
-    const token = this.captureLibraryOperation();
-    if (!this.getIndex()) await this.loadLibrary(false);
-    if (!this.isCurrentLibraryOperation(token)) return;
-    const settings = this.settings;
-    this.openLibraryModal(new CompareModal(this.app, {
-      templates: () => this.templatePaths(),
-      // getActiveFile devuelve la nota activa o, si la vista no es una nota, la última abierta
-      activeNotePath: () => this.app.workspace.getActiveFile()?.path ?? this.app.workspace.getLastOpenFiles()[0] ?? null,
-      loadState: () => ({ template: settings.compareTemplate, itemKey: settings.compareItemKey, notePath: settings.compareNotePath }),
-      saveState: async (st) => {
-        if (!this.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError();
-        settings.compareTemplate = st.template;
-        settings.compareItemKey = st.itemKey;
-        settings.compareNotePath = st.notePath;
-        await this.saveSettings();
-      },
-      renderItemTemplate: (t, k) => {
-        if (!this.isCurrentLibraryOperation(token)) return Promise.reject(new LibraryOperationInvalidatedError());
-        return this.renderItemTemplate(t, k);
-      },
-      readNote: async (path) => {
-        const f = this.app.vault.getAbstractFileByPath(path) ?? this.app.vault.getAbstractFileByPath(`${path}.md`);
-        return f instanceof TFile ? this.app.vault.cachedRead(f) : null;
-      },
-      describeAnnotations: (keys) =>
-        keys.map((k) => {
-          const a = this.index?.annotations.get(k);
-          return a ? `${k}: sortIndex ${a.sortIndex || "(vacío)"} · alta ${a.dateAdded} · página ${a.pageLabel || "?"}` : `${k}: no está en la biblioteca cargada`;
-        }),
-    }), token);
+  /** Comando: elegir un ítem de la biblioteca y explorar sus datos. */
+  pickItemToExplore(): Promise<void> {
+    return this.withCommandLibrary((index, token) => {
+      const choices = [...index.items.values(), ...index.attachmentItems.values()].map((i) => ({ key: i.key, label: itemLabel(i) }));
+      this.openLibraryModal(new ItemPickerModal(this.app, choices, (key) => {
+        if (this.isCurrentLibraryOperation(token)) void this.openExplorer({ kind: "item", key });
+      }), token);
+    });
   }
 
-  async openSearchPreview(): Promise<void> {
-    const token = this.captureLibraryOperation();
-    const index = this.getIndex() ?? (await this.loadLibrary(false));
-    if (index) this.openLibraryModal(new SearchPreviewModal(this.app, index), token);
+  openCompare(): Promise<void> {
+    return this.withCommandLibrary((_index, token) => {
+      const settings = this.settings;
+      this.openLibraryModal(new CompareModal(this.app, {
+        templates: () => this.templatePaths(),
+        // getActiveFile devuelve la nota activa o, si la vista no es una nota, la última abierta
+        activeNotePath: () => this.app.workspace.getActiveFile()?.path ?? this.app.workspace.getLastOpenFiles()[0] ?? null,
+        loadState: () => ({ template: settings.compareTemplate, itemKey: settings.compareItemKey, notePath: settings.compareNotePath }),
+        saveState: async (st) => {
+          if (!this.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError();
+          settings.compareTemplate = st.template;
+          settings.compareItemKey = st.itemKey;
+          settings.compareNotePath = st.notePath;
+          await this.saveSettings();
+        },
+        renderItemTemplate: (t, k) => {
+          if (!this.isCurrentLibraryOperation(token)) return Promise.reject(new LibraryOperationInvalidatedError());
+          return this.renderItemTemplate(t, k);
+        },
+        readNote: async (path) => {
+          const f = this.app.vault.getAbstractFileByPath(path) ?? this.app.vault.getAbstractFileByPath(`${path}.md`);
+          return f instanceof TFile ? this.app.vault.cachedRead(f) : null;
+        },
+        describeAnnotations: (keys) =>
+          keys.map((k) => {
+            const a = this.index?.annotations.get(k);
+            return a ? `${k}: sortIndex ${a.sortIndex || "(vacío)"} · alta ${a.dateAdded} · página ${a.pageLabel || "?"}` : `${k}: no está en la biblioteca cargada`;
+          }),
+      }), token);
+    });
   }
 
-  async openReport(): Promise<void> {
-    const token = this.captureLibraryOperation();
-    const index = this.getIndex() ?? (await this.loadLibrary(false));
-    if (!index) return;
-    try {
-      const checks = await runVerification({
-        source: this.createSource(),
-        index,
-        fs: createNodeFs((p) => fsp.access(p), (p) => fsp.readdir(p), (p) => fsp.realpath(p), this.settings.zoteroDataDir),
-        dataDir: this.settings.zoteroDataDir,
-        session: this.session,
-      });
-      const markdown = renderReport(checks, {
-        date: new Date().toISOString(),
-        pluginVersion: this.manifest.version,
-      });
-      this.openLibraryModal(new ReportModal(this.app, markdown, () => this.saveReportNote(markdown, token)), token);
-    } catch (e) {
-      this.reportError(e);
-    }
+  openSearchPreview(): Promise<void> {
+    return this.withCommandLibrary((index, token) => {
+      this.openLibraryModal(new SearchPreviewModal(this.app, index), token);
+    });
+  }
+
+  openReport(): Promise<void> {
+    return this.withCommandLibrary(async (index, token) => {
+      try {
+        const checks = await runVerification({
+          source: this.createSource(),
+          index,
+          fs: createNodeFs((p) => fsp.access(p), (p) => fsp.readdir(p), (p) => fsp.realpath(p), this.settings.zoteroDataDir),
+          dataDir: this.settings.zoteroDataDir,
+          session: this.session,
+        });
+        const markdown = renderReport(checks, {
+          date: new Date().toISOString(),
+          pluginVersion: this.manifest.version,
+        });
+        this.openLibraryModal(new ReportModal(this.app, markdown, () => this.saveReportNote(markdown, token)), token);
+      } catch (e) {
+        if (this.isCurrentLibraryOperation(token)) this.reportError(e);
+      }
+    });
   }
 
   private async saveReportNote(markdown: string, token: LibraryOperationToken): Promise<void> {

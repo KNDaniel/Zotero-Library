@@ -6,7 +6,7 @@ import ZoteroLibraryPlugin from "../src/main";
 import { LocalApiSource } from "../src/source/LocalApiSource";
 import { sourceIdentity } from "../src/source/identity";
 import { diagnoseConnection } from "../src/source/diagnose";
-import { defaultSettings, mergeStoredSettings } from "../src/settings";
+import { mergeStoredSettings } from "../src/settings";
 import { ZoteroLibrarySettingTab } from "../src/settings/SettingTab";
 import { pluginHarness, reply } from "./pluginHarness";
 import { installObsidianDom } from "./obsidianDom";

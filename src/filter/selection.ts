@@ -34,10 +34,8 @@ export function availableItems(index: LibraryIndex, input: AvailabilityInput): Z
 export interface TagEntry {
   tag: string;
   /**
-   * Anotaciones que habría si se eligiera esta etiqueta ahora:
-   *  - sin etiquetas elegidas: las que la tienen (total);
-   *  - con Y: las del resultado actual que la tienen (baja al restringir);
-   *  - con O: las del resultado actual más las que ella añade (sube al ampliar).
+   * Con Y cuenta las anotaciones del resultado actual que tienen esta etiqueta.
+   * Con O o sin etiquetas elegidas cuenta todas las anotaciones de la base que la tienen.
    */
   count: number;
 }

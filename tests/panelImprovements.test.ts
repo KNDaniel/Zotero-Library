@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldLabel, resolveFieldName } from "../src/filter/fields";
+import { fieldLabel } from "../src/filter/fields";
 import { attachmentFilePath } from "../src/template/context";
 import { defaultViewState, persistableState, restoreState } from "../src/ui/state";
 import { LibraryIndex } from "../src/index/LibraryIndex";

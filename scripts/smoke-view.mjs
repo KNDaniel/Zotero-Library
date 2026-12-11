@@ -25,6 +25,14 @@ p.settings.zoteroDataDir = golden.dataDir;
 let failures = 0;
 const check = (name, ok, extra = "") => { console.log(`${ok ? "✔" : "✘"} ${name}${extra ? ` — ${extra}` : ""}`); if (!ok) failures++; };
 
+async function waitFor(description, ready) {
+  const deadline = performance.now() + 5000;
+  while (!ready()) {
+    if (performance.now() >= deadline) throw new Error(`No se completó: ${description}`);
+    await sleep(10);
+  }
+}
+
 const view = p.views["zotero-library-view"]({ app });
 await view.open(document.body);
 await view.ready;
@@ -60,11 +68,13 @@ check("etiquetas de las anotaciones del ítem", $$(".zl-tags .zl-vrow").length >
 
 // Modo anotación
 click($$(".zl-results .zl-panel-head .zl-seg button")[1]);
-await sleep(200);
+await waitFor("primer lote de anotaciones", () => $(".zl-more .zl-btn"));
 check("modo anotación: primer lote de tarjetas", $$(".zl-card").length === 30, `${$$(".zl-card").length}`);
 check("«Mostrar más» con las restantes", $(".zl-more .zl-btn")?.textContent === "Mostrar más (41 restantes)", $(".zl-more .zl-btn")?.textContent);
-click($(".zl-more .zl-btn")); await sleep(200);
-click($(".zl-more .zl-btn")); await sleep(200);
+click($(".zl-more .zl-btn"));
+await waitFor("segundo lote de anotaciones", () => $(".zl-more .zl-btn"));
+click($(".zl-more .zl-btn"));
+await waitFor("último lote de anotaciones", () => $$(".zl-card-annotation .zl-card-body").length === 71);
 check("se llega a las 71 tarjetas", $$(".zl-card").length === 71 && !$(".zl-more"), `${$$(".zl-card").length}`);
 check("las imágenes usan la caché de Zotero", rendered.some((m) => m.includes('<img src="file:///') && m.includes("/cache/library/")));
 check("tarjetas con color de la anotación", $$(".zl-card").every((c) => c.style.borderLeftColor));

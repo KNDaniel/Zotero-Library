@@ -1,6 +1,6 @@
 # Guía de usuario
 
-Esta guía describe el candidato local 0.9.13, todavía no publicado. El plugin es de escritorio y lee la biblioteca mediante la API local de Zotero.
+Esta guía describe la versión 0.9.13. El plugin es de escritorio y lee la biblioteca mediante la API local de Zotero.
 
 ## Requisitos y conexión
 

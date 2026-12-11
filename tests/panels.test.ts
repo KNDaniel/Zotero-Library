@@ -1161,7 +1161,6 @@ describe("0.9.0: «Por defecto» explícito y botón Datos", () => {
 });
 
 describe("0.9.3: panel de ítems", () => {
-  const headerOf = (root: HTMLElement, id: string) => [...root.querySelectorAll<HTMLElement>(".zl-items .zl-group-row")].find((r) => r.classList.contains(`is-${id}`));
   const check = (row: HTMLElement) => row.querySelector<HTMLInputElement>(".zl-group-check")!;
 
   it("la búsqueda dice solo «Buscar…», sin ayuda debajo, y el «?» muestra la sintaxis", async () => {
@@ -1470,6 +1469,20 @@ describe("sugerencias canónicas de campos traducidos", () => {
     expect(mainRows(h.root)).toHaveLength(1);
     expect(mainRows(h.root)[0].textContent).toContain("Primero");
     expect(h.state.complexConditions[0].field).toBe(id);
+  });
+  it("conserva las etiquetas de campos homónimos al añadir y quitar condiciones", async () => {
+    const h = harness(index(), { searchMode: "complex", complexConditions: [
+      { field: "issue", op: "contains", value: "10", negate: false },
+      { field: "number", op: "contains", value: "20", negate: false },
+    ] });
+    const labels = () => [...h.root.querySelectorAll<HTMLInputElement>(".zl-cond-field")].map(field => field.value);
+    click([...h.root.querySelectorAll(".zl-complex button")].find(button => text(button) === "+ Añadir condición")!);
+    await h.settle();
+    expect(labels()).toEqual(["Número (issue)", "Número (number)", ""]);
+    click(h.root.querySelector(".zl-cond:last-child button")!);
+    await h.settle();
+    expect(labels()).toEqual(["Número (issue)", "Número (number)"]);
+    expect(h.state.complexConditions.map(condition => condition.field)).toEqual(["issue", "number"]);
   });
   it("conserva alias e identificadores escritos a mano", async () => {
     const h = harness(index(), { searchMode: "complex", complexConditions: [{ field: "*", op: "contains", value: "", negate: false }] });

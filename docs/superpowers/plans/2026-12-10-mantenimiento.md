@@ -1,59 +1,36 @@
-# Plan de mantenimiento del candidato 0.9.13
+# Mantenimiento del candidato 0.9.13
 
-> **Para ejecutar este plan:** usar superpowers:executing-plans o superpowers:subagent-driven-development. Cada corrección funcional requiere observar una regresión fallida antes de cambiar producción.
+**Estado al 11 de diciembre de 2026.** Mantenimiento funcional y validación local completados en Windows. El candidato sigue pendiente de integración y publicación.
 
-**Objetivo:** cerrar funciones incompletas y deuda verificable sin alterar los contratos de Zotero, plantillas ni la nota dorada.
+## Correcciones y comprobaciones
 
-**Estrategia:** completar los comportamientos visibles y la validación nativa. Limpiar después el código sin uso comprobado. Medir antes de cambiar las cachés o introducir virtualización.
+- [x] **Búsqueda avanzada.** Las condiciones conservan «Número (issue)» y «Número (number)» al añadir o quitar filas. La prueba comprueba también el identificador guardado.
+- [x] **Comandos de biblioteca.** Búsqueda previa, comparación, Explorador e informe muestran un aviso ante una ruta inválida o un fallo de carga. Un cambio de biblioteca durante la espera descarta la operación. La regresión del informe verifica cero consultas a la biblioteca nueva con el índice anterior.
+- [x] **API sintética.** El diagnóstico y los recursos de ítems y colecciones respondieron en `http://localhost:23119/api/` y `users/0`. La regresión automatizada usa un puerto efímero. El plugin conserva la ruta fija de producción.
+- [x] **Limpieza.** Se retiraron el parámetro sin uso de `syncRowFormat`, dos imports, el auxiliar `headerOf` y la inserción duplicada del resumen. El comentario de `TagEntry.count` describe el total propio de cada etiqueta en modo O. Se conservaron las migraciones de ajustes y las pruebas que las cubren.
+- [x] **Verificación automatizada.** Las regresiones funcionales fallaron antes de las correcciones. En Windows pasaron las 614 pruebas de 38 archivos, la comprobación de TypeScript con símbolos sin uso y los cinco smoke. El smoke de vista espera a que el renderizado progresivo habilite «Mostrar más».
+- [x] **Paquete.** Dos compilaciones produjeron el mismo `main.js`. Pasaron `release:prepare` y `release:verify`, y la nota dorada coincidió byte por byte. Los tres archivos instalados se cotejaron con el paquete. SHA-256 de `main.js` en la prueba nativa: `B82792FB01EF780CB4C9E69FA571B2E38B5A455E5BFE12B1186DA6F221EEF354`.
 
-**Tecnología:** TypeScript estricto, Vitest, esbuild, Obsidian de escritorio y pnpm.
+## Validación nativa en Windows
 
-**Contrato:** [especificaciones](../../especificaciones.md) y [restricciones](../../../CONSTRAINTS.md). La API sigue en `http://localhost:23119/api/`.
+Se ejecutó el mismo candidato en Obsidian **1.15.0** (mínimo declarado) y **1.15.1**, con un perfil y una bóveda sintéticos por versión. La sincronización usó el transporte HTTP del plugin contra el servidor de escala en la ruta fija de Zotero.
 
-## Hallazgos comprobados
+| Recorrido | Resultado en ambas versiones |
+| --- | --- |
+| Actualización y reinstalación | La actualización desde la compilación local anterior de 0.9.13 conservó una plantilla migrada. Al reinstalar solo los tres archivos, el plugin arrancó con ajustes iniciales, volvió a cargar el índice y conservó las dos notas de la bóveda. |
+| Apertura y sincronización | Vista lista con 620 ítems, 10 500 anotaciones en el fixture y sincronización posterior sin cambios. |
+| Plantillas | Siete listas con ruta completa en ajustes y nombre corto en el selector de tarjetas. Se eligió, renombró y retiró una plantilla activa y se comprobó el retorno a la incluida. |
+| Paneles y Explorador | Cinco condiciones largas, búsqueda por clave, selección y paneles en ancho reducido con temas claro y oscuro. El selector del Explorador respetó el ancho del modal. Se recorrió la lista de 620, se escribió la búsqueda del ítem 619, se seleccionó y se cerró el modal con Escape. |
+| Salida | Dos acciones «Nueva nota» con el mismo nombre produjeron notas distintas. Se releyó y comparó el contenido de la primera. |
+| Registro | Cero entradas de error en los cuatro registros del plugin revisados tras actualización y reinstalación. |
 
-| Prioridad | Evidencia | Consecuencia |
-| --- | --- | --- |
-| P1 | `src/ui/ItemsPanel.ts` reconstruye cada campo complejo con `fieldLabel(c.field)`. `issue` y `number` pueden compartir la etiqueta traducida. | La desambiguación visible se pierde al reconstruir filas, aunque se conserva el identificador. |
-| P1 | Varios comandos de `src/main.ts` llaman `loadLibrary(false)`. `openSearchPreview()` termina sin aviso si no obtiene índice. | Una orden puede finalizar sin explicación visible cuando falla la carga. |
-| P1 | `scripts/mock-local-api.mjs` responde 404 en `/api/`, recurso usado por el diagnóstico. | El fixture no permite probar la conexión con el recorrido documentado. |
-| P2 | El compilador con `--noUnusedLocals --noUnusedParameters` detecta un parámetro sin uso en `syncRowFormat`, dos imports de pruebas y `headerOf` en `tests/panels.test.ts`. `ResultsPanel` inserta `summary` dos veces seguidas. | Código de mantenimiento redundante, sin fallo funcional observado. |
-| P2 | El comentario de `TagEntry.count` describe el modo O como una unión; la implementación cuenta cada etiqueta por sí misma. | La documentación interna contradice el comportamiento. |
-| P2 | `createEngine()` lee todas las plantillas al preparar el renderer; la firma de tarjeta incluye el contenido de todas. | Puede invalidar tarjetas por cambios ajenos. Requiere medición antes de optimizar. |
+La [matriz de publicación](../../lista-release.md) conserva el alcance de las demás comprobaciones. La validación de este mantenimiento se limitó a Windows. El empaquetado para GitHub añade al final de ese mismo JavaScript un comentario con las licencias. El hash de distribución y las dos regresiones adicionales de empaquetado figuran en la matriz.
 
-La lectura de `baseUrl`, `defaultRowFormat` y las plantillas individuales antiguas en `src/settings.ts` y `src/template/choices.ts` mantiene la migración de ajustes. `EXPLORER_PAGE` se usa en el Explorador. No hay evidencia para retirarlos.
+## Rendimiento y próximos pasos
 
-## Trabajo previsto
-
-### 1. Completar los comportamientos visibles
-
-- [ ] En `tests/panels.test.ts`, reproducir la pérdida de desambiguación al añadir o quitar una condición. Corregir `ItemsPanel.syncRows` y comprobar que los identificadores `issue` y `number` siguen intactos.
-- [ ] En `tests/viewIntegration.test.ts`, simular carga fallida desde búsqueda previa, comparación, Explorador e informe. Exigir aviso visible y ausencia de modal obsoleto; unificar la respuesta en `src/main.ts`.
-- [ ] Añadir a `scripts/mock-local-api.mjs` una respuesta de API sintética para `/api/`. Verificar el diagnóstico y los recursos `users/0` en el puerto fijo.
-- [ ] Ejecutar pruebas focalizadas, `pnpm run check`, build y `pnpm run smoke`.
-
-### 2. Retirar solo código sin uso confirmado
-
-- [ ] Quitar el parámetro `templates` de `syncRowFormat` y su argumento. Quitar los dos imports y `headerOf` de pruebas. Retirar la segunda inserción consecutiva de `summary`.
-- [ ] Actualizar el comentario de `TagEntry.count` para explicar el total propio en modo O.
-- [ ] Repetir el comando de TypeScript con comprobaciones de símbolos sin uso, `pnpm run check` y `git diff --check`. Conservar las pruebas de migración en `tests/settings.test.ts` y `tests/localEndpoint.test.ts`.
-
-### 3. Validar el candidato en Obsidian
-
-- [ ] Instalar el bundle exacto en una bóveda sintética y repetir apertura, sincronización, siete listas de plantillas, retirada y renombrado, filtros largos, Explorador con más de 200 ítems, salida sin sobrescritura, teclado y ancho reducido. Registrar versión y errores en [la matriz de publicación](../../lista-release.md).
-- [ ] Probar la versión mínima declarada, Obsidian 1.15.0. Corregir cualquier incompatibilidad o revisar el mínimo antes de distribuir.
-- [ ] Verificar `pnpm run check`, dos builds deterministas, `pnpm run smoke`, `pnpm run release:prepare` y `pnpm run release:verify -- dist/zotero-library-0.9.13`. Confirmar la nota dorada y los tres archivos instalables.
-
-### 4. Medir antes de ampliar rendimiento
-
-- [ ] Repetir la [medición de tarjetas](../../desarrollo.md#medición-de-las-tarjetas-de-resultados) tras editar una plantilla habilitada y otra ajena. Registrar lecturas, invalidaciones y tiempo de presentación.
-- [ ] Desplazarse continuamente hasta acumular cientos de tarjetas. Medir DOM y memoria tras recolección. Decidir con esos datos si conviene una firma de caché más selectiva o virtualización, conservando el contexto `index` de las plantillas.
-
-### 5. Integrar tras validar
-
-- [ ] Preparar un PR en borrador y comprobar CI en Windows, macOS y Linux sobre el mismo commit cuando se autorice la subida.
-- [ ] Actualizar matriz y changelog con lo probado. Completar la revisión comunitaria antes de etiquetar una versión.
-
-## Criterio de cierre
-
-Las correcciones funcionales tienen regresiones observadas antes y después. La limpieza deja cero errores de símbolos sin uso en la comprobación adicional. La matriz distingue pruebas simuladas, Obsidian nativo y CI remoto. Las migraciones se conservan y la virtualización se decide con mediciones nuevas.
+- [x] **Medir invalidaciones.** En Obsidian 1.15.1, editar la plantilla activa o una plantilla ajena provocó dos lecturas y el redibujado de las 30 tarjetas visibles. Las medianas de presentación fueron 117,8 y 116,8 ms, respectivamente, con tres ediciones por archivo.
+- [x] **Medir desplazamiento.** Entre 30 y 1000 tarjetas, el DOM de resultados creció de 362 a 12 000 elementos y el heap JavaScript tras recolección pasó de 25,82 a 26,74 MB. Los índices del 1 al 1000 se conservaron. [Método y resultados](../../desarrollo.md#medición-de-las-tarjetas-de-resultados).
+- [ ] **Siguiente mejora propuesta.** Evitar el redibujado por ediciones ajenas con una firma que contemple la plantilla activa y sus dependencias, incluidas las dinámicas. Repetir el ensayo y comprobar que los cambios relevantes y la posición `index` siguen actualizando el contenido.
+- [ ] **Virtualización aplazada.** Mantener la paginación. Medir diseño y pintado durante el desplazamiento manual con tarjetas de alturas variables antes de decidir si se justifica otro cambio.
+- [ ] **Integración remota.** Cuando se autorice la subida, abrir el PR hacia `main` y comprobar los resultados de Actions. El workflow está preparado para ejecutar las pruebas en Windows.
+- [ ] **Publicación.** Completar revisión comunitaria, acceso al código y verificación de adjuntos antes de etiquetar la versión.

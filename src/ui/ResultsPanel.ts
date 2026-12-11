@@ -120,7 +120,6 @@ export class ResultsPanel {
     ], (v) => this.host.patch({ mode: v }));
 
     head.appendChild(this.summary);
-    head.appendChild(this.summary);
     const bar = this.el.createDiv({ cls: "zl-toolbar" });
     this.itemSort = selectControl(bar, ITEM_SORTS, (v) => this.host.patch({ itemSort: { ...this.host.state().itemSort, key: v } }));
     this.annSort = selectControl(bar, ANNOTATION_SORTS, (v) => this.host.patch({ annotationSort: { ...this.host.state().annotationSort, key: v } }));

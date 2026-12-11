@@ -488,7 +488,7 @@ export class ZoteroLibraryView extends ItemView {
   }
 
   /** Adopta el formato de fila elegido (con el motor y las plantillas de ahora) y redibuja la lista si cambió. */
-  private syncRowFormat(engine: TemplateEngine, templates: Map<string, string>, opts: ContextOptions, rowFormat: string): void {
+  private syncRowFormat(engine: TemplateEngine, opts: ContextOptions, rowFormat: string): void {
     const r = resolveRowFormat(rowFormat);
     if (r.missing && this.rowError !== `missing:${r.missing}`) {
       this.rowError = `missing:${r.missing}`;
@@ -539,7 +539,7 @@ export class ZoteroLibraryView extends ItemView {
     const itemSource = (itemName && templates.get(itemName)) || DEFAULT_ITEM_RENDER;
     const annSource = (annName && templates.get(annName)) || DEFAULT_ANNOTATION_RENDER;
     const opts = { ...this.host.contextOptions(engine), dataDir: settings.zoteroDataDir, imagesFolder: settings.imagesFolder, imageNameTemplate: settings.imageNameTemplate };
-    this.syncRowFormat(engine, templates, opts, state.rowFormat);
+    this.syncRowFormat(engine, opts, state.rowFormat);
     // Con la misma firma una tarjeta de anotación dibujada vale otra vez; si cambia algo que la afecta, se vuelve a dibujar.
     if (!this.indexIds.has(index)) this.indexIds.set(index, this.nextIndexId++);
     const signature = [this.indexIds.get(index), hashText([...templates].map(([k, v]) => `${k}\u0001${v}`).join("\u0000")), annName, settings.imagesFolder, settings.imageNameTemplate, settings.zoteroDataDir].join("\u0002");
