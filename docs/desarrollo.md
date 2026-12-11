@@ -129,13 +129,9 @@ Se mantiene la paginación del candidato. Al llegar a 1000 tarjetas, el DOM crec
 
 ## Control de versiones y colaboración
 
-Esta entrega contiene una sola copia del código actual y sus documentos. `node_modules/`, `.pnpm-store/`, `main.js` y `dist/` se crean al instalar o compilar y no forman parte de la entrega limpia.
+El código público se mantiene en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). Abre las ramas de trabajo desde `main` y sigue las comprobaciones de [contribución](../CONTRIBUTING.md). Git excluye dependencias, compilados y candidatos regenerables, como `node_modules/`, `.pnpm-store/`, `main.js` y `dist/`.
 
-Git local continúa desde el commit inicial de `KNDaniel/Zotero-Library`; la rama `chore/github-readiness` prepara la incorporación de esta fuente sin reemplazar ese historial. Los archivos generados siguen excluidos de Git. Consulta [la guía de GitHub](github.md) y [CONTRIBUTING.md](../CONTRIBUTING.md) para subir la rama, revisar el PR y continuar cada corrección.
-
-La estabilización continúa en `fix/stabilization`, basada en `chore/github-readiness`; el candidato local es 0.9.13. Ambas ramas conservan el padre inicial y siguen pendientes de subida y CI remoto.
-
-El [plan activo](superpowers/plans/2026-12-09-estabilizacion.md) distingue preparación, correcciones pendientes y publicación. Mantén sus casillas acordes con las verificaciones y actualiza las especificaciones solo cuando el comportamiento esté implementado. No acumules informes de sesiones como documentación permanente.
+La [guía de GitHub](github.md) describe el flujo de integración. El [plan de mantenimiento](superpowers/plans/2026-12-10-mantenimiento.md) recoge los trabajos abiertos sobre Resultados.
 
 En la revisión de Obsidian aplica las [guías oficiales de plugins](https://docs.obsidian.md/plugins/releasing/guidelines): APIs públicas de `this.app`, recursos vinculados al ciclo de vida, DOM seguro, estilos compatibles con temas y operaciones de vault adecuadas. La preparación del repositorio no certifica por sí sola la conformidad completa del plugin.
 

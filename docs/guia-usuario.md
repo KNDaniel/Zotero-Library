@@ -1,10 +1,10 @@
 # Guía de usuario
 
-Esta guía describe la versión 0.9.13. El plugin es de escritorio y lee la biblioteca mediante la API local de Zotero.
+Esta guía describe Zotero Library 0.9.13 para Obsidian de escritorio 1.15.0 o posterior. El plugin consulta la biblioteca mediante la API local de Zotero.
 
 ## Requisitos y conexión
 
-1. Instala/activa el plugin copiando `main.js`, `manifest.json` y `styles.css` a `.obsidian/plugins/zotero-library/` y activándolo en Complementos de la comunidad.
+1. En Obsidian, entra en **Ajustes → Complementos de la comunidad → Explorar**, busca **Zotero Library**, instálalo y actívalo. Si ya está instalado, usa **Buscar actualizaciones** en la misma sección. [Ficha de Zotero Library](https://community.obsidian.md/plugins/zotero-library).
 2. Abre Zotero y activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero**.
 3. En **Ajustes → Zotero Library**, revisa:
    - **API local de Zotero**: punto de conexión fijo `http://localhost:23119/api/`. Se muestra como información; no hay que escribir ni cambiar la URL.
@@ -40,15 +40,25 @@ En modo **O**, el número junto a cada etiqueta es su total propio de anotacione
 
 El modo **Ítems** renderiza la metadata de los ítems seleccionados. El modo **Anotaciones** renderiza las anotaciones que sobreviven a los filtros de etiqueta. Se puede cambiar orden, dirección y agrupación. El selector de plantilla de visualización está al final de esa misma fila, a la derecha. La lista de anotaciones carga por lotes; **Mostrar más** incorpora más tarjetas. Al filtrar u ordenar, el panel conserva la tarjeta que estabas leyendo si sigue en los resultados. Cuando queda lejos del principio, **Mostrar anteriores** permite recorrer las páginas previas.
 
+![Modo Anotaciones en Resultados, con tarjetas de texto e imagen y los filtros de etiquetas a la izquierda](../screenshots/plugin-resultados-anotaciones.png)
+
 ## Plantillas
 
 En **Ajustes → Zotero Library → Plantillas**, define una carpeta del vault; admite `.md`, `.njk` y `.txt`. Se incluyen los archivos de sus subcarpetas. En cada función, añade las plantillas que quieras tener disponibles. Las listas generales muestran la ruta completa dentro de la bóveda; los paneles muestran solo el nombre del archivo y conservan la ruta al elegirlo. «Por defecto» usa siempre la plantilla incluida. Quitar o borrar una plantilla activa restablece esa elección a «Por defecto». Al cambiar la carpeta se actualizan las listas y los paneles abiertos. Puedes compartirla con Zotero Integration. Las plantillas pueden incluir o importar archivos de esa carpeta mediante `{% include "fragmento" %}` o `{% import "macros" as m %}`.
 
-El contexto de ítem ofrece campos de Zotero en el nivel superior y variables como `title`, `authors`, `year`, `creators`, `annotations`, `allAnnotations`, `attachments`, `relations`, `item` y `raw`. El contexto de anotación añade `annotation` e `index`; la anotación también está expuesta dentro de `annotations` en plantillas de ítem. El comando **Explorar los datos de un ítem (variables para plantillas)** permite consultar el contexto disponible.
+El contexto de ítem ofrece campos de Zotero en el nivel superior y variables como `title`, `authors`, `year`, `creators`, `annotations`, `allAnnotations`, `attachments`, `relations`, `item` y `raw`. El contexto de anotación añade `annotation` e `index`. En una plantilla de ítem, cada anotación está en `annotations`. [Consulta el contexto en el Explorador de datos](#explorador-de-datos).
 
 Hay siete listas independientes: tarjetas de ítems, tarjetas de anotaciones, metadata + anotaciones, solo metadata, solo anotaciones, bibliografía y enlaces Markdown. El formato de fila se elige únicamente en Ítems y ofrece los seis formatos incluidos. El desplegable **Por defecto** usa la plantilla incluida. El botón **Editar una plantilla por defecto** crea una nota editable en la raíz del vault; después muévela a la carpeta configurada y selecciónala.
 
 **Confianza:** Nunjucks no aísla las plantillas y el plugin desactiva el autoescape para conservar HTML. Trata las plantillas como código de confianza y no uses plantillas de procedencia desconocida. Obsidian neutraliza ciertos elementos y atributos activos al renderizar, pero el plugin no garantiza la neutralización de todo contenido HTML posible.
+
+### Explorador de datos
+
+Pulsa **Datos** en una tarjeta o ejecuta **Explorar los datos de un ítem (variables para plantillas)** desde la paleta. El selector superior permite buscar y cambiar de ítem en toda la biblioteca. Dentro del árbol, usa **Buscar variables o valores** para localizar un campo. El triángulo despliega objetos y listas.
+
+Haz clic en el nombre para copiar una expresión como `{{ title }}`. Haz clic en el valor para copiar solo su contenido. Si abres el Explorador desde una anotación, muestra el contexto del ítem al que pertenece.
+
+![Explorador de datos con el selector de ítem, el buscador y el árbol de variables de plantilla](../screenshots/plugin-explorador-datos.png)
 
 ## Salidas
 
@@ -97,5 +107,3 @@ El selector de visualización de Resultados cambia la plantilla de las tarjetas.
 Los adjuntos sin contenedor muestran «Sin archivo» junto a «Adjunto» cuando se confirma que el archivo local falta.
 
 «Encontrar local» comprueba que el archivo existe antes de mostrarlo y admite enlaces `file://`. Las rutas relativas de adjuntos enlazados requieren su carpeta base de Zotero y no se resuelven automáticamente; comprueba la ruta en Zotero si la acción no está disponible. Los casos pendientes de reproducción están en [las especificaciones](especificaciones.md).
-
-El selector de ítems del **Explorador de datos** permite recorrer toda la biblioteca, también cuando supera los 200 ítems. El buscador acepta clics y escritura dentro del modal. Los títulos largos se cortan con puntos suspensivos para conservar su ancho; la ayuda del título muestra el texto completo.

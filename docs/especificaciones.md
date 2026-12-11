@@ -2,7 +2,7 @@
 
 ## Base y alcance
 
-La fuente de continuación es el **candidato local 0.9.13**, derivado de 0.9.12 local con sus cambios de desarrollo. Paquete y manifiesto coinciden; el candidato todavía no está publicado.
+La versión **0.9.13** está publicada en el directorio de Obsidian y en el repositorio oficial. Paquete y manifiesto coinciden con la versión del release. [Versión 0.9.13 en GitHub](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.13).
 
 El producto es un plugin de escritorio para explorar ítems, colecciones, etiquetas y anotaciones de Zotero en Obsidian y generar salidas mediante plantillas Nunjucks. El código de `src/` y sus pruebas definen los contratos concretos; esta especificación consolida los requisitos vigentes.
 

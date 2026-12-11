@@ -4,7 +4,7 @@ Plugin de escritorio de Obsidian (`zotero-library`), escrito en TypeScript y emp
 
 ## Fuente de verdad
 
-- Base de continuación: candidato 0.9.13, derivado de 0.9.12 local con los cambios de desarrollo incluidos; todavía no publicado.
+- Base de continuación: `main` de [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). La versión 0.9.13 está publicada en GitHub y en el directorio de Obsidian.
 - Comportamiento y contratos: [docs/especificaciones.md](docs/especificaciones.md).
 - Código y tipos: `src/`; ajustes: `src/settings.ts` y `src/settings/SettingTab.ts`.
 - Contexto de plantillas: `src/template/context.ts`; plantillas incluidas: `src/template/defaults.ts`.

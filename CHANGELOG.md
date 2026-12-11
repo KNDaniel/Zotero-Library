@@ -1,6 +1,6 @@
 # Cambios de 0.9.13
 
-Versión de escritorio para explorar una biblioteca local de Zotero y generar notas con plantillas Nunjucks. Requiere Obsidian 1.15.0 o posterior. La instalación y las funciones principales se comprobaron en Windows con Obsidian 1.15.0 y 1.15.1.
+Versión de escritorio para explorar una biblioteca local de Zotero y generar notas con plantillas Nunjucks. Requiere Obsidian 1.15.0 o posterior. La instalación y las funciones principales se comprobaron en Windows con Obsidian 1.15.0 y 1.15.1. La versión está disponible en [Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
 
 - La conexión usa exclusivamente la API oficial `http://localhost:23119/api/`. El transporte nativo no sigue redirecciones. Se retiran la URL editable y el permiso remoto, se ignoran sus valores antiguos y se conserva la selección de biblioteca personal/grupo.
 - La copia de imágenes de anotaciones admite carpetas de datos de Zotero con nombres abreviados de Windows. Se comprueba la ubicación física del PNG en la caché antes de leerlo.
@@ -21,4 +21,4 @@ Versión de escritorio para explorar una biblioteca local de Zotero y generar no
 - Resultados reutiliza las tarjetas que siguen vigentes, muestra progresivamente su contenido y conserva la lectura al filtrar u ordenar. Los ajustes de salida se aplican sin reconstruir las tarjetas.
 - Se añaden regresiones y smoke con el bundle real, CI para Windows y guías de contribución y publicación.
 
-Limitaciones: los adjuntos enlazados con rutas relativas a una carpeta base de Zotero no se resuelven automáticamente. La matriz de validación y las puertas pendientes de publicación están en [la lista de release](docs/lista-release.md).
+Limitaciones: los adjuntos enlazados con rutas relativas a una carpeta base de Zotero no se resuelven automáticamente. Los resultados de validación y de la revisión comunitaria están en [la lista de publicación](docs/lista-release.md).
