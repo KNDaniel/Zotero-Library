@@ -3,7 +3,7 @@
 import http from "node:http";
 
 const HOST = "127.0.0.1";
-const PORT = 23121;
+const PORT = 23119;
 const ITEM = "D2ITEM01";
 const ATTACHMENT = "D2FILE01";
 const date = "2026-01-01T00:00:00Z";
@@ -40,5 +40,5 @@ const server = http.createServer((req, res) => {
   return res.writeHead(200).end(JSON.stringify(selected));
 });
 
-server.listen(PORT, HOST, () => console.log(`D2 synthetic API ready at http://${HOST}:${PORT}/api/`));
+server.listen(PORT, HOST, () => console.log(`D2 synthetic API ready at http://localhost:${PORT}/api/`));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));

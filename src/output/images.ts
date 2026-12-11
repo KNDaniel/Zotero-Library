@@ -1,3 +1,4 @@
+import { LibraryOperationInvalidatedError } from "../source/identity";
 import type { PreviewImage } from "../markdown";
 import { isImagePathInsideFolder } from "../vaultPaths";
 import { isZoteroLibraryCacheImagePath } from "../zoteroImagePaths";
@@ -50,13 +51,14 @@ export async function copyImages(images: PreviewImage[], io: ImageIO, imagesFold
         if (img.key) result.missingKeys.push(img.key);
         continue;
       }
-      const realSource = await io.realpath(img.absolutePath);
-      if (!isZoteroLibraryCacheImagePath(realSource, zoteroDataDir)) throw new Error("La ruta de origen de imagen no pertenece a cache/library de Zotero.");
+      const [realRoot, realSource] = await Promise.all([io.realpath(zoteroDataDir), io.realpath(img.absolutePath)]);
+      if (!isZoteroLibraryCacheImagePath(realSource, realRoot)) throw new Error("La ruta de origen de imagen no pertenece a cache/library de Zotero.");
       const folder = folderOf(img.relativePath);
       if (folder) await io.ensureFolder(folder);
       await io.writeVault(img.relativePath, await io.readDisk(realSource));
       result.copied.push(img.relativePath);
     } catch (e) {
+      if (e instanceof LibraryOperationInvalidatedError) throw e;
       result.failed.push({ path: img.relativePath, error: (e as Error).message });
     }
   }

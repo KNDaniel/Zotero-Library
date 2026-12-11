@@ -1,10 +1,11 @@
 // Prueba de humo del paquete (main.js): API falsa -> carga -> plantilla -> comparación con la nota.
 import Module from "node:module";
-import { ITEM, appWith, entities, makeObsidian, note, requests, mainUrl, template, golden } from "./fake-zotero.mjs";
+import { ITEM, appWith, entities, makeHttpTransport, makeObsidian, note, requests, mainUrl, template, golden } from "./fake-zotero.mjs";
 
 const obsidian = makeObsidian();
+const simulatedHttp = makeHttpTransport(req => obsidian.requestUrl(req));
 const origLoad = Module._load;
-Module._load = function (request, ...rest) { return request === "obsidian" ? obsidian : origLoad.call(this, request, ...rest); };
+Module._load = function (request, ...rest) { return request === "obsidian" ? obsidian : request === "http" || request === "node:http" ? simulatedHttp : origLoad.call(this, request, ...rest); };
 
 const mod = await import(mainUrl);
 const Plugin = mod.default?.default ?? mod.default;

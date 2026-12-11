@@ -5,7 +5,7 @@ import { relatedItemKeys } from "../model/normalize";
 import type { ZoteroAnnotation, ZoteroAttachment, ZoteroCreator, ZoteroItem } from "../model/types";
 import { imageRelativePath as makeImageRelativePath } from "../vaultPaths";
 import { isZoteroKey } from "../zoteroImagePaths";
-import { fileUri, localFileLink, markdownLink, openAnnotationUri, zoteroOpenFirstPageUri, zoteroSelectUri } from "./links";
+import { fileLinkToPath, fileUri, localFileLink, markdownLink, openAnnotationUri, zoteroOpenFirstPageUri, zoteroSelectUri } from "./links";
 
 export interface ContextOptions {
   /** Carpeta de datos de Zotero (contiene storage/ y cache/) */
@@ -46,7 +46,12 @@ export function attachmentFilePath(a: ZoteroAttachment, dataDir: string): string
   if (a.linkMode === "imported_file" || a.linkMode === "imported_url") {
     return a.filename ? `${dataDir.replace(/[\\/]+$/, "")}/storage/${a.key}/${a.filename}` : null;
   }
-  if (a.linkMode === "linked_file") return a.path || null;
+  if (a.linkMode === "linked_file") {
+    const path = a.path;
+    if (path.startsWith("file:")) return fileLinkToPath(path, /^[a-z]:/i.test(path.replace(/^file:\/\/+/, "")) ? "win32" : "linux");
+    // Las rutas relativas de Zotero requieren su carpeta base; no deben enviarse al shell como rutas del plugin.
+    return /^(?:[a-z]:[\\/]|\\\\|\/)/i.test(path) ? path : null;
+  }
   return null;
 }
 

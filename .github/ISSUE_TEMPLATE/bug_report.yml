@@ -1,0 +1,32 @@
+name: Fallo del plugin
+description: Informa de un fallo reproducible sin incluir datos privados.
+title: "[Fallo] "
+body:
+  - type: markdown
+    attributes:
+      value: No adjuntes bóvedas, cachés ni registros completos. Sustituye rutas y datos bibliográficos por ejemplos sintéticos. Para un posible problema de seguridad, sigue SECURITY.md.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Entorno
+      description: Versiones del plugin, Obsidian, Zotero y sistema operativo. Indica si es una compilación local.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      description: Incluye un ejemplo sintético y la configuración relevante, sin credenciales ni datos de tu biblioteca.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado y observado
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnóstico mínimo
+      description: Solo el mensaje relevante y redactado. Puedes añadir una captura con datos sintéticos.

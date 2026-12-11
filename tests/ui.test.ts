@@ -111,12 +111,12 @@ describe("estado: persistencia y utilidades", () => {
     expect(restoreState(undefined)).toEqual(defaultViewState());
     expect(restoreState({ tagMatch: "any" }).includeSubcollections).toBe(true); // completa lo que falte
   });
-  it("visibleTags: filtra sin tildes y pone primero las elegidas", () => {
+  it("visibleTags: filtra sin tildes y mantiene el orden al elegir", () => {
     const panel = derive(index, st({ selectedItems: ["CAPITAL1", "FENOMEN1"] })).tags;
     expect(visibleTags(panel, new Set(), "ESPIRITU").map((t) => t.tag)).toEqual(["espíritu"]);
     const rows = visibleTags(panel, new Set(["Tomo I"]), "");
-    expect(rows[0]).toMatchObject({ tag: "Tomo I", selected: true, count: 2 });
-    expect(rows.map((r) => r.tag)).toEqual(["Tomo I", "espíritu", "mercancía"]);
+    expect(rows.find((r) => r.tag === "Tomo I")).toMatchObject({ tag: "Tomo I", selected: true, count: 2 });
+    expect(rows.map((r) => r.tag)).toEqual(["espíritu", "mercancía", "Tomo I"]);
   });
   it("restoreState completa las plantillas de salida que falten", () => {
     const back = restoreState({ outputTemplates: { full: "a.md" } as never });

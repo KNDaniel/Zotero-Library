@@ -3,7 +3,7 @@
 import http from "node:http";
 
 const HOST = "127.0.0.1";
-const PORT = 23122;
+const PORT = 23119;
 const ITEM_COUNT = 620;
 const ANNOTATION_COUNT = 10_500;
 const base = { dateAdded: "2025-01-01T00:00:00Z", dateModified: "2025-01-01T00:00:00Z", version: 1, tags: [], relations: {} };
@@ -48,5 +48,5 @@ const server = http.createServer((req, res) => {
   return res.writeHead(200).end(JSON.stringify(page));
 });
 
-server.listen(PORT, HOST, () => console.log(`Synthetic scale API ready at http://${HOST}:${PORT}/api/ — ${ITEM_COUNT} items, ${ANNOTATION_COUNT} annotations`));
+server.listen(PORT, HOST, () => console.log(`Synthetic scale API ready at http://localhost:${PORT}/api/ — ${ITEM_COUNT} items, ${ANNOTATION_COUNT} annotations`));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));

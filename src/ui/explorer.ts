@@ -1,5 +1,6 @@
 import { childNodes, pathExpression, previewOf, rootNodes, searchNodes, templateVariable, valueText, type ExplorerNode } from "../explorer/tree";
 import { norm } from "../filter/text";
+import { VirtualList } from "./VirtualList";
 import { Floating } from "./floating";
 
 /** Lo que el explorador necesita saber de la biblioteca (lo aporta el plugin). */
@@ -23,8 +24,7 @@ export interface ExplorerStart {
   selectedKeys?: string[];
 }
 
-/** Cuántos ítems como máximo se listan a la vez en el selector (el buscador filtra el resto). */
-export const PICKER_LIMIT = 200;
+type PickerChoice = { key: string; label: string; folded: string };
 
 /** Hijos que se dibujan de golpe en un nodo con muchos (listas de anotaciones, etc.). */
 export const EXPLORER_PAGE = 100;
@@ -42,12 +42,13 @@ export class DataExplorer {
   private readonly pickLabel: HTMLElement;
   private readonly pickFloat: Floating;
   private readonly pickSearch: HTMLInputElement;
-  private readonly pickList: HTMLElement;
+  private readonly pickList: VirtualList<PickerChoice>;
+  private readonly pickEmpty: HTMLElement;
   private readonly search: HTMLInputElement;
   private readonly note: HTMLElement;
   private readonly tree: HTMLElement;
   private ctx: Record<string, unknown> = {};
-  private choices: Array<{ key: string; label: string; folded: string }> | null = null;
+  private choices: PickerChoice[] | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -63,15 +64,28 @@ export class DataExplorer {
     this.pickLabel = this.pickBtn.createSpan({ cls: "zl-ex-head" });
     this.pickBtn.createSpan({ cls: "zl-coll-chevron", text: "▾" });
     const box = this.el.createDiv({ cls: "zl-ex-picker" });
-    this.pickSearch = box.createEl("input", { cls: "zl-ex-pick-search", type: "search", placeholder: "Buscar ítem…" });
+    this.pickSearch = box.createEl("input", { cls: "zl-ex-pick-search", type: "search", placeholder: "Buscar ítem…", attr: { "aria-label": "Buscar ítem" } });
     this.pickSearch.addEventListener("input", () => this.drawPicker());
-    this.pickList = box.createDiv({ cls: "zl-ex-pick-list" });
-    this.pickFloat = new Floating(this.pickBtn, box, { cls: "zl-float-explorer", maxHeight: 360, minWidth: 320, onClose: () => (this.pickSearch.value = "") });
+    this.pickList = new VirtualList(box, { rowHeight: 28, renderRow: (row, choice) => {
+      row.addClass("zl-ex-pick-item"); row.setText(choice.label); row.setAttribute("title", choice.label);
+      row.toggleClass("is-selected-item", this.selectedKeys.has(choice.key));
+      row.toggleClass("is-current", choice.key === this.itemKey);
+      row.addEventListener("mousedown", event => { event.preventDefault(); this.pickItem(choice.key); });
+    } });
+    this.pickList.el.addClass("zl-ex-pick-list");
+    this.pickEmpty = box.createDiv({ cls: "zl-empty is-hidden", text: "Ningún ítem coincide." });
+    this.pickFloat = new Floating(this.pickBtn, box, {
+      container: this.el.closest<HTMLElement>(".modal") ?? this.el,
+      cls: "zl-float-explorer", maxHeight: 360,
+      maxWidth: () => this.el.clientWidth || 320,
+      onClose: () => (this.pickSearch.value = ""),
+    });
     this.pickBtn.addEventListener("click", () => {
       this.pickFloat.toggle();
       if (this.pickFloat.isOpen) {
         this.drawPicker();
         this.pickFloat.place();
+        this.pickList.refresh();
         this.pickSearch.focus();
       }
     });
@@ -98,7 +112,7 @@ export class DataExplorer {
   }
 
   /** Ítems del selector: los seleccionados en la vista primero y después el resto de la biblioteca, por nombre. */
-  private pickerChoices(): Array<{ key: string; label: string; folded: string }> {
+  private pickerChoices(): PickerChoice[] {
     if (!this.choices) {
       const all = this.source.libraryItems().map((i) => ({ ...i, folded: norm(i.label) }));
       const rank = (k: string): number => (this.selectedKeys.has(k) ? 0 : 1);
@@ -108,21 +122,10 @@ export class DataExplorer {
   }
 
   private drawPicker(): void {
-    this.pickList.empty();
     const words = norm(this.pickSearch.value).split(/\s+/).filter(Boolean);
-    const matches = this.pickerChoices().filter((c) => words.every((w) => c.folded.includes(w)));
-    for (const c of matches.slice(0, PICKER_LIMIT)) {
-      const row = this.pickList.createDiv({ cls: "zl-ex-pick-item", text: c.label, attr: { title: c.label } });
-      row.toggleClass("is-selected-item", this.selectedKeys.has(c.key));
-      row.toggleClass("is-current", c.key === this.itemKey);
-      // mousedown y no click: se elige antes de que el buscador pierda el foco
-      row.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        this.pickItem(c.key);
-      });
-    }
-    if (matches.length === 0) this.pickList.createDiv({ cls: "zl-empty", text: "Ningún ítem coincide." });
-    else if (matches.length > PICKER_LIMIT) this.pickList.createDiv({ cls: "zl-ex-hint", text: `Se muestran ${PICKER_LIMIT} de ${matches.length}; escribe para afinar la búsqueda.` });
+    const matches = this.pickerChoices().filter(c => words.every(w => c.folded.includes(w)));
+    this.pickList.setItems(matches, true);
+    this.pickEmpty.toggleClass("is-hidden", matches.length > 0);
   }
 
   private pickItem(key: string): void {

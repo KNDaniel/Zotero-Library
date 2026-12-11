@@ -145,6 +145,7 @@ export async function runVerification(opts: VerifyOptions): Promise<Check[]> {
         "itemType-filter": "no vienen en /items; se obtuvieron filtrando por itemType=annotation",
         children: "no vienen en /items ni con el filtro; se obtuvieron pidiendo los hijos de cada adjunto",
         none: "no se obtuvieron por ninguna de las tres vías",
+        unknown: "se cargaron sin información sobre la vía utilizada",
       };
       const details = [`Las anotaciones ${labels[index.annotationSource]}.`];
       if (index.annotationErrors) details.push(`Adjuntos cuyas anotaciones no se pudieron leer: ${index.annotationErrors}.`);

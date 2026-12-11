@@ -22,7 +22,7 @@ export interface OutputRequest {
   kind: OutputKind;
   /** Modo de la vista; con «Enlace Markdown» decide si se sacan enlaces de ítems o de anotaciones (por defecto, ítems) */
   mode?: "item" | "annotation";
-  /** Plantilla elegida para esta salida; vacío = la de los ajustes (o la incluida) */
+  /** Plantilla elegida para esta salida; vacío = la incluida en el plugin */
   template: string;
   /** Estilo CSL; vacío = el de los ajustes */
   style: string;
