@@ -1,0 +1,24 @@
+# Cambios de 0.9.13
+
+Versión de escritorio para explorar una biblioteca local de Zotero y generar notas con plantillas Nunjucks. Requiere Obsidian 1.15.0 o posterior. La instalación y las funciones principales se comprobaron en Windows con Obsidian 1.15.0 y 1.15.1.
+
+- La conexión usa exclusivamente la API oficial `http://localhost:23119/api/`. El transporte nativo no sigue redirecciones. Se retiran la URL editable y el permiso remoto, se ignoran sus valores antiguos y se conserva la selección de biblioteca personal/grupo.
+- La copia de imágenes de anotaciones admite carpetas de datos de Zotero con nombres abreviados de Windows. Se comprueba la ubicación física del PNG en la caché antes de leerlo.
+- La caché queda vinculada al origen y a la biblioteca. Las copias antiguas sin identidad se descartan; se necesita Zotero para la primera recarga.
+- Cambiar de biblioteca invalida índices, vistas, diálogos y operaciones pendientes. Una escritura ya enviada puede terminar; se informa de posibles efectos parciales.
+- Los inventarios incompletos no infieren bajas falsas; se rechazan páginas duplicadas o con versiones inconsistentes. Versiones desconocidas o restauradas fuerzan recarga completa.
+- El borrado espera los guardados anteriores; cargas simultáneas no hacen retroceder el índice. Descargar el plugin detiene su inicialización pendiente.
+- Las descargas truncadas no reemplazan una biblioteca completa ni avanzan su versión. Las vías alternativas de anotaciones usan recarga completa al cambiar la versión.
+- Las sugerencias de búsqueda avanzada se ordenan alfabéticamente por su etiqueta española, conservan el identificador de campo y distinguen etiquetas iguales al elegir y al reconstruir condiciones.
+- Los comandos de búsqueda previa, comparación, Explorador e informe avisan si la biblioteca es inválida y descartan operaciones pendientes al cambiar de origen.
+- La vista se recupera tras fallar la primera carga y descarta renders y lotes antiguos al cambiar selección, modo o cerrar, evitando guardar tarjetas vacías.
+- El menú de seleccionados mantiene visibles el buscador y «Limpiar» al desplazar listas largas; refleja cambios y bajas sin perder búsqueda ni foco. La ayuda del modo O describe el total de cada etiqueta.
+- Las listas vacías indican «Sin plantillas personalizadas» y conservan los formatos incluidos.
+- Las plantillas se configuran en siete listas por función, con rutas completas en ajustes y nombres de archivo en paneles. Los ajustes individuales antiguos se migran y «Por defecto» usa siempre la incluida. Las elecciones retiradas no reaparecen al abrir otra vista.
+- «Formato de fila» queda exclusivamente en Ítems con los seis formatos incluidos. Colecciones incorpora plegar/desplegar todas sus ramas y el selector de visualización de Resultados pasa a la barra de orden/agrupación.
+- El Explorador permite recorrer toda la biblioteca, limita el ancho de su lista y conserva el foco y los clics del buscador dentro del modal.
+- Las rutas exactas de plantilla prevalecen sobre alias y conservan espacios iniciales. Borrar o retirar una plantilla impide usar otra por coincidencia de nombre; los eventos de archivos actualizan los controles sin sobrescribir filtros guardados.
+- Resultados reutiliza las tarjetas que siguen vigentes, muestra progresivamente su contenido y conserva la lectura al filtrar u ordenar. Los ajustes de salida se aplican sin reconstruir las tarjetas.
+- Se añaden regresiones y smoke con el bundle real, CI para Windows y guías de contribución y publicación.
+
+Limitaciones: los adjuntos enlazados con rutas relativas a una carpeta base de Zotero no se resuelven automáticamente. La matriz de validación y las puertas pendientes de publicación están en [la lista de release](docs/lista-release.md).

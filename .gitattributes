@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+# Los espacios forman parte del Markdown que protegen las pruebas de oro.
+tests/fixtures/golden-note.md -text whitespace=-blank-at-eol
+tests/fixtures/template-import-anotaciones.md whitespace=-blank-at-eol
+src/template/defaults.ts whitespace=-blank-at-eol
