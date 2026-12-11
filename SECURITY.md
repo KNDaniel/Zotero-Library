@@ -2,7 +2,7 @@
 
 ## Alcance de confianza
 
-Zotero Library es un plugin de escritorio con acceso a APIs de Node y Electron. Lee la API configurada de Zotero, puede leer archivos externos de adjuntos y copiar PNG al vault, y guarda una caché bibliográfica opcional. Nunjucks ejecuta plantillas de confianza sin sandbox. Los detalles están en el [README](README.md) y las [especificaciones](docs/especificaciones.md).
+Zotero Library es un plugin de escritorio con acceso a APIs de Node y Electron. Consulta la API local de Zotero en `http://localhost:23119/api/` y comprueba las rutas de los adjuntos. Si activas la copia de imágenes, lee los PNG referenciados directamente desde `cache/library` tras comprobar su ruta física y los guarda en el vault. La caché bibliográfica es opcional. Nunjucks ejecuta plantillas de confianza sin sandbox. Los detalles están en el [README](README.md) y las [especificaciones](docs/especificaciones.md).
 
 ## Comunicar un problema
 

@@ -1,6 +1,6 @@
 # Contribuir a Zotero Library
 
-El desarrollo continúa desde la fuente local 0.9.12. Lee [AGENTS.md](AGENTS.md), [las restricciones](CONSTRAINTS.md) y [las especificaciones](docs/especificaciones.md) antes de modificar el plugin. El [plan de estabilización](docs/superpowers/plans/2026-12-09-estabilizacion.md) identifica las correcciones pendientes y sus pruebas de aceptación.
+El desarrollo parte de `main` en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). Lee [AGENTS.md](AGENTS.md), [las restricciones](CONSTRAINTS.md) y [las especificaciones](docs/especificaciones.md) antes de modificar el plugin. El [plan de estabilización](docs/superpowers/plans/2026-12-09-estabilizacion.md) identifica las correcciones pendientes y sus pruebas de aceptación.
 
 ## Preparar el entorno
 

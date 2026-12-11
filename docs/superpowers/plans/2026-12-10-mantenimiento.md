@@ -1,6 +1,6 @@
-# Mantenimiento del candidato 0.9.13
+# Mantenimiento de Zotero Library 0.9.13
 
-**Estado al 11 de diciembre de 2026.** Mantenimiento funcional y validación local completados en Windows. El candidato sigue pendiente de integración y publicación.
+**Estado al 11 de diciembre de 2026.** Mantenimiento funcional y validación en Windows completados. La versión 0.9.13 está publicada en GitHub y en Obsidian Community Plugins.
 
 ## Correcciones y comprobaciones
 
@@ -32,5 +32,5 @@ La [matriz de publicación](../../lista-release.md) conserva el alcance de las d
 - [x] **Medir desplazamiento.** Entre 30 y 1000 tarjetas, el DOM de resultados creció de 362 a 12 000 elementos y el heap JavaScript tras recolección pasó de 25,82 a 26,74 MB. Los índices del 1 al 1000 se conservaron. [Método y resultados](../../desarrollo.md#medición-de-las-tarjetas-de-resultados).
 - [ ] **Siguiente mejora propuesta.** Evitar el redibujado por ediciones ajenas con una firma que contemple la plantilla activa y sus dependencias, incluidas las dinámicas. Repetir el ensayo y comprobar que los cambios relevantes y la posición `index` siguen actualizando el contenido.
 - [ ] **Virtualización aplazada.** Mantener la paginación. Medir diseño y pintado durante el desplazamiento manual con tarjetas de alturas variables antes de decidir si se justifica otro cambio.
-- [ ] **Integración remota.** Revisar el [PR #1 hacia `main`](https://github.com/KNDaniel/Zotero-Library/pull/1) y sus comprobaciones antes de integrar. El workflow está preparado para ejecutar las pruebas en Windows.
-- [ ] **Publicación.** Completar revisión comunitaria, acceso al código y verificación de adjuntos antes de etiquetar la versión.
+- [x] **Integración remota.** El [PR #7](https://github.com/KNDaniel/Zotero-Library/pull/7) integró el código en el repositorio original. El CI de Windows y la atestación del tag pasaron.
+- [x] **Publicación.** Se verificaron los tres adjuntos públicos. El directorio completó el análisis y ofrece `0.9.13`. [Ficha y análisis](https://community.obsidian.md/plugins/zotero-library#scorecard).
