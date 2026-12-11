@@ -45,8 +45,8 @@ Comprobación del 11 de diciembre de 2026 en Windows, Node.js 26.13.1 y pnpm 12.
 | Ámbito | Evidencia y estado |
 | --- | --- |
 | Instalación de dependencias | Lockfile congelado correcto; sin cambios de dependencias |
-| Tipos y regresiones | `pnpm run check` correcto: 616 pruebas en 38 archivos; identidades, descargas parciales, salidas canceladas, campos traducidos, recuperación, renders, orden de campos, menú seleccionados y selección de plantillas |
-| Bundle y candidato | Dos builds con igual SHA-256; cinco smoke correctos; prepare/verify correctos; solo tres archivos instalables. El SHA-256 de publicación de `main.js` es `46725c56f25ceccd469f5ca055bea6eb4d7a78ad7e692ed9d6278ab1a5dc2a72`. El código validado en Obsidian coincide byte por byte hasta el comentario de licencias añadido al final. |
+| Tipos y regresiones | `pnpm run check` correcto: 617 pruebas en 38 archivos; identidades, descargas parciales, salidas canceladas, campos traducidos, recuperación, renders, orden de campos, menú seleccionados y selección de plantillas |
+| Bundle y candidato | Dos builds con igual SHA-256; cinco smoke correctos; prepare/verify correctos; solo tres archivos instalables. El SHA-256 de publicación de `main.js` es `6e85b7ac53f5d186074c3f3551c6f86162867334755720c33950db7cb51639f3`. Tras la validación nativa se incorporaron el comentario de licencias y la corrección de copia de PNG desde una ruta abreviada de Windows, cubierta por regresión y smoke de salida. |
 | Contratos conservados | Nota dorada byte por byte; tipos estrictos; ciclo de vida de vistas y concurrencia PNG cubiertos por la suite |
 | Menú contextual y rutas relativas | Reproducción sintética: `attachments:book.pdf` no se resuelve y «Encontrar local» queda desactivado. Soporte de carpeta base fuera del alcance; limitación en changelog y guía |
 | Instalación y recarga en Obsidian | Windows, Obsidian 1.15.0 y 1.15.1. La actualización desde el candidato local anterior conservó los ajustes migrados. La reinstalación con los tres archivos recuperó los ajustes iniciales, abrió la vista y conservó las notas de prueba. |
@@ -57,7 +57,7 @@ Comprobación del 11 de diciembre de 2026 en Windows, Node.js 26.13.1 y pnpm 12.
 | Tarjetas de Resultados | En Obsidian 1.15.1 se midieron las ediciones de la plantilla activa y de una ajena, el crecimiento del DOM y el heap JavaScript tras recolección hasta 1000 tarjetas. [Protocolo y mediciones](desarrollo.md#medición-de-las-tarjetas-de-resultados). |
 | Conexión real con Zotero | «Probar conexión» y sondeo desde la fuente de producción correctos; el transporte definitivo Node HTTP fue comprobado con Zotero real y no sigue redirecciones contra `http://localhost:23119/api/`, API v3. Sin cargar índice, abrir vista de biblioteca ni crear caché real en la bóveda sintética |
 | Datos y salidas | En ambas versiones, el fixture de 11 740 entidades cargó 620 ítems y la sincronización posterior devolvió «sin cambios». Dos notas con el mismo nombre conservaron el contenido de la primera. Los cinco smoke amplían las comprobaciones del bundle. |
-| CI de Windows en GitHub | Pendiente de subir la rama y obtener el resultado sobre el commit que se publicará. |
-| Publicación y comunidad | Pendiente: revisión comunitaria, acceso al código, adjuntos y atestaciones disponibles. Sin push, tag ni release |
+| CI de Windows en GitHub | Consultar las comprobaciones del último commit en el [PR #1](https://github.com/KNDaniel/Zotero-Library/pull/1/checks). |
+| Publicación y comunidad | Pendiente: revisión comunitaria, acceso al código, adjuntos y atestaciones disponibles. Rama subida para revisión; publicación pendiente |
 
 Los cuatro registros del plugin revisados tras la actualización y la reinstalación quedaron sin entradas de error. El [plan de mantenimiento](superpowers/plans/2026-12-10-mantenimiento.md) identifica el bundle por SHA-256 y recoge los pendientes de rendimiento e integración.

@@ -12,7 +12,7 @@ function fakeIO(realSource = source.absolutePath) {
   const io: ImageIO = {
     vaultExists: vi.fn(async () => false),
     diskExists: vi.fn(async () => true),
-    realpath: vi.fn(async () => realSource),
+    realpath: vi.fn(async (path: string) => path === "/zotero" ? path : realSource),
     readDisk: vi.fn(async () => new ArrayBuffer(4)),
     ensureFolder: vi.fn(async () => undefined),
     writeVault: vi.fn(async () => undefined),
@@ -21,6 +21,19 @@ function fakeIO(realSource = source.absolutePath) {
 }
 
 describe("copia de imágenes de Zotero", () => {
+  it("copia una imagen cuando Windows expande la ruta corta de la carpeta de datos", async () => {
+    const shortRoot = "C:/BIBLIO~1";
+    const longRoot = "C:/Biblioteca de ejemplo";
+    const image = { ...source, absolutePath: shortRoot + "/cache/library/ABCDEFGH.png" };
+    const io = fakeIO();
+    io.realpath = async path => path.replace(shortRoot, longRoot);
+
+    const result = await copyImages([image], io, "Images", shortRoot);
+
+    expect(result.copied).toEqual([image.relativePath]);
+    expect(io.readDisk).toHaveBeenCalledWith(longRoot + "/cache/library/ABCDEFGH.png");
+  });
+
   it("rechaza enlaces simbólicos cuyo destino real sale de cache/library", async () => {
     const io = fakeIO("/private/secret.png");
     const result = await copyImages([source], io, "Images", "/zotero");

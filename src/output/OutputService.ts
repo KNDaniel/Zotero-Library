@@ -167,8 +167,8 @@ export class OutputService {
 
   private imageIO(zoteroDataDir: string, assertCurrent: () => void, beforeWrite: () => void): ImageIO {
     const { vault } = this.host.app;
-    const checkedRealPath = async (path: string): Promise<string> => {
-      if (!isZoteroLibraryCacheImagePath(path, zoteroDataDir)) {
+    const checkedRealPath = async (path: string, inputRoot: string): Promise<string> => {
+      if (!isZoteroLibraryCacheImagePath(path, inputRoot)) {
         throw new Error("La ruta de origen de imagen no pertenece a cache/library de Zotero.");
       }
       const [realDataDir, realPath] = await Promise.all([fsp.realpath(zoteroDataDir), fsp.realpath(path)]);
@@ -181,15 +181,16 @@ export class OutputService {
       vaultExists: (p) => vault.adapter.exists(normalizePath(p)),
       diskExists: async (p) => {
         try {
-          await checkedRealPath(p);
+          await checkedRealPath(p, zoteroDataDir);
           return true;
         } catch {
           return false;
         }
       },
-      realpath: checkedRealPath,
+      realpath: (p) => p === zoteroDataDir ? fsp.realpath(zoteroDataDir) : checkedRealPath(p, zoteroDataDir),
       readDisk: async (p) => {
-        const realPath = await checkedRealPath(p);
+        // copyImages entrega una ruta física. Validarla contra la raíz física antes de leer.
+        const realPath = await checkedRealPath(p, await fsp.realpath(zoteroDataDir));
         const b = await fsp.readFile(realPath);
         return Uint8Array.from(b).buffer;
       },

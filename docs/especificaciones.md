@@ -70,7 +70,7 @@ Verificación local del 11 de diciembre de 2026, en Windows con Node.js 26.13.1 
 | Control | Resultado |
 | --- | --- |
 | Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 616 pruebas en 38 archivos |
+| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 617 pruebas en 38 archivos |
 | Compilación de producción | Correcta |
 | Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
 | Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |

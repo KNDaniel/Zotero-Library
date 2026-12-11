@@ -2,9 +2,9 @@
 
 ## Estado comprobado y recomendación
 
-Comprobación del 10 de diciembre de 2026. El destino es [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library), que sigue siendo privado. La consulta remota confirma una sola rama, `main`, en `9eb5c2d6ca9ae4a1e8f016371a58e5b90a2d0246`; su raíz contiene únicamente `README.md`. [Actions](https://github.com/KNDaniel/Zotero-Library/actions) no tiene ejecuciones y [Releases](https://github.com/KNDaniel/Zotero-Library/releases) no tiene versiones. El código desarrollado todavía está en la rama local `fix/stabilization`, que incorpora la preparación de GitHub como ancestro.
+La rama `fix/stabilization` se revisa en el [PR #1 hacia `main`](https://github.com/KNDaniel/Zotero-Library/pull/1) del repositorio privado KNDaniel/Zotero-Library. GitHub Actions comprueba cada actualización del PR en Windows.
 
-El candidato local 0.9.13 incluye las mejoras de plantillas y paneles. El mensaje de las listas vacías es «Sin plantillas personalizadas»; los cinco formatos incluidos de enlaces continúan disponibles. La suite tiene 616 pruebas en 38 archivos. El smoke de notas duplicadas fija explícitamente el nombre que se intenta repetir, para probar la no sobrescritura también cuando cambia el minuto entre acciones. La evidencia y las limitaciones de validación se mantienen en [la matriz de publicación](lista-release.md), que diferencia pruebas automatizadas, Chromium aislado y Obsidian nativo.
+El candidato local 0.9.13 incluye las mejoras de plantillas y paneles. El mensaje de las listas vacías es «Sin plantillas personalizadas»; los cinco formatos incluidos de enlaces continúan disponibles. La suite tiene 617 pruebas en 38 archivos. El smoke de notas duplicadas fija explícitamente el nombre que se intenta repetir, para probar la no sobrescritura también cuando cambia el minuto entre acciones. La evidencia y las limitaciones de validación se mantienen en [la matriz de publicación](lista-release.md), que diferencia pruebas automatizadas, Chromium aislado y Obsidian nativo.
 
 La preparación incluye fuente, fixtures sintéticos, documentación, licencia MIT, avisos de terceros, normas de contribución y CI. `node_modules/`, `.pnpm-store/`, `main.js`, `dist/`, cachés, registros y configuración de bóvedas quedan fuera de Git. La captura incluida conserva la autorización documentada en el README.
 
@@ -14,13 +14,13 @@ La revisión de código y las tareas concretas están en el [plan de mantenimien
 
 | Prioridad | Trabajo recomendado | Criterio de cierre |
 | --- | --- | --- |
-| P1 | Subir `fix/stabilization` y abrir un PR en borrador hacia `main`, cuando se autorice la subida. | Fuente y documentación en GitHub; `compatibility` en Windows y `verify` aprobados sobre el mismo commit. El push a esta rama por sí solo no activa el workflow actual; el PR sí. |
+| P1 | Revisar el PR en borrador hacia `main`. | Fuente y documentación en GitHub; `compatibility` en Windows y `verify` aprobados sobre el mismo commit. El push a esta rama por sí solo no activa el workflow actual; el PR sí. |
 | P2 | Preparar la primera distribución comunitaria después de validar e integrar. | Fuente accesible, manifiesto correcto en la rama predeterminada, revisión del directorio atendida y release con tag igual a la versión y los tres adjuntos verificados. [Proceso oficial](https://docs.obsidian.md/Plugins/Releasing/Submit%20your%20plugin). |
 | P2 | Priorizar la invalidación por dependencias de plantilla y medir diseño y pintado antes de decidir sobre virtualización. | Usar la [medición reproducible de Resultados](desarrollo.md#medición-de-las-tarjetas-de-resultados) y ampliar el recorrido si crece el número de tarjetas montadas durante el uso habitual. |
 
 Para las pruebas nativas, utiliza exclusivamente datos de prueba y la API fija `http://localhost:23119/api/`. Si se utiliza el servidor de fixtures, Zotero debe estar cerrado para que no haya conflicto de puerto. No trasladar cachés ni metadatos privados a la bóveda sintética. La raíz del mock y los recursos de biblioteca están cubiertos por una regresión de diagnóstico.
 
-El candidato pasó la validación nativa en Windows. La rama está preparada para abrir un PR en borrador con CI de Windows cuando se autorice su subida. La publicación queda después de esa entrega. Las capacidades de protección de ramas y atestaciones se comprueban en el repositorio y plan contratados antes de configurarlas.
+El candidato pasó la validación nativa en Windows. La rama está en revisión en GitHub. La publicación queda después de esa entrega. Las capacidades de protección de ramas y atestaciones se comprueban en el repositorio y plan contratados antes de configurarlas.
 
 ## Subir la rama preparada
 

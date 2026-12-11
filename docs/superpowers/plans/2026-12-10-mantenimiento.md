@@ -24,7 +24,7 @@ Se ejecutó el mismo candidato en Obsidian **1.15.0** (mínimo declarado) y **1.
 | Salida | Dos acciones «Nueva nota» con el mismo nombre produjeron notas distintas. Se releyó y comparó el contenido de la primera. |
 | Registro | Cero entradas de error en los cuatro registros del plugin revisados tras actualización y reinstalación. |
 
-La [matriz de publicación](../../lista-release.md) conserva el alcance de las demás comprobaciones. La validación de este mantenimiento se limitó a Windows. El empaquetado para GitHub añade al final de ese mismo JavaScript un comentario con las licencias. El hash de distribución y las dos regresiones adicionales de empaquetado figuran en la matriz.
+La [matriz de publicación](../../lista-release.md) conserva el alcance de las demás comprobaciones. La validación de este mantenimiento se limitó a Windows. El candidato de distribución incorpora además las licencias y la corrección de rutas abreviadas de Windows detectada en CI. La matriz recoge el hash del paquete y la verificación automatizada posterior.
 
 ## Rendimiento y próximos pasos
 
@@ -32,5 +32,5 @@ La [matriz de publicación](../../lista-release.md) conserva el alcance de las d
 - [x] **Medir desplazamiento.** Entre 30 y 1000 tarjetas, el DOM de resultados creció de 362 a 12 000 elementos y el heap JavaScript tras recolección pasó de 25,82 a 26,74 MB. Los índices del 1 al 1000 se conservaron. [Método y resultados](../../desarrollo.md#medición-de-las-tarjetas-de-resultados).
 - [ ] **Siguiente mejora propuesta.** Evitar el redibujado por ediciones ajenas con una firma que contemple la plantilla activa y sus dependencias, incluidas las dinámicas. Repetir el ensayo y comprobar que los cambios relevantes y la posición `index` siguen actualizando el contenido.
 - [ ] **Virtualización aplazada.** Mantener la paginación. Medir diseño y pintado durante el desplazamiento manual con tarjetas de alturas variables antes de decidir si se justifica otro cambio.
-- [ ] **Integración remota.** Cuando se autorice la subida, abrir el PR hacia `main` y comprobar los resultados de Actions. El workflow está preparado para ejecutar las pruebas en Windows.
+- [ ] **Integración remota.** Revisar el [PR #1 hacia `main`](https://github.com/KNDaniel/Zotero-Library/pull/1) y sus comprobaciones antes de integrar. El workflow está preparado para ejecutar las pruebas en Windows.
 - [ ] **Publicación.** Completar revisión comunitaria, acceso al código y verificación de adjuntos antes de etiquetar la versión.

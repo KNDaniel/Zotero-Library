@@ -3,6 +3,7 @@
 Versión de escritorio para explorar una biblioteca local de Zotero y generar notas con plantillas Nunjucks. Requiere Obsidian 1.15.0 o posterior. La instalación y las funciones principales se comprobaron en Windows con Obsidian 1.15.0 y 1.15.1.
 
 - La conexión usa exclusivamente la API oficial `http://localhost:23119/api/`. El transporte nativo no sigue redirecciones. Se retiran la URL editable y el permiso remoto, se ignoran sus valores antiguos y se conserva la selección de biblioteca personal/grupo.
+- La copia de imágenes de anotaciones admite carpetas de datos de Zotero con nombres abreviados de Windows. Se comprueba la ubicación física del PNG en la caché antes de leerlo.
 - La caché queda vinculada al origen y a la biblioteca. Las copias antiguas sin identidad se descartan; se necesita Zotero para la primera recarga.
 - Cambiar de biblioteca invalida índices, vistas, diálogos y operaciones pendientes. Una escritura ya enviada puede terminar; se informa de posibles efectos parciales.
 - Los inventarios incompletos no infieren bajas falsas; se rechazan páginas duplicadas o con versiones inconsistentes. Versiones desconocidas o restauradas fuerzan recarga completa.
