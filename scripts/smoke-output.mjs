@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import Module from "node:module";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { ITEM, entities, golden, makeObsidian, note, mainUrl, template } from "./fake-zotero.mjs";
+import { ITEM, entities, golden, makeHttpTransport, makeObsidian, note, mainUrl, template } from "./fake-zotero.mjs";
 
 installDom();
 const clip = [];
@@ -30,6 +30,7 @@ const buildTree = () => {
   return entries;
 };
 const vault = {
+  on: () => ({}),
   adapter: { exists: async (p) => files.has(p) || folders.has(p), readBinary: async (p) => files.get(p).content, writeBinary: async (p, b) => void putFile(p, b), remove: async (p) => void files.delete(p) },
   getFiles: () => [...files.values()].map((f) => f.file),
   cachedRead: async (f) => files.get(f.path).content,
@@ -60,6 +61,7 @@ base.requestUrl = async (req) => {
   }
   return original(req);
 };
+const simulatedHttp = makeHttpTransport(req => base.requestUrl(req));
 const origLoad = Module._load;
 const nativeFs = origLoad.call(Module, "fs");
 const simulatedFs = Object.create(nativeFs);
@@ -80,6 +82,7 @@ Object.defineProperty(simulatedFs, "promises", {
 });
 Module._load = function (r, ...rest) {
   if (r === "obsidian") return base;
+  if (r === "http" || r === "node:http") return simulatedHttp;
   if (r === "fs") return simulatedFs;
   return origLoad.call(this, r, ...rest);
 };
@@ -96,6 +99,7 @@ async function session(dataDir) {
   const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
   await p.onload();
   p.settings.zoteroDataDir = dataDir;
+  p.settings.templateLists.full = ["import.md"];
   const view = p.views["zotero-library-view"]({ app });
   await view.open(document.body);
   await view.ready;
@@ -120,7 +124,11 @@ click(btn("Nueva nota")); await sleep(500);
 const created = [...files.keys()].filter((k) => k.startsWith("Zotero Library/Salidas/"));
 check("«Nueva nota» crea el archivo en la carpeta configurada", created.length === 1 && /^Zotero Library\/Salidas\/Zotero Library \d{4}-\d\d-\d\d \d{4}\.md$/.test(created[0]), created[0]);
 check("la nota nueva contiene la nota y se abre", files.get(created[0]).content === note && opened.length === 1 && folders.has("Zotero Library/Salidas"));
+// Repetir el mismo nombre explícito: el reloj puede cambiar de minuto entre ambas acciones.
+const savedNoteName = s.p.settings.noteNameItem;
+s.p.settings.noteNameItem = created[0].split("/").pop().replace(/\.md$/, "");
 click(btn("Nueva nota")); await sleep(500);
+s.p.settings.noteNameItem = savedNoteName;
 const created2 = [...files.keys()].filter((k) => k.startsWith("Zotero Library/Salidas/"));
 check("una segunda nota con el mismo nombre no pisa la primera y añade la clave de Zotero", created2.length === 2 && created2.some((k) => / [A-Z0-9]{8}\.md$/.test(k)), created2.map((k) => k.split("/").pop()).join(" | "));
 

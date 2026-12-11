@@ -2,17 +2,15 @@ import type { ZoteroApiObject } from "../model/types";
 import { ZoteroConnectionError, type HttpClient, type HttpResponse } from "./http";
 import { bibHtmlToEntries } from "../output/bibliography";
 import type { AnnotationSource, Changes, PingResult, ProgressCallback, RawLibrary, ZoteroSource } from "./ZoteroSource";
-import { validateLibraryPath, validateZoteroBaseUrl } from "./endpoint";
+import { validateLibraryPath, ZOTERO_LOCAL_API_URL } from "./endpoint";
 
 export interface LocalApiOptions {
-  /** p. ej. http://localhost:23119 */
-  baseUrl: string;
   /** users/0 para la biblioteca personal, groups/<id> para un grupo */
   libraryPath: string;
   http: HttpClient;
   pageSize?: number;
   concurrency?: number;
-  allowRemoteHost?: boolean;
+  assertCurrent?: () => void;
 }
 
 type Query = Record<string, string | number | undefined>;
@@ -39,6 +37,14 @@ export const CONNECTION_HINT =
   "Comprueba que Zotero está abierto y que, en Zotero > Ajustes > Avanzado, está activada la opción " +
   "«Permitir que otras aplicaciones de este equipo se comuniquen con Zotero».";
 
+/** Una respuesta parcial nunca representa una nueva versión completa de la biblioteca. */
+export class IncompleteLibraryError extends Error {
+  constructor(public readonly resource: string) {
+    super(`La descarga está incompleta (${resource}). Se conserva la última biblioteca completa; vuelve a sincronizar.`);
+    this.name = "IncompleteLibraryError";
+  }
+}
+
 export class LocalApiSource implements ZoteroSource {
   readonly apiRoot: string;
   readonly libraryRoot: string;
@@ -48,11 +54,13 @@ export class LocalApiSource implements ZoteroSource {
   /** null = aún no se sabe si la API entrega todo sin paginar */
   private unpaged: boolean | null = null;
   requests = 0;
+  private readonly assertCurrent: () => void;
 
   constructor(opts: LocalApiOptions) {
-    this.apiRoot = `${validateZoteroBaseUrl(opts.baseUrl, opts.allowRemoteHost)}/api`;
+    this.apiRoot = ZOTERO_LOCAL_API_URL.replace(/\/$/, "");
     this.libraryRoot = `${this.apiRoot}/${validateLibraryPath(opts.libraryPath)}`;
     this.http = opts.http;
+    this.assertCurrent = opts.assertCurrent ?? (() => {});
     this.pageSize = Math.min(Math.max(opts.pageSize ?? 100, 1), 100);
     this.concurrency = Math.max(opts.concurrency ?? 4, 1);
   }
@@ -68,6 +76,7 @@ export class LocalApiSource implements ZoteroSource {
 
   /** Petición cruda a la biblioteca (o a la raíz de la API con `root: "api"`). */
   async get(path: string, query: Query = {}, root: "library" | "api" = "library"): Promise<HttpResponse> {
+    this.assertCurrent();
     const url = this.buildUrl(root === "library" ? this.libraryRoot : this.apiRoot, path, query);
     this.requests++;
     try {
@@ -129,7 +138,9 @@ export class LocalApiSource implements ZoteroSource {
       const data = this.asArray(res);
       const total = num(res.headers["total-results"]);
       const libraryVersion = num(res.headers["last-modified-version"]) ?? 0;
-      if (total !== undefined && data.length >= total) {
+      if (new Set(data.map(e => e.key)).size !== data.length) throw new IncompleteLibraryError(path);
+      if (total !== undefined && data.length > total) throw new IncompleteLibraryError(path);
+      if (total !== undefined && data.length === total) {
         this.unpaged = true;
         onProgress?.(data.length, total);
         return { data, total, libraryVersion, truncated: false, mode: "unpaged" };
@@ -144,14 +155,25 @@ export class LocalApiSource implements ZoteroSource {
     const totalHeader = num(first.headers["total-results"]);
     const data: ZoteroApiObject[] = [...firstData];
 
+    const seen = new Set(firstData.map(e => e.key));
+    if (seen.size !== firstData.length) throw new IncompleteLibraryError(path);
+    const append = (res: HttpResponse): ZoteroApiObject[] => {
+      const version = num(res.headers["last-modified-version"]) ?? 0;
+      const total = num(res.headers["total-results"]);
+      if (libraryVersion > 0 && version > 0 && version !== libraryVersion || totalHeader !== undefined && total !== undefined && total !== totalHeader) throw new IncompleteLibraryError(path);
+      const page = this.asArray(res);
+      for (const entity of page) {
+        if (seen.has(entity.key)) throw new IncompleteLibraryError(path);
+        seen.add(entity.key);
+      }
+      data.push(...page);
+      return page;
+    };
     if (totalHeader === undefined) {
-      // Sin Total-Results: seguir hasta que una página venga incompleta.
+      // El servidor puede limitar por debajo de limit: solo una página vacía confirma el fin.
       let last = firstData;
-      let start = firstData.length;
-      while (last.length === limit) {
-        last = this.asArray(await this.getOk(path, { ...query, limit, start }));
-        data.push(...last);
-        start += limit;
+      while (last.length > 0) {
+        last = append(await this.getOk(path, { ...query, limit, start: data.length }));
         onProgress?.(data.length, data.length);
       }
       return { data, total: data.length, libraryVersion, truncated: false, mode: "paged" };
@@ -166,12 +188,12 @@ export class LocalApiSource implements ZoteroSource {
     for (let i = 0; i < starts.length; i += this.concurrency) {
       const chunk = starts.slice(i, i + this.concurrency);
       const pages = await Promise.all(
-        chunk.map(async (start) => this.asArray(await this.getOk(path, { ...query, limit, start }))),
+        chunk.map((start) => this.getOk(path, { ...query, limit, start })),
       );
-      for (const page of pages) data.push(...page);
+      for (const page of pages) append(page);
       onProgress?.(Math.min(data.length, totalHeader), totalHeader);
     }
-    return { data, total: totalHeader, libraryVersion, truncated: data.length < totalHeader, mode: "paged" };
+    return { data, total: totalHeader, libraryVersion, truncated: data.length !== totalHeader, mode: "paged" };
   }
 
   async fetchLibrary(onProgress?: ProgressCallback): Promise<RawLibrary> {
@@ -180,6 +202,7 @@ export class LocalApiSource implements ZoteroSource {
     this.requests = 0;
     const startedAt = Date.now();
     const items = await this.getPaged("/items", {}, onProgress);
+    if (items.truncated) throw new IncompleteLibraryError("ítems");
     const byKey = new Map<string, ZoteroApiObject>();
     for (const e of items.data) byKey.set(e.key, e);
 
@@ -192,10 +215,12 @@ export class LocalApiSource implements ZoteroSource {
       // Vía B: filtrar por tipo de ítem.
       try {
         const filtered = await this.getPaged("/items", { itemType: "annotation" });
+        if (filtered.truncated) throw new IncompleteLibraryError("anotaciones");
         for (const e of filtered.data.filter(isAnnotation)) byKey.set(e.key, e);
         if (filtered.data.some(isAnnotation)) annotationSource = "itemType-filter";
-      } catch {
-        // se prueba la siguiente vía
+      } catch (error) {
+        if (error instanceof IncompleteLibraryError) throw error;
+        // Un endpoint alternativo no soportado puede resolverse por los hijos.
       }
 
       // Vía C: pedir los hijos de cada adjunto que admite anotaciones.
@@ -210,6 +235,7 @@ export class LocalApiSource implements ZoteroSource {
             chunk.map(async (a) => {
               try {
                 const children = await this.getPaged(`/items/${a.key}/children`);
+                if (children.truncated) throw new IncompleteLibraryError("anotaciones del adjunto");
                 for (const e of children.data.filter(isAnnotation)) byKey.set(e.key, e);
               } catch {
                 annotationErrors++;
@@ -223,7 +249,9 @@ export class LocalApiSource implements ZoteroSource {
       }
     }
 
+    if (annotationErrors) throw new IncompleteLibraryError("anotaciones de adjuntos");
     const collections = await this.getPaged("/collections");
+    if (collections.truncated) throw new IncompleteLibraryError("colecciones");
     return {
       entities: [...byKey.values()],
       collections: collections.data,
@@ -247,10 +275,13 @@ export class LocalApiSource implements ZoteroSource {
     const res = await this.get(path, { format: "keys" });
     if (res.status < 200 || res.status >= 300) return null;
     const text = res.text.trim();
-    if (text === "") return new Set();
-    if (text.startsWith("[") || text.startsWith("{")) return null; // devolvió JSON: ignoró el formato
-    const keys = text.match(/\b[A-Z0-9]{8}\b/g);
-    return keys ? new Set(keys) : null;
+    if (text.startsWith("[") || text.startsWith("{")) return null;
+    const total = num(res.headers["total-results"]);
+    if (total === undefined || !Number.isSafeInteger(total) || total < 0) return null;
+    const keys = text ? text.split(/\s+/) : [];
+    if (keys.some(key => !/^[A-Z0-9]{8}$/.test(key))) return null;
+    const unique = new Set(keys);
+    return keys.length === total && unique.size === total ? unique : null;
   }
 
   /**
@@ -263,10 +294,12 @@ export class LocalApiSource implements ZoteroSource {
    */
   async fetchChanges(since: number, known?: { items: Set<string>; collections: Set<string> }): Promise<Changes> {
     const items = await this.getPaged("/items", { since, includeTrashed: 1 });
+    if (items.truncated) throw new IncompleteLibraryError("cambios de ítems");
     const collections = await this.getPaged("/collections", { since });
+    if (collections.truncated) throw new IncompleteLibraryError("cambios de colecciones");
     const res = await this.get("/deleted", { since });
     let deleted: Changes["deleted"] = null;
-    if (res.status >= 200 && res.status < 300 && res.json && typeof res.json === "object") {
+    if (res.status >= 200 && res.status < 300 && res.json && typeof res.json === "object" && !Array.isArray(res.json) && Array.isArray(Reflect.get(res.json, "items")) && Array.isArray(Reflect.get(res.json, "collections"))) {
       const o = res.json as { items?: unknown; collections?: unknown };
       const keys = (v: unknown): string[] => (Array.isArray(v) ? v.filter((k): k is string => typeof k === "string") : []);
       deleted = { items: keys(o.items), collections: keys(o.collections) };

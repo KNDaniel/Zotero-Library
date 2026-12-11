@@ -33,7 +33,7 @@ describe("LocalApiSource", () => {
   it("pagina en orden y reúne todas las entidades", async () => {
     const items = mk(250);
     const { http, calls } = fakeServer(items, []);
-    const src = new LocalApiSource({ baseUrl: "http://localhost:23119/", libraryPath: "/users/0/", http });
+    const src = new LocalApiSource({ libraryPath: "/users/0/", http });
     const raw = await src.fetchLibrary();
     expect(raw.entities.map((e) => e.key)).toEqual(items.map((e) => e.key));
     expect(raw.total).toBe(250);
@@ -45,7 +45,7 @@ describe("LocalApiSource", () => {
   it("sin Total-Results sigue hasta una página incompleta", async () => {
     const items = mk(230);
     const { http } = fakeServer(items, [], { totalHeader: false });
-    const src = new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http });
+    const src = new LocalApiSource({ libraryPath: "users/0", http });
     const raw = await src.fetchLibrary();
     expect(raw.entities).toHaveLength(230);
   });
@@ -56,13 +56,13 @@ describe("LocalApiSource", () => {
       seen = req.headers;
       return resp([], { "total-results": "0" });
     };
-    await new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http }).ping();
+    await new LocalApiSource({ libraryPath: "users/0", http }).ping();
     expect(seen?.["Zotero-API-Version"]).toBe("3");
   });
 
   it("traduce 403, 404 y fallos de red a errores con pista", async () => {
     const mkSrc = (http: HttpClient) =>
-      new LocalApiSource({ baseUrl: "http://localhost:23119", libraryPath: "users/0", http });
+      new LocalApiSource({ libraryPath: "users/0", http });
 
     const e403 = await mkSrc(async () => resp({}, {}, 403)).ping().catch((e) => e);
     expect(e403).toBeInstanceOf(ZoteroConnectionError);
@@ -157,7 +157,7 @@ describe("LibraryIndex", () => {
 
 describe("carga sin paginar y paginación adaptativa", () => {
   const mkSrc = (http: HttpClient) =>
-    new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+    new LocalApiSource({ libraryPath: "users/0", http });
 
   /** Servidor que entrega todo si no se pide límite y respeta un tope si se pide. */
   function server(items: ZoteroApiObject[], opts: { unpaged: boolean; cap?: number }) {
@@ -232,5 +232,77 @@ describe("orden de lectura con empates de sortIndex", () => {
       annotation("NEWNEWNE", "ATTAAAAA", { annotationSortIndex: "00008|000000|00000", dateAdded: "2025-01-01T00:00:00Z" }),
     ]);
     expect(idx.annotationsOf("ITEMAAAA").map((a) => a.key)).toEqual(["NEWNEWNE", "OLDOLDOL"]);
+  });
+});
+
+
+describe("integridad de las descargas", () => {
+  const source = (resource: string) => new LocalApiSource({ libraryPath: "users/0", http: async ({ url }) => {
+    const u = new URL(url);
+    const partial = resource === "items" && u.pathname.endsWith("/items") && !u.searchParams.has("itemType") ||
+      resource === "collections" && u.pathname.endsWith("/collections") ||
+      resource === "filter" && u.searchParams.has("itemType") || resource === "children" && u.pathname.endsWith("/children");
+    if (partial) {
+      const entity = resource === "collections" ? collection("COLAAA01", "A") : resource === "filter" || resource === "children" ? annotation("ANNAAA01", "ATTAAA01") : item("ITEMAAA1");
+      return resp(Number(u.searchParams.get("start") ?? 0) === 0 ? [entity] : [], { "total-results": "2", "last-modified-version": "8" });
+    }
+    if (u.pathname.endsWith("/deleted")) return resp({ items: [], collections: [] });
+    if (u.pathname.endsWith("/collections") || u.searchParams.has("itemType") || u.pathname.endsWith("/children")) return resp([], { "total-results": "0", "last-modified-version": "8" });
+    const list = [item("ITEMAAA1"), attachment("ATTAAA01", "ITEMAAA1"), ...(resource === "items" || resource === "collections" ? [annotation("ANNAAA01", "ATTAAA01")] : [])];
+    return resp(list, { "total-results": String(list.length), "last-modified-version": "8" });
+  } });
+  it.each(["items", "collections", "filter", "children"])("no declara completa una carga truncada de %s", async resource => {
+    await expect(source(resource).fetchLibrary()).rejects.toThrow(/incompleta/);
+  });
+  it.each(["items", "collections"])("rechaza cambios truncados de %s", async resource => {
+    await expect(source(resource).fetchChanges(7)).rejects.toThrow(/incompleta/);
+  });
+});
+
+
+describe("integridad adicional de inventarios y páginas", () => {
+  const source = (http: HttpClient) => new LocalApiSource({ libraryPath: "users/0", http });
+  it.each(["items", "collections", "empty", "missing-total"])("no infiere bajas con inventario %s sin demostrar completitud", async mode => {
+    const s = source(async ({ url }) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/deleted")) return resp(null, {}, 404);
+      if (u.searchParams.get("format") === "keys") {
+        const target = u.pathname.endsWith(mode === "collections" ? "/collections" : "/items");
+        const text = target && mode === "empty" ? "" : "AAAAAAA1\nAAAAAAA2";
+        return { status: 200, json: null, text, headers: target ? mode === "missing-total" ? {} : { "total-results": "4" } : { "total-results": "2" } };
+      }
+      return resp([], { "total-results": "0", "last-modified-version": "8" });
+    });
+    const c = await s.fetchChanges(7, { items: new Set(["AAAAAAA1", "AAAAAAA2", "AAAAAAA3", "AAAAAAA4"]), collections: new Set(["AAAAAAA1", "AAAAAAA2", "AAAAAAA3", "AAAAAAA4"]) });
+    expect(c.deleted).toBeNull();
+  });
+  it.each([{}, { items: [] }, { items: [], collections: "invalid" }])("no acepta /deleted malformado %j como ausencia de bajas", async deleted => {
+    const s = source(async ({ url }) => new URL(url).pathname.endsWith("/deleted") ? resp(deleted) : resp([], { "total-results": "0" }));
+    expect((await s.fetchChanges(7)).deleted).toBeNull();
+  });
+  it.each(["duplicate", "version"])("rechaza páginas incoherentes: %s", async mode => {
+    const s = source(async ({ url }) => {
+      const u = new URL(url), start = Number(u.searchParams.get("start") ?? 0);
+      return resp(start === 0 ? [item("AAAAAAA1"), item("AAAAAAA2")] : [item(mode === "duplicate" ? "AAAAAAA2" : "AAAAAAA3"), item("AAAAAAA4")], { "total-results": "4", "last-modified-version": mode === "version" && start > 0 ? "9" : "8" });
+    });
+    await expect(s.getPaged("/items")).rejects.toThrow(/incompleta/);
+  });
+  it("sin total avanza por el tamaño real hasta una página vacía", async () => {
+    const data = mk(121);
+    const s = source(async ({ url }) => { const u = new URL(url), start = Number(u.searchParams.get("start") ?? 0); return resp(data.slice(start, start + 50), { "last-modified-version": "8" }); });
+    expect((await s.getPaged("/items")).data.map(e => e.key)).toEqual(data.map(e => e.key));
+  });
+  it("sin total detecta páginas repetidas sin declarar éxito", async () => {
+    const s = source(async () => resp([item("AAAAAAA1")], { "last-modified-version": "8" }));
+    await expect(s.getPaged("/items")).rejects.toThrow(/incompleta/);
+  });
+  it("cancelar una bibliografía bloquea los lotes y reintentos siguientes", async () => {
+    let resolve!: (value: HttpResponse) => void;
+    const gate = { promise: new Promise<HttpResponse>(yes => { resolve = yes; }), resolve: (value: HttpResponse) => resolve(value) }; let current = true, calls = 0;
+    const s = new LocalApiSource({ libraryPath: "users/0", assertCurrent: () => { if (!current) throw new Error("cancelled"); }, http: async () => { calls++; return gate.promise; } });
+    const result = s.fetchBibliography(["AAAAAAA1", "AAAAAAA2"], "apa", 1);
+    const rejected = expect(result).rejects.toThrow(/cancelled/);
+    current = false; gate.resolve({ status: 200, headers: {}, text: '<div class="csl-entry">Primera</div>', json: null });
+    await rejected; expect(calls).toBe(1);
   });
 });

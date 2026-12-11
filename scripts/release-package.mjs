@@ -36,6 +36,10 @@ async function sourceMetadata(root) {
   if (typeof manifest.description !== "string" || manifest.description.length > 250 || !manifest.description.endsWith(".")) {
     throw new Error("La descripción del manifiesto debe tener como máximo 250 caracteres y terminar en punto.");
   }
+  const versions = await readJson(resolve(root, "versions.json"));
+  if (!SEMVER.test(manifest.minAppVersion ?? "") || versions?.[manifest.version] !== manifest.minAppVersion) {
+    throw new Error("versions.json debe indicar la minAppVersion del manifiesto para la versión actual.");
+  }
   return { packageJson, manifest };
 }
 
@@ -88,6 +92,10 @@ async function verify(root, directory) {
     if (!(await regularFile(path)) || (await stat(path)).size === 0) throw new Error(`Falta ${name} o está vacío; no se puede marcar el repositorio listo para publicación.`);
   }
   await verifyArtifactDirectory(resolve(directory), manifest.version);
+  for (const name of ARTIFACTS) {
+    const [candidate, source] = await Promise.all([readFile(resolve(directory, name)), readFile(resolve(root, name))]);
+    if (!candidate.equals(source)) throw new Error(`El adjunto ${name} difiere del archivo preparado en la raíz.`);
+  }
   console.log(`Candidato de publicación verificado: ${resolve(directory)} · ${manifest.version}`);
 }
 

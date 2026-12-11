@@ -1,7 +1,7 @@
 {
   "name": "zotero-library",
   "packageManager": "pnpm@12.18.0",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "license": "MIT",
   "description": "Explora ítems, etiquetas y anotaciones de Zotero desde Obsidian y renderízalos o imprímelos con plantillas Nunjucks.",
   "repository": {
@@ -19,6 +19,7 @@
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
     "typecheck": "tsc --noEmit --skipLibCheck",
     "check": "pnpm run typecheck && pnpm exec vitest run",
+    "smoke": "node scripts/smoke-bundle.mjs && node scripts/smoke-view.mjs && node scripts/smoke-sync.mjs && node scripts/smoke-output.mjs && node scripts/smoke-scale.mjs",
     "release:prepare": "node scripts/release-package.mjs prepare",
     "release:verify": "node scripts/release-package.mjs verify",
     "test": "vitest run"

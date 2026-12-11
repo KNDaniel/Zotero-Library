@@ -4,12 +4,16 @@
  * cierra con un clic fuera. Solo DOM: no depende de Obsidian.
  */
 export interface FloatingOptions {
+  /** Contenedor de montaje; dentro de un modal permite respetar su ámbito de foco. */
+  container?: HTMLElement;
   /** Clase extra del contenedor flotante */
   cls?: string;
   /** Altura máxima en píxeles (además de no salirse de la ventana) */
   maxHeight?: number;
   /** Ancho mínimo; por defecto el del disparador */
   minWidth?: number;
+  maxWidth?: number | (() => number);
+  fixedWidth?: number;
   /** Se llama al cerrar (por clic fuera o por `close()`) */
   onClose?: () => void;
 }
@@ -51,7 +55,7 @@ export class Floating {
   ) {
     this.doc = trigger.ownerDocument;
     this.win = this.doc.defaultView ?? window;
-    this.el = this.doc.body.createDiv({ cls: `zl-float is-hidden ${opts.cls ?? ""}`.trim() });
+    this.el = (opts.container ?? this.doc.body).createDiv({ cls: `zl-float is-hidden ${opts.cls ?? ""}`.trim() });
     this.el.appendChild(content);
     Floating.all.add(this);
   }
@@ -94,18 +98,20 @@ export class Floating {
     const vw = this.win.innerWidth || 1200;
     const margin = 8;
     const cap = this.opts.maxHeight ?? 360;
+    const maxWidth = typeof this.opts.maxWidth === "function" ? this.opts.maxWidth() : this.opts.maxWidth;
     const below = vh - r.bottom - margin;
     const above = r.top - margin;
     // Debajo si cabe razonablemente; si no, donde haya más sitio
     const useBelow = below >= Math.min(cap, 200) || below >= above;
     const room = Math.max(120, useBelow ? below : above);
-    const width = Math.max(this.opts.minWidth ?? 0, r.width);
+    const width = Math.min(this.opts.fixedWidth ?? maxWidth ?? vw - margin * 2, Math.max(this.opts.minWidth ?? 0, r.width));
     const left = Math.min(Math.max(margin, r.left), Math.max(margin, vw - Math.max(width, this.el.offsetWidth) - margin));
     if (useBelow) {
       this.el.setCssStyles({
         maxHeight: `${Math.min(cap, room)}px`,
-        minWidth: `${width}px`,
-        maxWidth: `${Math.max(240, vw - margin * 2)}px`,
+        width: this.opts.fixedWidth ? `${width}px` : undefined,
+        minWidth: this.opts.fixedWidth ? "0" : `${width}px`,
+        maxWidth: `${this.opts.fixedWidth ? width : Math.min(maxWidth ?? vw - margin * 2, vw - margin * 2)}px`,
         left: `${left}px`,
         top: `${r.bottom + 2}px`,
         bottom: "auto",
@@ -113,8 +119,9 @@ export class Floating {
     } else {
       this.el.setCssStyles({
         maxHeight: `${Math.min(cap, room)}px`,
-        minWidth: `${width}px`,
-        maxWidth: `${Math.max(240, vw - margin * 2)}px`,
+        width: this.opts.fixedWidth ? `${width}px` : undefined,
+        minWidth: this.opts.fixedWidth ? "0" : `${width}px`,
+        maxWidth: `${this.opts.fixedWidth ? width : Math.min(maxWidth ?? vw - margin * 2, vw - margin * 2)}px`,
         left: `${left}px`,
         bottom: `${vh - r.top + 2}px`,
         top: "auto",

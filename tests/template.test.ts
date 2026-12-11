@@ -249,3 +249,10 @@ describe("claves de anotación en las diferencias", () => {
     expect(annotationKeysIn(compareText("a", "a"))).toEqual([]);
   });
 });
+
+
+it.each([false, true])("las rutas exactas prevalecen sobre alias sin extensión, orden inverso=%s", reverse => {
+  const files = [{ path: "T/Ficha.md", content: "ELEGIDA" }, { path: "T/Ficha.md.njk", content: "OCULTA" }];
+  const templates = buildTemplateMap(reverse ? files.reverse() : files, "T");
+  expect(templates.get("Ficha.md")).toBe("ELEGIDA"); expect(templates.get("Ficha.md.njk")).toBe("OCULTA");
+});

@@ -1,8 +1,7 @@
 // Copia en disco y sincronización incremental, con el paquete real y un Zotero simulado programable.
 import Module from "node:module";
-import { EventEmitter } from "node:events";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { ITEM, appWith, collectionsList, entities, golden, makeObsidian, mainUrl, template } from "./fake-zotero.mjs";
+import { ITEM, appWith, collectionsList, entities, golden, makeHttpTransport, makeObsidian, mainUrl, template } from "./fake-zotero.mjs";
 
 installDom();
 const server = { version: 7, list: structuredClone(entities), mods: new Map(entities.map((e) => [e.key, 7])), deleted: [], supportsSince: true, supportsDeleted: true, supportsKeys: false, down: false, delay: 0 };
@@ -13,11 +12,19 @@ const requestUrl = async ({ url }) => {
   if (server.delay) await sleep(server.delay);
   calls.push(url);
   const u = new URL(url);
-  const path = u.pathname.replace("/api/users/0", "");
+  const path = u.pathname.replace(/^\/api\/(?:users\/0|groups\/42)/, "");
   const h = { "last-modified-version": String(server.version), "zotero-api-version": "3" };
+  if (u.pathname.includes("/groups/42/")) {
+    const b = structuredClone(entities[0]); b.key = "ORIGINB1"; b.data.key = b.key; b.data.title = "Origen B";
+    const list = path === "/collections" || u.searchParams.has("itemType") ? [] : [b];
+    return json(list, { ...h, "last-modified-version": "7", "total-results": String(list.length) });
+  }
+  if (path === "/items" && !u.searchParams.has("itemType") && (u.searchParams.has("since") && server.partialSince || !u.searchParams.has("since") && server.partialFull) && !(u.searchParams.get("limit") === "1" && !u.searchParams.has("start"))) {
+    return json(Number(u.searchParams.get("start") ?? 0) ? [] : server.list.slice(0, 1), { ...h, "total-results": "2" });
+  }
   if (u.searchParams.get("format") === "keys" && server.supportsKeys) {
     const keys = path === "/collections" ? collectionsList.map((c) => c.key) : server.list.map((e) => e.key);
-    return { status: 200, headers: h, text: keys.join("\n"), json: null };
+    return { status: 200, headers: { ...h, "total-results": String(keys.length) }, text: keys.join("\n"), json: null };
   }
   if (path === "/deleted") return server.supportsDeleted ? json({ items: server.deleted, collections: [] }, h) : json(null, h, 404);
   if (path === "/collections") return json(collectionsList, { ...h, "total-results": String(collectionsList.length) });
@@ -31,15 +38,8 @@ const fullDownloads = () => calls.filter((c) => /\/items\?$|\/items$/.test(c)).l
 
 const rendered = [];
 const obsidian = makeObsidian({ requestUrl, MarkdownRenderer: { render: async (_a, md, el) => { rendered.push(md); el.textContent = md; } } });
-// El transporte alternativo del plugin nunca debe salir del simulador ni consultar Zotero en localhost.
-const simulatedHttp = {
-  get: () => {
-    const req = new EventEmitter();
-    req.destroy = (error) => { if (error) queueMicrotask(() => req.emit("error", error)); return req; };
-    queueMicrotask(() => req.emit("error", new Error("simulated offline")));
-    return req;
-  },
-};
+// El transporte nativo se mantiene dentro del simulador.
+const simulatedHttp = makeHttpTransport(req => obsidian.requestUrl(req));
 const origLoad = Module._load;
 Module._load = function (request, ...rest) {
   if (request === "obsidian") return obsidian;
@@ -228,6 +228,55 @@ calls.length = 0;
   await leaves[0].view.ready;
   check("10) y la nueva carga bien", leaves[0].view.health() === "ready" && $$(".zl-items .zl-vrow", leaves[0].view.contentEl).length === 2, leaves[0].view.health());
   check("10) la barra muestra la versión", /^v\d/.test($(".zl-version", leaves[0].view.contentEl)?.textContent ?? "") || $(".zl-version", leaves[0].view.contentEl)?.textContent === "vtest", $(".zl-version", leaves[0].view.contentEl)?.textContent);
+}
+
+// 11) Misma versión en dos bibliotecas de la API local: ni caché ni índice se mezclan.
+{
+  server.version = 7; server.list = structuredClone(entities); server.delay = 0; server.down = false;
+  server.mods = new Map(server.list.map(e => [e.key, 7])); server.deleted = []; server.supportsSince = true; server.supportsDeleted = true;
+  const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
+  await p.onload(); await p.loadLibrary(false); await p.saveCache();
+  p.settings.libraryPath = "groups/42";
+  check("11) la copia de otra biblioteca no se acepta", await p.loadFromCache() === null);
+  const result = await p.syncLibrary();
+  check("11) la misma versión del nuevo recurso exige carga completa", result.status === "full" && p.index.items.has("ORIGINB1") && !p.index.items.has(ITEM));
+}
+
+// 12) Una descarga parcial conserva el snapshot y la fecha; una completa permite avanzar.
+{
+  const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
+  await p.onload(); await p.loadLibrary(false); await p.saveCache();
+  server.version = 8; server.list[0].data.title = "Completo 8"; server.mods.set(ITEM, 8);
+  server.partialSince = true;
+  const full = await p.syncLibrary();
+  check("12) incremental truncado usa una recarga completa válida", full.status === "full" && p.index.items.get(ITEM).title === "Completo 8");
+  const previous = p.index, date = p.lastSyncAt();
+  server.version = 9; server.list[0].data.title = "Completo 9"; server.mods.set(ITEM, 9); server.partialFull = true;
+  const failed = await p.syncLibrary();
+  check("12) no promueve una versión incompleta ni su fecha", failed.status === "failed" && p.index === previous && p.lastSyncAt() === date && p.index.libraryVersion === 8);
+  await p.saveCache();
+  server.partialSince = false; server.partialFull = false;
+  const retry = await p.syncLibrary();
+  check("12) el reintento recupera los cambios omitidos", retry.status === "incremental" && p.index.libraryVersion === 9 && p.index.items.get(ITEM).title === "Completo 9");
+}
+
+// 13) La misma vista recupera paneles tras un arranque offline.
+{
+  disk.clear(); server.down = true;
+  const p = new Plugin(app, { version: "test", dir: ".obsidian/plugins/zotero-library" });
+  await p.onload();
+  const view = p.views["zotero-library-view"]({ app });
+  await view.open(document.body); await view.ready;
+  check("13) el arranque fallido no tiene paneles", view.health() === "failed" && !view.contentEl.querySelector(".zl-items"));
+  server.down = false;
+  click(view.contentEl.querySelector(".zl-topbar .zl-btn"));
+  await waitUntil(() => view.health() === "ready");
+  check("13) sincronizar recupera los tres paneles sin recrear la vista", view.health() === "ready" && view.contentEl.querySelectorAll(".zl-items, .zl-tags, .zl-results").length === 3);
+  const items = view.contentEl.querySelector(".zl-items");
+  click(view.contentEl.querySelector(".zl-topbar .zl-btn"));
+  await waitUntil(() => view.contentEl.querySelector(".zl-status").textContent === "Sincronizado");
+  check("13) la siguiente sincronización conserva las instancias", !!items && items === view.contentEl.querySelector(".zl-items"));
+  await view.close();
 }
 
 console.log(failures ? `\n${failures} comprobación(es) fallida(s)` : "\nRESULTADO: copia en disco y sincronización funcionan de principio a fin");

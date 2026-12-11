@@ -8,7 +8,7 @@ import { defaultTemplateEntries, safeFileName } from "../src/template/defaultNot
 import { DEFAULT_ANNOTATION_RENDER, DEFAULT_ITEM_RENDER, DEFAULT_PRINT_ANNOTATIONS, DEFAULT_PRINT_FULL, DEFAULT_PRINT_META } from "../src/template/defaults";
 import { TemplateEngine, type MomentFn } from "../src/template/engine";
 import { ROW_FORMATS } from "../src/template/rowFormats";
-import { DataExplorer, EXPLORER_PAGE, PICKER_LIMIT, type ExplorerSource } from "../src/ui/explorer";
+import { DataExplorer, EXPLORER_PAGE, type ExplorerSource } from "../src/ui/explorer";
 import { annotation, attachment, item } from "./fixtures";
 import { installObsidianDom } from "./obsidianDom";
 
@@ -361,12 +361,11 @@ describe("explorador: interfaz", () => {
       expect(document.body.contains(el)).toBe(false);
     });
 
-    it("con una biblioteca grande solo se listan los primeros y se avisa", () => {
-      const many = Array.from({ length: PICKER_LIMIT + 50 }, (_, i) => ({ key: `K${i}`, label: `Ítem ${String(i).padStart(4, "0")}` }));
+    it("con una biblioteca grande el buscador filtra toda la biblioteca", () => {
+      const many = Array.from({ length: 250 }, (_, i) => ({ key: `K${i}`, label: `Ítem ${String(i).padStart(4, "0")}` }));
       const { parent } = open({ kind: "item", key: "K1" }, { ...fakeSource(), libraryItems: () => many });
       click(parent.querySelector(".zl-ex-pick")!);
-      expect(itemsOf()).toHaveLength(PICKER_LIMIT);
-      expect(pickerOf().textContent).toContain(`Se muestran ${PICKER_LIMIT} de ${PICKER_LIMIT + 50}`);
+      expect(itemsOf().length).toBeLessThan(250);
       type(pickerOf().querySelector<HTMLInputElement>(".zl-ex-pick-search")!, "0249");
       expect(itemsOf()).toEqual(["Ítem 0249"]);
     });
@@ -374,6 +373,6 @@ describe("explorador: interfaz", () => {
 
   it("un ítem sin datos muestra un aviso en vez de un árbol vacío", () => {
     const { parent } = open({ kind: "item", key: "NADA" });
-    expect(parent.querySelector(".zl-empty")!.textContent).toContain("No hay datos");
+    expect(parent.querySelector(".zl-ex-tree .zl-empty")!.textContent).toContain("No hay datos");
   });
 });

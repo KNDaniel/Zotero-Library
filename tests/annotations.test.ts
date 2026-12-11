@@ -35,7 +35,7 @@ function server(opts: { inItems?: boolean; viaFilter?: boolean; viaChildren?: bo
   return { http, calls };
 }
 
-const src = (http: HttpClient) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+const src = (http: HttpClient) => new LocalApiSource({ libraryPath: "users/0", http });
 const keys = (list: ZoteroApiObject[]) => list.filter((e) => e.data.itemType === "annotation").map((e) => e.key).sort();
 
 describe("lectura de anotaciones desde la API local", () => {
@@ -71,10 +71,8 @@ describe("lectura de anotaciones desde la API local", () => {
     expect(keys(raw.entities)).toEqual([]);
   });
 
-  it("si los hijos fallan, cuenta los errores y sigue cargando", async () => {
-    const raw = await src(server({ childrenFails: true }).http).fetchLibrary();
-    expect(raw.annotationErrors).toBe(1);
-    expect(raw.entities.length).toBe(base.length);
+  it("no declara completa una biblioteca si fallan las anotaciones de un adjunto", async () => {
+    await expect(src(server({ childrenFails: true }).http).fetchLibrary()).rejects.toThrow(/incompleta/);
   });
 
   it("el índice conserva la vía y las anotaciones quedan unidas al ítem", async () => {

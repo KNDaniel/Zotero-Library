@@ -32,6 +32,20 @@ const ALIASES: Record<string, string> = {
   paginas: "pages",
   serie: "series",
   universidad: "university",
+  numero: "issue", doi: "DOI", isbn: "ISBN", issn: "ISSN", url: "url",
+  archivo: "archive", ubicacion: "archiveLocation", biblioteca: "libraryCatalog",
+  derechos: "rights", extra: "extra", acceso: "accessDate", abreviatura: "journalAbbreviation",
+  seccion: "section", informe: "reportNumber", institucion: "institution",
+  "fecha de acceso": "accessDate", "titulo de publicacion": "publicationTitle",
+  "titulo del libro": "bookTitle", "numero de paginas": "numPages",
+  blogtitle: "blogTitle", "titulo del blog": "blogTitle",
+  callnumber: "callNumber", "signatura topografica": "callNumber",
+  casename: "caseName", "nombre del caso": "caseName",
+  citationkey: "citationKey", "clave de cita": "citationKey",
+  code: "code", codigo: "code",
+  codenumber: "codeNumber", "numero de codigo": "codeNumber",
+  committee: "committee", comite: "committee",
+  court: "court", tribunal: "court",
 };
 
 /** Campos virtuales que no son un campo escalar de Zotero. */
@@ -41,7 +55,7 @@ const VIRTUAL = new Set(["author", "editor", "translator", "director", "creator"
 export const FIELD_SUGGESTIONS = [
   "autor", "editor", "traductor", "director", "creador", "año", "siglo", "fecha", "título", "tipo",
   "colección", "etiqueta", "clave", "resumen", "editorial", "revista", "libro", "idioma", "lugar",
-  "volumen", "edición", "páginas", "serie", "universidad",
+  "volumen", "edición", "páginas", "serie", "universidad", "número", "DOI", "ISBN", "ISSN", "URL", "archivo", "ubicación", "biblioteca", "derechos", "extra", "fecha de acceso", "abreviatura", "sección", "informe", "institución", "número de páginas", "título del blog", "signatura topográfica", "nombre del caso", "clave de cita", "código", "número de código", "comité", "tribunal",
 ];
 
 /**
@@ -122,4 +136,45 @@ export function knownFieldNames(index: LibraryIndex): Set<string> {
   const out = new Set<string>();
   for (const item of index.items.values()) for (const k of Object.keys(item.fields)) out.add(norm(k));
   return out;
+}
+
+/** Etiquetas de campos de Zotero según la localización es-ES. */
+const FIELD_LABELS: Record<string, string> = {
+  itemType: "Tipo de elemento", title: "Título", dateAdded: "Fecha de adición", dateModified: "Modificado",
+  source: "Fuente", notes: "Notas", tags: "Etiquetas", attachments: "Adjuntos", related: "Relacionado",
+  url: "URL", rights: "Licencia", series: "Serie", volume: "Volumen", issue: "Número", edition: "Edición",
+  place: "Lugar", publisher: "Editorial", pages: "Páginas", ISBN: "ISBN", publicationTitle: "Publicación", ISSN: "ISSN",
+  date: "Fecha", section: "Sección", callNumber: "Signatura", archiveLocation: "Posición en archivo", distributor: "Distribuidor",
+  extra: "Adicional", journalAbbreviation: "Abrev. de revista", DOI: "DOI", accessDate: "Accedido", seriesTitle: "Título de la serie",
+  seriesText: "Texto de la serie", seriesNumber: "Número de la serie", institution: "Institución", reportType: "Tipo de informe",
+  code: "Código", session: "Sesión", legislativeBody: "Cuerpo legislativo", history: "Historia", reporter: "Acta judicial", court: "Juzgado",
+  numberOfVolumes: "Número de volúmenes", committee: "Comité", assignee: "Responsable", patentNumber: "Número de patente",
+  priorityNumbers: "Números de prioridad", issueDate: "Fecha de publicación", references: "Referencias", legalStatus: "Estado legal",
+  codeNumber: "Número de código", artworkMedium: "Medio", number: "Número", artworkSize: "Tamaño de la obra",
+  libraryCatalog: "Catálogo de biblioteca", videoRecordingFormat: "Formato", interviewMedium: "Medio", letterType: "Tipo",
+  manuscriptType: "Tipo", mapType: "Tipo", scale: "Escala", thesisType: "Tipo", websiteType: "Tipo de página web",
+  audioRecordingFormat: "Formato", label: "Etiqueta", presentationType: "Tipo", meetingName: "Nombre de la reunión",
+  studio: "Estudio", runningTime: "Duración", network: "Red", postType: "Tipo de mensaje", audioFileType: "Tipo de archivo",
+  versionNumber: "Versión", system: "Sistema", company: "Compañía", conferenceName: "Nombre de la conferencia",
+  encyclopediaTitle: "Título de la enciclopedia", dictionaryTitle: "Título del diccionario", language: "Idioma",
+  programmingLanguage: "Lenguaje de programación", university: "Universidad", abstractNote: "Resumen", websiteTitle: "Título de página web",
+  reportNumber: "Número de informe", billNumber: "Número de propuesta de ley", codeVolume: "Volumen del código",
+  codePages: "Páginas del código", dateDecided: "Fecha de sentencia", reporterVolume: "Volumen de las actas",
+  firstPage: "Primera página", documentNumber: "Número de documento", dateEnacted: "Fecha de entrada en vigor",
+  publicLawNumber: "Número de ley pública", country: "País", applicationNumber: "Número de solicitud",
+  forumTitle: "Título de foro o lista de correo", episodeNumber: "Número de episodio", blogTitle: "Título del blog",
+  medium: "Medio", caseName: "Nombre del caso", nameOfAct: "Nombre de la ley", subject: "Asunto",
+  proceedingsTitle: "Título de las actas", bookTitle: "Título del libro", shortTitle: "Título corto", docketNumber: "Número de expediente",
+  numPages: "Número de páginas", programTitle: "Título del programa", issuingAuthority: "Entidad emisora",
+  filingDate: "Fecha de solicitud", genre: "Género", archive: "Archivo", attachmentPDF: "Adjunto PDF", repository: "Repositorio",
+  repositoryLocation: "Ubicación del repositorio", archiveID: "ID de archivo", citationKey: "Clave de cita",
+  identifier: "Identificador", type: "Tipo", format: "Formato", status: "Estado", authority: "Autoridad",
+  organization: "Organización", feed: "Canal", originalDate: "Fecha original", originalPlace: "Lugar original", originalPublisher: "Editorial original",
+};
+
+/** Etiqueta española estable; los campos desconocidos conservan su identificador. */
+export function fieldLabel(name: string): string {
+  const canonical = resolveFieldName(name);
+  const label = FIELD_LABELS[canonical] ?? FIELD_SUGGESTIONS.find((entry) => resolveFieldName(entry) === canonical) ?? name;
+  return label ? label[0]!.toLocaleUpperCase("es-ES") + label.slice(1) : label;
 }

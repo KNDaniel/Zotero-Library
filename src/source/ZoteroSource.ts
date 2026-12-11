@@ -7,7 +7,7 @@ export interface PingResult {
 }
 
 /** Por qué vía llegaron las anotaciones */
-export type AnnotationSource = "items" | "itemType-filter" | "children" | "none";
+export type AnnotationSource = "items" | "itemType-filter" | "children" | "none" | "unknown";
 
 export interface RawLibrary {
   /** Ítems, adjuntos, notas y anotaciones tal como los entrega la API */

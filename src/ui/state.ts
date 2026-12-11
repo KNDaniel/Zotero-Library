@@ -51,7 +51,7 @@ export interface ViewState {
   /** Lista de ítems: orden, agrupación y formato de fila propios (independientes de los de resultados) */
   listSort: { key: ItemSortKey; dir: SortDir };
   listGroup: ItemGroupKey;
-  /** Formato de fila: vacío = el de los ajustes; «builtin:<id>» = uno incluido; si no, ruta de una plantilla */
+  /** Formato de fila incluido: «builtin:<id>»; vacío = Autor (Año) — Título */
   rowFormat: string;
   // --- Panel de etiquetas ---
   tagSearch: string;
@@ -59,6 +59,8 @@ export interface ViewState {
   /** Coincidencia total (Y) o parcial (O) */
   tagMatch: TagMatch;
   // --- Panel de resultados ---
+  renderItemTemplate: string;
+  renderAnnotationTemplate: string;
   mode: ViewMode;
   /** Búsqueda de contenido de las anotaciones: palabras separadas = todas; | separa alternativas */
   contentSearch: string;
@@ -69,7 +71,7 @@ export interface ViewState {
   annotationGroup: AnnotationGroupKey;
   // --- Salida (copiar, insertar, nueva nota) ---
   outputKind: OutputKind;
-  /** Plantilla elegida para cada tipo de salida; vacío = la de los ajustes */
+  /** Plantilla elegida para cada tipo de salida; vacío = la incluida */
   outputTemplates: Record<OutputKind, string>;
   /** Estilo bibliográfico; vacío = el de los ajustes */
   outputStyle: string;
@@ -92,6 +94,8 @@ export function defaultViewState(): ViewState {
     tagSearch: "",
     selectedTags: [],
     tagMatch: "all",
+    renderItemTemplate: "",
+    renderAnnotationTemplate: "",
     mode: "item",
     contentSearch: "",
     contentScope: "both",
@@ -252,13 +256,13 @@ export interface TagRow {
   selected: boolean;
 }
 
-/** Etiquetas visibles en el panel: filtradas por el buscador, las elegidas primero. */
+/** Etiquetas visibles en el panel: filtradas por el buscador y ordenadas alfabéticamente. */
 export function visibleTags(panel: TagPanel, selected: ReadonlySet<string>, search: string): TagRow[] {
   const q = norm(search);
   return panel.tags
     .filter((t) => !q || norm(t.tag).includes(q))
     .map((t) => ({ ...t, selected: selected.has(t.tag) }))
-    .sort((a, b) => (a.selected === b.selected ? collator.compare(a.tag, b.tag) : a.selected ? -1 : 1));
+    .sort((a, b) => collator.compare(a.tag, b.tag));
 }
 
 export function toggleInList(list: string[], value: string): string[] {

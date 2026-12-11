@@ -34,18 +34,16 @@ export interface ResolvedRowFormat {
   missing?: string;
 }
 
-/** Formato elegido en la lista > formato por defecto de los ajustes > Autor (Año) — Título. */
-export function resolveRowFormat(choice: string, settingsDefault: string, templates: Map<string, string>): ResolvedRowFormat {
-  const wanted = choice || settingsDefault || DEFAULT_ROW_FORMAT_ID;
-  if (wanted.startsWith(BUILTIN_PREFIX)) {
-    const f = ROW_FORMATS.find((r) => BUILTIN_PREFIX + r.id === wanted);
-    if (f) return { name: wanted, source: f.source };
-  } else {
-    const source = templates.get(wanted);
-    if (source !== undefined) return { name: wanted, source };
-  }
-  const fallback = ROW_FORMATS[0];
-  return { name: BUILTIN_PREFIX + fallback.id, source: fallback.source, missing: wanted };
+export function isBuiltinRowFormat(value: unknown): value is string {
+  return typeof value === "string" && ROW_FORMATS.some(format => BUILTIN_PREFIX + format.id === value);
+}
+
+/** Solo los formatos incluidos están disponibles en el panel de Ítems. */
+export function resolveRowFormat(choice: string): ResolvedRowFormat {
+  const wanted = choice || DEFAULT_ROW_FORMAT_ID;
+  const format = ROW_FORMATS.find(format => BUILTIN_PREFIX + format.id === wanted);
+  if (format) return { name: wanted, source: format.source };
+  return { name: DEFAULT_ROW_FORMAT_ID, source: ROW_FORMATS[0].source, missing: wanted };
 }
 
 /** El resultado de una fila siempre es una sola línea de texto plano. */

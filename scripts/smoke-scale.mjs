@@ -1,7 +1,7 @@
 // La VISTA COMPLETA con una biblioteca del tamaño de la tuya (564 ítems, 10 500 anotaciones).
 import Module from "node:module";
 import { $, $$, click, installDom, sleep } from "./dom-polyfill.mjs";
-import { appWith, makeObsidian, mainUrl } from "./fake-zotero.mjs";
+import { appWith, makeHttpTransport, makeObsidian, mainUrl } from "./fake-zotero.mjs";
 
 installDom();
 let seed = 12345;
@@ -26,7 +26,8 @@ const requestUrl = async ({ url }) => {
 };
 const rendered = { n: 0 };
 const obsidian = makeObsidian({ requestUrl, MarkdownRenderer: { render: async (_a, md, el) => { rendered.n++; el.textContent = md; } } });
-const origLoad = Module._load; Module._load = function (r, ...rest) { return r === "obsidian" ? obsidian : origLoad.call(this, r, ...rest); };
+const simulatedHttp = makeHttpTransport(req => obsidian.requestUrl(req));
+const origLoad = Module._load; Module._load = function (r, ...rest) { return r === "obsidian" ? obsidian : r === "http" || r === "node:http" ? simulatedHttp : origLoad.call(this, r, ...rest); };
 const Plugin = (await import(mainUrl)).default?.default;
 const app = appWith([]);
 // This benchmark focuses on derivation/rendering, but the normal sync also
@@ -49,7 +50,21 @@ t0 = performance.now(); click($$(".zl-items .zl-actions .zl-seg-btn").find((b) =
 console.log("  ", $(".zl-items .zl-count").textContent, "·", $(".zl-tags .zl-count").textContent, "· tarjetas:", $$(".zl-card").length);
 t0 = performance.now(); click($$(".zl-results .zl-panel-head .zl-seg button")[1]); await sleep(300); t("modo anotación con 10 500 anotaciones", t0);
 console.log("   tarjetas:", $$(".zl-card").length, "·", $(".zl-results .zl-count").textContent);
-t0 = performance.now(); for (let i = 0; i < 10; i++) { click($(".zl-more .zl-btn")); await sleep(30); } t("«Mostrar más» ×10", t0);
+async function nextPage() {
+  const start = performance.now();
+  while (!$(".zl-more .zl-btn")) {
+    if (performance.now() - start > 5000) throw Error("No terminó la página de resultados");
+    await sleep(10);
+  }
+}
+t0 = performance.now();
+for (let i = 0; i < 10; i++) {
+  await nextPage();
+  click($(".zl-more .zl-btn"));
+}
+await nextPage();
+if ($$(".zl-card-body").length !== 330) throw Error("Se esperaban 330 tarjetas completas");
+t("«Mostrar más» ×10", t0);
 console.log("   tarjetas:", $$(".zl-card").length);
 t0 = performance.now(); const sel = $(".zl-results .zl-toolbar select:nth-of-type(4)"); sel.value = "tag"; sel.dispatchEvent(new window.Event("change", { bubbles: true })); await sleep(400); t("agrupar por etiqueta (cada anotación en cada grupo)", t0);
 console.log("   tarjetas:", $$(".zl-card").length, "· grupos:", $$(".zl-group").length);

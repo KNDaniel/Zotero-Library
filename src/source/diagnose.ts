@@ -1,6 +1,6 @@
 import type { HttpClient } from "./http";
 import { ZOTERO_HEADERS } from "./LocalApiSource";
-import { validateLibraryPath, validateZoteroBaseUrl } from "./endpoint";
+import { validateLibraryPath, ZOTERO_LOCAL_API_URL } from "./endpoint";
 
 export interface Transport {
   name: string;
@@ -44,54 +44,31 @@ async function probe(
   }
 }
 
-/**
- * Prueba cada combinación de vía de red (requestUrl de Obsidian y Node http) y
- * de host (127.0.0.1 y localhost) y deduce la causa. Distingue:
- *  - «conexión rechazada»: nada escucha en el puerto (Zotero cerrado u otro puerto);
- *  - «respuesta vacía / conexión reiniciada»: algo escucha pero cierra sin contestar;
- *  - 403: Zotero responde con la API local desactivada;
- *  - funciona solo con una vía o un host concretos.
- */
+/** Comprueba la API local oficial con los transportes disponibles, sin buscar otros destinos. */
 export async function diagnoseConnection(
   transports: Transport[],
-  baseUrl: string,
   libraryPath: string,
-  allowRemoteHost = false,
 ): Promise<Diagnosis> {
-  let url: URL;
-  try {
-    url = new URL(validateZoteroBaseUrl(baseUrl, allowRemoteHost));
-  } catch (error) {
-    return { probes: [], verdict: (error as Error).message };
-  }
   let lib: string;
   try {
     lib = validateLibraryPath(libraryPath);
   } catch (error) {
     return { probes: [], verdict: (error as Error).message };
   }
-  const port = url.port || (url.protocol === "https:" ? "443" : "23119");
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  const loopback = host === "localhost" || host === "::1" || /^127(?:\.\d{1,3}){3}$/.test(host);
-  const hosts = loopback ? [...new Set([host, "127.0.0.1", "localhost"])] : [host];
+  const url = new URL(ZOTERO_LOCAL_API_URL);
+  const port = url.port;
   const probes: Probe[] = [];
-
   for (const t of transports) {
-    for (const host of hosts) {
-      const root = `${url.protocol}//${host}:${port}`;
-      probes.push(await probe(t, host, "ping", `${root}/connector/ping`, ZOTERO_HEADERS));
-      probes.push(await probe(t, host, "api", `${root}/api/${lib}/items?limit=1`, ZOTERO_HEADERS));
-    }
+    probes.push(await probe(t, url.hostname, "ping", ZOTERO_LOCAL_API_URL, ZOTERO_HEADERS));
+    probes.push(await probe(t, url.hostname, "api", `${ZOTERO_LOCAL_API_URL}${lib}/items?limit=1`, ZOTERO_HEADERS));
   }
 
   const working = probes.find((p) => p.kind === "api" && p.status === 200);
   if (working) {
-    const root = `${url.protocol}//${working.host}:${port}`;
     const viaNode = working.transport !== transports[0]?.name;
-    const parts = [`Funciona con ${root} usando ${working.transport}.`];
-    if (working.host !== url.hostname) parts.push(`Cambia la URL de los ajustes a ${root}.`);
+    const parts = [`Funciona con ${ZOTERO_LOCAL_API_URL} usando ${working.transport}.`];
     if (viaNode) parts.push("El plugin usa esa vía automáticamente cuando la de Obsidian falla.");
-    return { probes, workingBaseUrl: root, workingTransport: working.transport, verdict: parts.join(" ") };
+    return { probes, workingBaseUrl: ZOTERO_LOCAL_API_URL, workingTransport: working.transport, verdict: parts.join(" ") };
   }
 
   const answered = probes.find((p) => p.status !== undefined);
@@ -101,7 +78,7 @@ export async function diagnoseConnection(
       return {
         probes,
         verdict:
-          "Zotero está abierto, pero la API local está desactivada. Actívala en Zotero > Ajustes > Avanzado > «Permitir que otras aplicaciones de este equipo se comuniquen con Zotero», reinicia Zotero y reintenta.",
+          "Zotero está abierto, pero la API local está desactivada. Actívala en Zotero > Ajustes > Avanzado > «Permitir que otras aplicaciones de este equipo se comuniquen con Zotero» y reintenta.",
       };
     }
     if (api?.status === 404) {
@@ -118,7 +95,7 @@ export async function diagnoseConnection(
     return {
       probes,
       verdict:
-        `Nada escucha en el puerto ${port} (conexión rechazada en todas las pruebas). Causas probables: Zotero está cerrado, usa otro puerto, o el servidor local de Zotero está desactivado.`,
+        `Nada escucha en el puerto ${port} (conexión rechazada en todas las pruebas). Causas probables: Zotero está cerrado o su servidor local está desactivado.`,
     };
   }
   if (errors.some((e) => EMPTY.test(e))) {
@@ -126,7 +103,7 @@ export async function diagnoseConnection(
       probes,
       verdict:
         `Algo escucha en el puerto ${port}, pero cierra la conexión sin responder. Eso no es lo que hace Zotero cuando funciona. Causas probables: otro programa ocupa ese puerto, un antivirus o proxy intercepta el tráfico local, o Zotero está bloqueado. ` +
-        "Comprueba qué proceso usa el puerto (en Windows: netstat -ano | findstr 23119, y luego tasklist /FI \"PID eq <número>\"), prueba http://127.0.0.1:23119/connector/ping en el navegador y reinicia Zotero.",
+        "Comprueba qué proceso usa el puerto (en Windows: netstat -ano | findstr 23119, y luego tasklist /FI \"PID eq <número>\"), prueba http://localhost:23119/api/ en el navegador y reinicia Zotero.",
     };
   }
   if (errors.some((e) => TIMEOUT.test(e))) {

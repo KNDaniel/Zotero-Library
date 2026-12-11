@@ -82,6 +82,7 @@
 /* ===== 5. Colecciones (botón del panel + menú flotante) ===== */
 .zl-coll-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--zl-gap); width: 100%; height: auto; padding: 2px var(--zl-gap); font-size: var(--font-ui-small); color: var(--zl-muted); background: transparent; border: 1px solid var(--zl-border); box-shadow: none; cursor: pointer; text-align: left; }
 .zl-coll-btn:hover { color: var(--text-normal); background: var(--zl-hover); }
+.zl-selected-button { justify-content: center; text-align: center; }
 .zl-coll-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zl-row-inline { display: flex; align-items: center; justify-content: space-between; gap: var(--zl-gap); margin: var(--zl-gap-s) 0; font-size: var(--font-ui-smaller); }
 .zl-tree { max-height: 180px; overflow: auto; }
@@ -138,10 +139,10 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 
 /* ===== 8. Etiquetas ===== */
 .zl-chosen { display: flex; flex-direction: column; gap: var(--zl-gap-s); }
-.zl-chosen-head { cursor: pointer; color: var(--zl-muted); font-size: var(--font-ui-smaller); user-select: none; }
-.zl-chosen-head:hover { color: var(--text-normal); }
+.zl-chosen-head { width: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; text-align: center; cursor: pointer; color: var(--zl-muted); font-size: var(--font-ui-smaller); user-select: none; }
+.zl-chosen-head:hover { color: var(--text-normal); background: transparent; }
 .zl-chips { display: flex; flex-wrap: wrap; gap: var(--zl-gap-s); }
-.zl-chip { cursor: pointer; padding: 1px 8px; border-radius: var(--radius-l); background: var(--zl-accent); color: var(--text-on-accent); font-size: var(--font-ui-smaller); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zl-chip { cursor: pointer; padding: 1px 8px; border: 1px solid var(--zl-accent); border-radius: var(--radius-l); background: transparent; color: var(--text-normal); font-size: var(--font-ui-smaller); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===== 9. Resultados y tarjetas ===== */
 .zl-results-body { flex: 1; min-height: 0; overflow: auto; padding-right: var(--zl-gap-s); }
@@ -179,10 +180,14 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 .zl-output .zl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .zl-output-status { min-height: 1.2em; font-size: var(--font-ui-smaller); color: var(--zl-muted); white-space: pre-line; }
 .zl-output-status.is-error { color: var(--text-error); }
-.zl-more { text-align: center; padding: var(--zl-gap); }
+.zl-more, .zl-previous { text-align: center; padding: var(--zl-gap); }
 
 /* ===== 10. Desplegables flotantes y ayuda «?» ===== */
 .zl-float { position: fixed; z-index: var(--layer-popover, 40); overflow: auto; box-sizing: border-box; padding: var(--zl-gap); background: var(--background-primary); border: 1px solid var(--zl-border); border-radius: var(--radius-m); box-shadow: var(--shadow-s); color: var(--text-normal); font-size: var(--font-ui-small); }
+.zl-float-selected { display: flex; overflow: hidden; }
+.zl-selected-menu { display: flex; flex-direction: column; min-height: 0; min-width: 0; width: 100%; gap: var(--zl-gap-s); }
+.zl-selected-menu > input, .zl-selected-menu > button { flex: 0 0 auto; }
+.zl-selected-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .zl-float-collections .zl-tree { max-height: none; }
 .zl-float-help { max-width: 380px; }
 .zl-help-title { margin-bottom: var(--zl-gap-s); font-weight: var(--font-semibold); }
@@ -226,3 +231,36 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 .zl-ex-val.is-empty, .zl-ex-val.is-null { font-style: italic; opacity: 0.7; }
 .zl-ex-more { margin: var(--zl-gap-s) var(--size-4-4); }
 .zl-ex-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+
+/* Reserva espacio para la lista incluso con muchas condiciones. */
+.zl-items > .zl-search { flex-shrink: 1; min-height: 0; overflow: auto; max-height: 45%; }
+.zl-items > .zl-vlist { flex-shrink: 0; min-height: 100px; }
+.zl-results-count { margin-left: auto; text-align: right; }
+
+.zl-row-tag + .zl-row-tag { margin-left: 0; }
+
+.zl-selected-item-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zl-selected-item-row { padding: 2px var(--zl-gap-s); border-radius: var(--radius-s); cursor: pointer; transition: background-color 100ms ease; }
+.zl-selected-item-row:hover { background: var(--zl-hover); }
+.zl-help-examples { display: flex; flex-wrap: wrap; gap: var(--zl-gap-s); margin-top: var(--zl-gap); }
+
+.zl-float-chosen-tags { max-width: min(420px, calc(100vw - 16px)); }
+
+/* Controles compactos y selector del explorador dentro del ámbito del modal. */
+.zl-coll-expand { margin-left: auto; padding: 2px 6px; min-width: 24px; background: transparent; box-shadow: none; }
+.zl-render-template { margin-left: auto; max-width: 100%; }
+.zl-explorer, .zl-ex-pick, .zl-ex-pick .zl-ex-head { min-width: 0; }
+.zl-ex-pick .zl-ex-head { flex: 1 1 0; text-align: left; }
+.zl-float-explorer { display: flex; overflow: hidden; }
+.zl-ex-picker { display: flex; flex-direction: column; min-height: 0; min-width: 0; width: 100%; }
+.zl-ex-pick-search { flex: 0 0 auto; box-sizing: border-box; }
+.zl-ex-pick-list.zl-vlist { min-height: 0; height: 300px; flex: 0 1 auto; overscroll-behavior: contain; }
+.zl-ex-pick-item { box-sizing: border-box; line-height: 22px; }
+
+/* Listas por función en ajustes: rutas completas, con salto de línea. */
+.zl-template-setting { flex-wrap: wrap; }
+.zl-template-list { flex: 1 0 100%; min-width: 0; }
+.zl-template-entry { display: flex; align-items: center; gap: var(--size-4-2, 8px); padding: 4px 0; }
+.zl-template-path { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.zl-template-entry > button { flex: 0 0 auto; }
+.zl-template-missing { color: var(--text-muted); font-size: var(--font-ui-smaller); }

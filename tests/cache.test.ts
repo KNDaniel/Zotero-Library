@@ -21,10 +21,10 @@ const trashed = (o: ZoteroApiObject): ZoteroApiObject => ({ ...o, data: { ...o.d
 
 describe("copia en disco", () => {
   it("empaqueta y desempaqueta sin perder nada", async () => {
-    const packed = await packCache(raw(), { savedAt: 123, libraryPath: "users/0", plugin: "0.5.0" });
+    const packed = await packCache(raw(), { savedAt: 123, libraryPath: "users/0", sourceId: "http://127.0.0.1:23119/api/users/0", plugin: "0.5.0" });
     expect(packed.byteLength).toBeLessThan(JSON.stringify(raw()).length); // comprimida
     const back = await unpackCache(packed);
-    expect(back?.meta).toEqual({ schema: CACHE_SCHEMA, savedAt: 123, libraryPath: "users/0", plugin: "0.5.0" });
+    expect(back?.meta).toEqual({ schema: CACHE_SCHEMA, savedAt: 123, libraryPath: "users/0", sourceId: "http://127.0.0.1:23119/api/users/0", plugin: "0.5.0" });
     expect(back?.raw).toEqual(raw());
     expect(LibraryIndex.fromRaw(back!.raw).stats().annotations).toBe(2);
   });
@@ -49,7 +49,7 @@ describe("métricas de la última descarga", () => {
     const idx = LibraryIndex.fromRaw(base);
     expect(idx.fetchedAt).toBe(1_700_000_000_000);
     expect(idx.fetchMs).toBe(41_000);
-    const packed = await unpackCache(await packCache(idx.toRaw(), { savedAt: 1, libraryPath: "users/0", plugin: "0.6.1" }));
+    const packed = await unpackCache(await packCache(idx.toRaw(), { savedAt: 1, libraryPath: "users/0", sourceId: "http://127.0.0.1:23119/api/users/0", plugin: "0.6.1" }));
     expect(packed!.raw.fetchedAt).toBe(1_700_000_000_000);
     expect(packed!.raw.fetchMs).toBe(41_000);
     const merged = mergeChanges(packed!.raw, { changed: [], changedCollections: [], deleted: { items: [], collections: [] }, libraryVersion: 101 });
@@ -109,7 +109,7 @@ describe("LocalApiSource.fetchChanges", () => {
     };
     return { http, calls };
   }
-  const src = (http: HttpClient) => new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+  const src = (http: HttpClient) => new LocalApiSource({ libraryPath: "users/0", http });
 
   it("pide lo modificado desde la versión, con la papelera, y lee los borrados", async () => {
     const { http, calls } = server({ deleted: "ok" });
@@ -136,11 +136,11 @@ describe("borrados sin /deleted: comparación de claves", () => {
       if (u.pathname.endsWith("/deleted")) return res(null, {}, 404);
       if (u.searchParams.get("format") === "keys") {
         const body = u.pathname.endsWith("/collections") ? (opts.keysCols ?? "") : opts.keysItems;
-        return body === null || body === undefined ? res([], {}, 200, "[]") : res(null, {}, 200, body);
+        return body === null || body === undefined ? res([], {}, 200, "[]") : res(null, { "total-results": String(body.trim() ? body.trim().split(/\s+/).length : 0) }, 200, body);
       }
       return res([], { "total-results": "0", "last-modified-version": "50" });
     };
-    return new LocalApiSource({ baseUrl: "http://127.0.0.1:23119", libraryPath: "users/0", http });
+    return new LocalApiSource({ libraryPath: "users/0", http });
   }
   const keysText = (ks: string[]) => ks.join("\n");
   const base = ["AAAAAAA1", "AAAAAAA2", "AAAAAAA3", "AAAAAAA4"];
@@ -164,4 +164,29 @@ describe("borrados sin /deleted: comparación de claves", () => {
     expect([...(await server({ keysItems: "", keysCols: "" }).fetchKeys("/collections"))!]).toEqual([]);
     expect(await server({ keysItems: null }).fetchKeys("/items")).toBeNull();
   });
+});
+
+
+describe("identidad de la copia en disco", () => {
+  it("descarta un esquema anterior en lugar de atribuirle el origen actual", async () => {
+    const { gzipSync } = await import("zlib");
+    const bytes = gzipSync(Buffer.from(JSON.stringify({ meta: { schema: 1, savedAt: 123, libraryPath: "users/0", plugin: "0.9.12" }, raw: raw() })));
+    expect(await unpackCache(bytes)).toBeNull();
+  });
+  it("descarta metadatos sin identidad aunque el resto del snapshot sea válido", async () => {
+    const { gzipSync } = await import("zlib");
+    const bytes = gzipSync(Buffer.from(JSON.stringify({ meta: { schema: CACHE_SCHEMA, savedAt: 123, libraryPath: "users/0", plugin: "0.9.12" }, raw: raw() })));
+    expect(await unpackCache(bytes)).toBeNull();
+  });
+});
+
+it.each([{ truncated: true }, { annotationErrors: 1 }])("no restaura un snapshot parcial %j", async partial => {
+  const bytes = await packCache({ ...raw(), ...partial }, { savedAt: 1, libraryPath: "users/0", sourceId: "http://127.0.0.1:23119/api/users/0", plugin: "0.9.12" });
+  expect(await unpackCache(bytes)).toBeNull();
+});
+
+it("conserva una procedencia desconocida sin declarar ausencia de anotaciones", () => {
+  const index = LibraryIndex.fromRaw({ ...raw(), annotationSource: undefined });
+  expect(index.annotations.size).toBe(2);
+  expect(index.toRaw().annotationSource).toBe("unknown");
 });

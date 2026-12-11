@@ -8,10 +8,15 @@ import type { HttpClient } from "./source/http";
  */
 export const nodeHttp: HttpClient = ({ url, headers }) =>
   new Promise((resolve, reject) => {
+    const fail = (error: NodeJS.ErrnoException) => {
+      // Node puede emitir AggregateError con message vacío al fallar IPv4 e IPv6.
+      if (!error.message) error.message = error.code ?? "Error de conexión con Zotero.";
+      reject(error);
+    };
     const req = http.get(url, { headers: { ...headers, Connection: "close" }, timeout: 15000 }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
-      res.on("error", reject);
+      res.on("error", fail);
       res.on("end", () => {
         const text = Buffer.concat(chunks).toString("utf8");
         const lower: Record<string, string> = {};
@@ -28,5 +33,5 @@ export const nodeHttp: HttpClient = ({ url, headers }) =>
       });
     });
     req.on("timeout", () => req.destroy(new Error("timeout")));
-    req.on("error", reject);
+    req.on("error", fail);
   });

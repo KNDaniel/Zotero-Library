@@ -1,3 +1,4 @@
+import { templateFileName, type TemplateKind } from "../template/choices";
 import { fileLinkToPath } from "../template/links";
 import { helpButton, helpRow } from "./floating";
 import { CONTENT_SCOPES, contentTerms, parseContentQuery, type ContentScope } from "../filter/content";
@@ -20,14 +21,15 @@ export interface CardRenderer {
    * Si se da, las tarjetas ya dibujadas con la misma huella se reutilizan en vez de dibujarse de nuevo.
    */
   signature?: string;
+  itemSignature?(item: ZoteroItem): string;
   item(body: HTMLElement, item: ZoteroItem): Promise<void>;
   annotation(body: HTMLElement, annotation: ZoteroAnnotation, position: number): Promise<void>;
 }
 
 export interface ResultsHost extends PanelHost {
   toggleTag(tag: string): void;
-  /** Rutas de las plantillas de la carpeta configurada */
-  templateNames(): string[];
+  /** Plantillas habilitadas y existentes para esta función. */
+  templateNames(kind: TemplateKind): string[];
   /** Saca el contenido (copiar, insertar, nota nueva) y devuelve el resumen para mostrar */
   runOutput(action: OutputAction, request: OutputRequest, scope: OutputScope): Promise<string>;
   /** Guarda las marcas de tarjetas en el estado sin redibujar nada (la tarjeta ya cambió de aspecto) */
@@ -40,12 +42,22 @@ export interface ResultsHost extends PanelHost {
 
 const COMMON_STYLES = ["apa", "chicago-author-date", "iso690-author-date-es", "modern-language-association", "harvard-cite-them-right"];
 
-type Block =
-  | { type: "group"; label: string; count: number }
+interface CardGroup { id: string; label: string; count: number }
+type CardBlock = { id: string; group?: CardGroup } & (
   | { type: "item"; item: ZoteroItem }
-  | { type: "annotation"; annotation: ZoteroAnnotation; position: number };
+  | { type: "annotation"; annotation: ZoteroAnnotation; position: number }
+);
 
-/** Tarjetas que se dibujan de golpe antes de ofrecer «Mostrar más». */
+interface ScrollAnchor { id: string; offset: number }
+interface MountedCard {
+  el: HTMLElement;
+  signature?: string;
+}
+
+const SLICE_CARDS = 4;
+const SLICE_MS = 6;
+
+/** Número de tarjetas por página de resultados. */
 export const CHUNK = 30;
 /** Tarjetas de anotación que se guardan ya dibujadas */
 const CARD_CACHE_LIMIT = 800;
@@ -54,6 +66,7 @@ const CARD_CACHE_LIMIT = 800;
 export class ResultsPanel {
   readonly el: HTMLElement;
   private readonly modeSeg: Segmented<"item" | "annotation">;
+  private readonly renderSel: HTMLSelectElement;
   private readonly summary: HTMLElement;
   private readonly itemSort: SelectControl<ItemSortKey>;
   private readonly annSort: SelectControl<AnnotationSortKey>;
@@ -72,12 +85,15 @@ export class ResultsPanel {
   private readonly outputButtons: HTMLElement[] = [];
   private readonly outputStatus: HTMLElement;
   private token = 0;
-  private blocks: Block[] = [];
+  private blocks: CardBlock[] = [];
   private cursor = 0;
   private renderer: CardRenderer | null = null;
   private observer: IntersectionObserver | null = null;
-  /** Contenedor de las tarjetas del grupo que se está dibujando (null si no hay grupos) */
-  private cardsBox: HTMLElement | null = null;
+  private pageStart = 0;
+  private scrollIntent = 0;
+  private readonly groups = new Map<string, HTMLElement>();
+  private readonly mounted = new Map<string, MountedCard>();
+  private readonly cardIds = new WeakMap<HTMLElement, string>();
   /** Tarjetas de anotación ya dibujadas (clave → contenido): reagrupar u ordenar no obliga a dibujarlas otra vez */
   private readonly cardCache = new Map<string, HTMLElement>();
   private cacheSignature: string | undefined;
@@ -97,12 +113,13 @@ export class ResultsPanel {
     this.el = parent.createDiv({ cls: "zl-panel zl-results" });
     const head = this.el.createDiv({ cls: "zl-panel-head" });
     head.createEl("h3", { text: "Resultados" });
-    this.summary = head.createSpan({ cls: "zl-count" });
+    this.summary = head.createSpan({ cls: "zl-count zl-results-count" });
     this.modeSeg = segmented(head, [
       { value: "item", label: "Ítems" },
       { value: "annotation", label: "Anotaciones" },
     ], (v) => this.host.patch({ mode: v }));
 
+    head.appendChild(this.summary);
     const bar = this.el.createDiv({ cls: "zl-toolbar" });
     this.itemSort = selectControl(bar, ITEM_SORTS, (v) => this.host.patch({ itemSort: { ...this.host.state().itemSort, key: v } }));
     this.annSort = selectControl(bar, ANNOTATION_SORTS, (v) => this.host.patch({ annotationSort: { ...this.host.state().annotationSort, key: v } }));
@@ -113,11 +130,13 @@ export class ResultsPanel {
     }, "Invertir el orden");
     this.itemGroup = selectControl(bar, ITEM_GROUPS, (v) => this.host.patch({ itemGroup: v }));
     this.annGroup = selectControl(bar, ANNOTATION_GROUPS, (v) => this.host.patch({ annotationGroup: v }));
+    this.renderSel = bar.createEl("select", { cls: "dropdown zl-select zl-render-template", attr: { title: "Plantilla para visualizar las tarjetas del modo actual; no cambia la plantilla de salida", "aria-label": "Plantilla de visualización" } });
+    this.renderSel.addEventListener("change", () => this.host.patch(this.host.state().mode === "item" ? { renderItemTemplate: this.renderSel.value } : { renderAnnotationTemplate: this.renderSel.value }));
 
     // --- Búsqueda de contenido de las anotaciones ---
     const find = this.el.createDiv({ cls: "zl-content-search" });
     const contentField = find.createDiv({ cls: "zl-field" });
-    this.contentInput = contentField.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar…" });
+    this.contentInput = contentField.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar anotaciones…", attr: { "aria-label": "Buscar en anotaciones" } });
     this.contentInput.addEventListener("input", () => this.host.patch({ contentSearch: this.contentInput.value }));
     helpButton(contentField, (box) => {
       box.createDiv({ cls: "zl-help-title", text: "Buscar en las anotaciones" });
@@ -153,6 +172,10 @@ export class ResultsPanel {
     this.outputStatus = this.el.createDiv({ cls: "zl-output-status" });
 
     this.body = this.el.createDiv({ cls: "zl-results-body" });
+    // Una compensación de altura nunca debe deshacer un gesto del lector.
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      this.body.addEventListener(event, () => this.scrollIntent++, { passive: true, capture: true });
+    }
     // Los enlaces «Local» (file://) no los abre Obsidian de forma fiable: se abren con el sistema, igual que desde el menú del ítem.
     this.body.addEventListener(
       "click",
@@ -184,7 +207,7 @@ export class ResultsPanel {
   /** Contenido ya dibujado de una tarjeta, si no está ahora mismo en pantalla (una anotación puede salir en varios grupos). */
   private takeCached(key: string): HTMLElement | null {
     const el = this.cardCache.get(key);
-    if (!el || el.isConnected) return null;
+    if (!el || el.isConnected || this.body.contains(el)) return null;
     this.cardCache.delete(key); // se reinserta como la más reciente
     this.cardCache.set(key, el);
     return el;
@@ -292,6 +315,30 @@ export class ResultsPanel {
     return this.body.querySelectorAll(".zl-card").length;
   }
 
+  /** Detiene lotes y caché pendientes desde la petición, antes de preparar otro motor. */
+  invalidateRendering(): void {
+    this.token++;
+    this.renderer = null;
+    this.observer?.disconnect();
+    this.observer = null;
+  }
+
+  updateOutput(s: ViewState): void {
+    // Barra de salida
+    this.kindSel.set(s.outputKind);
+    const names = this.host.templateNames(s.outputKind);
+    this.tplSel.empty();
+    this.tplSel.createEl("option", { text: "Por defecto", value: "", attr: { title: "La plantilla incluida en el plugin" } });
+    // «Enlace Markdown» trae cinco plantillas con nombre propio, además de las de la carpeta de plantillas
+    if (s.outputKind === "link") for (const t of LINK_TEMPLATES) this.tplSel.createEl("option", { text: t.label, value: LINK_TEMPLATE_PREFIX + t.id });
+    for (const n of names) this.tplSel.createEl("option", { text: templateFileName(n), value: n, attr: { title: n } });
+    const chosen = s.outputTemplates[s.outputKind] ?? "";
+    this.tplSel.value = names.includes(chosen) || (s.outputKind === "link" && linkTemplateById(chosen)) ? chosen : "";
+    this.styleBox.toggleClass("is-hidden", s.outputKind !== "bibliography");
+    this.tplSel.toggleClass("is-hidden", false);
+    if (this.styleInput.value !== s.outputStyle && this.styleInput.ownerDocument.activeElement !== this.styleInput) this.styleInput.value = s.outputStyle;
+  }
+
   async update(d: Derived, s: ViewState, renderer: CardRenderer): Promise<void> {
     const token = ++this.token;
     this.renderer = renderer;
@@ -302,6 +349,12 @@ export class ResultsPanel {
     this.cacheHits = 0;
     const isItem = s.mode === "item";
     this.modeSeg.set(s.mode);
+    const renderChosen = isItem ? s.renderItemTemplate : s.renderAnnotationTemplate;
+    this.renderSel.empty();
+    this.renderSel.createEl("option", { value: "", text: "Visualización: por defecto" });
+    const renderNames = this.host.templateNames(s.mode);
+    for (const name of renderNames) this.renderSel.createEl("option", { value: name, text: templateFileName(name), attr: { title: name } });
+    this.renderSel.value = renderNames.includes(renderChosen) ? renderChosen : "";
     this.itemSort.el.toggleClass("is-hidden", !isItem);
     this.annSort.el.toggleClass("is-hidden", isItem);
     this.itemGroup.el.toggleClass("is-hidden", !isItem);
@@ -316,25 +369,15 @@ export class ResultsPanel {
     const dir = isItem ? s.itemSort.dir : s.annotationSort.dir;
     this.dirBtn.setText(dir === "asc" ? "↑" : "↓");
 
-    // Barra de salida
-    this.kindSel.set(s.outputKind);
-    const names = this.host.templateNames();
-    this.tplSel.empty();
-    this.tplSel.createEl("option", { text: "Por defecto", value: "", attr: { title: "La plantilla elegida en los ajustes; si no hay ninguna, la incluida en el plugin" } });
-    // «Enlace Markdown» trae cinco plantillas con nombre propio, además de las de la carpeta de plantillas
-    if (s.outputKind === "link") for (const t of LINK_TEMPLATES) this.tplSel.createEl("option", { text: t.label, value: LINK_TEMPLATE_PREFIX + t.id });
-    for (const n of names) this.tplSel.createEl("option", { text: n, value: n });
-    const chosen = s.outputTemplates[s.outputKind] ?? "";
-    if (chosen && !names.includes(chosen) && !linkTemplateById(chosen)) this.tplSel.createEl("option", { text: `${chosen} (no encontrada)`, value: chosen });
-    this.tplSel.value = chosen;
-    this.styleBox.toggleClass("is-hidden", s.outputKind !== "bibliography");
-    this.tplSel.toggleClass("is-hidden", false);
-    if (this.styleInput.value !== s.outputStyle && this.styleInput.ownerDocument.activeElement !== this.styleInput) this.styleInput.value = s.outputStyle;
+    // La salida puede haber cambiado durante la preparación asíncrona del motor.
+    this.updateOutput(this.host.state());
     for (const b of this.outputButtons) (b as HTMLButtonElement).disabled = d.selectedItems.length === 0;
 
     this.observer?.disconnect();
-    this.body.empty();
-    this.cardsBox = null;
+    const anchor = this.scrollAnchor();
+    this.body.querySelector(".zl-more")?.remove();
+    this.body.querySelector(".zl-empty")?.remove();
+    this.body.querySelector(".zl-previous")?.remove();
     this.visible = new Set(isItem ? d.results.items.map((i) => i.key) : d.annotations.map((a) => a.key));
     const b0 = performance.now();
     this.blocks = this.buildBlocks(d, s);
@@ -347,6 +390,11 @@ export class ResultsPanel {
     if (isItem) this.summary.setText(d.selectedItems.length ? `${d.results.items.length} ítems` : "");
     else this.summary.setText(d.selectedItems.length ? `${d.annotations.length}${d.annotations.length !== total ? ` de ${total}` : ""} anotaciones` : "");
 
+    if (!this.blocks.length || !d.selectedItems.length) {
+      this.body.empty();
+      this.mounted.clear();
+      this.groups.clear();
+    }
     if (d.selectedItems.length === 0) {
       this.body.createDiv({ cls: "zl-empty", text: "Selecciona uno o más ítems en el panel de ítems para ver aquí sus datos." });
       return;
@@ -355,153 +403,276 @@ export class ResultsPanel {
       this.body.createDiv({ cls: "zl-empty", text: isItem ? "No hay ítems que mostrar." : "Ninguna anotación coincide con la búsqueda o las etiquetas elegidas." });
       return;
     }
-    await this.renderChunk(token);
+    // Tras filtrar u ordenar, la tarjeta leída puede quedar a miles de posiciones.
+    // Monta su página directamente y deja disponibles las páginas a cada lado.
+    const rank = anchor ? this.blocks.findIndex(b => b.id === anchor.id) : -1;
+    const page = Math.floor(Math.max(0, rank) / CHUNK);
+    this.pageStart = Math.max(0, page - 1) * CHUNK;
+    const extra = rank >= 0 && (page > 0 || rank >= CHUNK / 2) ? 1 : 0;
+    this.cursor = Math.min(this.blocks.length, (page + 1 + extra) * CHUNK);
+    if (anchor && rank < 0) this.body.scrollTop = 0;
+    await this.renderChunk(token, this.pageStart, this.cursor, "replace", rank < 0 ? null : anchor);
   }
 
-  private buildBlocks(d: Derived, s: ViewState): Block[] {
-    const blocks: Block[] = [];
-    const addGroupHeader = (g: Group<unknown>) => {
-      if (g.label) blocks.push({ type: "group", label: g.label, count: g.entries.length });
-    };
+  private buildBlocks(d: Derived, s: ViewState): CardBlock[] {
+    const blocks: CardBlock[] = [];
+    const kind = s.mode === "item" ? s.itemGroup : s.annotationGroup;
+    const groupFor = (g: Group<unknown>): CardGroup | undefined => g.label
+      ? { id: JSON.stringify([s.mode, kind, g.key]), label: g.label, count: g.entries.length }
+      : undefined;
     if (s.mode === "item") {
       for (const g of d.itemGroups) {
-        addGroupHeader(g);
-        for (const item of g.entries) blocks.push({ type: "item", item });
+        const group = groupFor(g);
+        for (const item of g.entries) blocks.push({ type: "item", id: (group?.id ?? "item") + item.key, item, group });
       }
     } else {
       const position = new Map<string, number>();
       d.annotations.forEach((a, i) => position.set(a.key, i + 1));
       for (const g of d.annotationGroups) {
-        addGroupHeader(g);
-        for (const annotation of g.entries) blocks.push({ type: "annotation", annotation, position: position.get(annotation.key) ?? 0 });
+        const group = groupFor(g);
+        for (const annotation of g.entries) blocks.push({ type: "annotation", id: (group?.id ?? "annotation") + annotation.key,
+          annotation, position: position.get(annotation.key) ?? 0, group });
       }
     }
     return blocks;
   }
 
-  /** Dibuja el siguiente lote de tarjetas; el resto espera a «Mostrar más». */
-  private async renderChunk(token: number): Promise<void> {
+  private scrollAnchor(): ScrollAnchor | null {
+    if (!this.body.scrollTop) return null;
+    const bounds = this.body.getBoundingClientRect();
+    if (bounds.height === 0) return null;
+    // En una página profunda la búsqueda habitual toca únicamente el nodo visible.
+    const hit = this.body.ownerDocument.elementFromPoint?.(bounds.left + bounds.width / 2, bounds.top + 1)?.closest<HTMLElement>(".zl-card");
+    const hitId = hit && this.cardIds.get(hit);
+    if (hitId && hit) return { id: hitId, offset: hit.getBoundingClientRect().top - bounds.top };
+    for (const el of this.body.querySelectorAll<HTMLElement>(".zl-card")) {
+      const rect = el.getBoundingClientRect();
+      const id = this.cardIds.get(el);
+      if (id && rect.bottom > bounds.top && rect.top < bounds.bottom && rect.height) return { id, offset: rect.top - bounds.top };
+    }
+    return null;
+  }
+
+  private groupBox(b: CardGroup): HTMLElement {
+    const existing = this.groups.get(b.id);
+    if (existing) {
+      existing.querySelector(".zl-group")!.setText(`${b.label} (${b.count})`);
+      return existing;
+    }
+    const wrap = this.body.createDiv({ cls: "zl-group-wrap" });
+    const head = wrap.createEl("h4", {
+      cls: "zl-group",
+      text: `${b.label} (${b.count})`,
+      attr: { role: "button", tabindex: "0", "aria-expanded": "true", title: "Plegar o desplegar el grupo (no cambia lo que se saca)" },
+    });
+
+    const toggle = () => {
+      const folded = !wrap.hasClass("is-collapsed");
+      // Cuenta antes de medir: el registro no debe sumarse al tiempo del plegado.
+      const inGroup = wrap.querySelectorAll(".zl-card").length;
+      const onScreen = this.body.querySelectorAll(".zl-card").length;
+      const t0 = performance.now();
+      wrap.toggleClass("is-collapsed", folded);
+      head.setAttribute("aria-expanded", String(!folded));
+      this.measureToggle(b.label, folded, t0, inGroup, onScreen);
+    };
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    });
+    wrap.createDiv({ cls: "zl-group-cards" });
+    this.groups.set(b.id, wrap);
+    return wrap;
+  }
+
+  private signatureFor(b: CardBlock, renderer: CardRenderer): string | undefined {
+    if (b.type === "item") return renderer.itemSignature?.(b.item);
+    return renderer.signature === undefined ? undefined : JSON.stringify([renderer.signature, b.annotation.key, b.position, this.terms]);
+  }
+
+  /** Reconcilia la página de lectura o añade una página contigua sin desmontar las demás. */
+  private async renderChunk(token: number, from: number, to: number, action: "replace" | "previous" | "next", anchor: ScrollAnchor | null = null): Promise<void> {
     const renderer = this.renderer;
-    if (!renderer) return;
-    this.body.querySelector(".zl-more")?.remove();
-    const c0 = performance.now();
-    const chunkNo = this.chunkNo++;
-    let cards = 0;
-    let chunkHits = 0;
-    const missMs: number[] = [];
-    const pending: Array<Promise<void>> = [];
-    while (this.cursor < this.blocks.length && cards < CHUNK) {
-      const b = this.blocks[this.cursor++];
-      if (b.type === "group") {
-        const wrap = this.body.createDiv({ cls: "zl-group-wrap" });
-        const head = wrap.createEl("h4", {
-          cls: "zl-group",
-          text: `${b.label} (${b.count})`,
-          attr: { role: "button", tabindex: "0", "aria-expanded": "true", title: "Plegar o desplegar el grupo (no cambia lo que se saca)" },
-        });
-        const groupLabel = b.label;
-        const toggle = () => {
-          const folded = !wrap.hasClass("is-collapsed");
-          // Cuenta antes de medir: el registro no debe sumarse al tiempo del plegado.
-          const inGroup = wrap.querySelectorAll(".zl-card").length;
-          const onScreen = this.body.querySelectorAll(".zl-card").length;
-          const t0 = performance.now();
-          wrap.toggleClass("is-collapsed", folded);
-          head.setAttribute("aria-expanded", String(!folded));
-          this.measureToggle(groupLabel, folded, t0, inGroup, onScreen);
-        };
-        head.addEventListener("click", toggle);
-        head.addEventListener("keydown", (e: KeyboardEvent) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            toggle();
-          }
-        });
-        this.cardsBox = wrap.createDiv({ cls: "zl-group-cards" });
+    if (!renderer || token !== this.token) return;
+    const start = performance.now(), intent = this.scrollIntent;
+    const blocks = this.blocks.slice(from, to);
+    // Leer geometría antes de modificar el árbol evita recalcular el diseño por tarjeta.
+    const heights = new Map<string, number>();
+    if (anchor) {
+      for (const b of blocks) {
+        const old = this.mounted.get(b.id);
+        if (old && old.signature !== this.signatureFor(b, renderer)) heights.set(b.id, old.el.offsetHeight);
+      }
+    }
+    if (action === "replace") {
+      const wanted = new Set(blocks.map(b => b.id));
+      const wantedGroups = new Set(blocks.map(b => b.group?.id));
+      for (const [id, entry] of this.mounted) {
+        if (wanted.has(id)) continue;
+        entry.el.remove();
+        this.mounted.delete(id);
+      }
+      for (const [id, group] of this.groups) {
+        if (wantedGroups.has(id)) continue;
+        group.remove();
+        this.groups.delete(id);
+      }
+    }
+    // En la primera página solo se mueven los nodos que cambiaron de orden.
+    const previous = new Map<HTMLElement, HTMLElement>();
+    const place = (parent: HTMLElement, el: HTMLElement) => {
+      if (action !== "next") {
+        const last = previous.get(parent);
+        const next = last ? last.nextElementSibling : parent.firstElementChild;
+        if (next !== el) parent.insertBefore(el, next);
+        previous.set(parent, el);
+      }
+    };
+    const jobs: Array<{ block: CardBlock; entry: MountedCard; signature?: string }> = [];
+    const selected = new Set(this.host.state().selectedTags);
+    const initialHits = this.cacheHits;
+    let anchorJob = 0;
+    let currentGroup: CardGroup | undefined;
+    let parent = this.body;
+    for (const b of blocks) {
+      if (b.group !== currentGroup) {
+        currentGroup = b.group;
+        parent = this.body;
+        if (currentGroup) {
+          const wrap = this.groupBox(currentGroup);
+          place(this.body, wrap);
+          parent = wrap.lastElementChild as HTMLElement;
+        }
+      }
+      const signature = this.signatureFor(b, renderer);
+      const old = this.mounted.get(b.id);
+      if (b.id === anchor?.id) anchorJob = jobs.length;
+      if (old && signature !== undefined && old.signature === signature) {
+        place(parent, old.el);
+        this.cacheHits++;
+        this.paintMark(old.el, this.markList(b.type).includes(old.el.dataset.key!));
+        for (const badge of old.el.querySelectorAll<HTMLElement>(".zl-badge")) badge.toggleClass("is-selected", selected.has(badge.textContent ?? ""));
         continue;
       }
-      cards++;
-      const card = (this.cardsBox ?? this.body).createDiv({ cls: "zl-card" });
-      card.setAttribute("data-kind", b.type);
-      card.setAttribute("data-key", b.type === "item" ? b.item.key : b.annotation.key);
-      const content = card.createDiv({ cls: "zl-card-body" });
-      const scope: OutputScope = b.type === "item" ? { type: "item", key: b.item.key } : { type: "annotation", key: b.annotation.key };
-      if (b.type === "item") {
-        pending.push(renderer.item(content, b.item));
-        if (b.item.fromAttachment) card.createDiv({ cls: "zl-attachment-note", text: "Adjunto sin contenedor: no tiene ítem en Zotero, solo el archivo y sus anotaciones." });
-      } else {
-        const a = b.annotation;
-        if (a.color) {
-          card.setCssStyles({ borderLeftColor: a.color });
-          card.setCssProps({ "--zl-card-color": a.color }); // también tiñe el fondo cuando la tarjeta está marcada
-        }
-        card.addClass("zl-card-annotation");
-        const terms = this.terms;
-        // La posición y los términos resaltados forman parte de la clave: cambian lo que se ve dentro de la tarjeta.
-        const cacheKey = renderer.signature === undefined ? null : `${renderer.signature}\u0001${a.key}\u0001${b.position}\u0001${terms.join("\u0002")}`;
-        const cached = cacheKey ? this.takeCached(cacheKey) : null;
-        if (cached) {
-          content.replaceWith(cached);
-          this.cacheHits++;
-          chunkHits++;
-        } else {
-          pending.push(
-            renderer.annotation(content, a, b.position).then(() => {
-              if (token !== this.token) return; // una actualización posterior invalida este render y su caché
-              missMs.push(performance.now() - c0);
-              highlightTerms(content, terms);
-              if (cacheKey && !content.querySelector(".zl-error")) this.putCached(cacheKey, content);
-            }),
-          );
-        }
-        this.renderBadges(card, a);
+      const el = parent.createDiv({ cls: "zl-card" });
+      if (old) {
+        const height = heights.get(b.id);
+        if (height) el.style.minHeight = height + "px";
+        old.el.replaceWith(el);
       }
-      // Siempre lo último de la tarjeta: debajo del contenido y de las insignias.
-      const actions = card.createDiv({ cls: "zl-card-actions" });
-      actionButton(actions, "Copiar", () => void this.fire("copy", scope), "Copia solo este resultado");
-      actionButton(actions, "Insertar", () => void this.fire("insert", scope), "Inserta solo este resultado en la nota activa");
-      actionButton(actions, "ID", () => void this.fire("copy", scope, { kind: "link", template: `${LINK_TEMPLATE_PREFIX}id` }), b.type === "item" ? "Copia la clave de Zotero de este ítem" : "Copia la clave de Zotero de esta anotación");
-      actionButton(actions, "Datos", () => this.host.explore(b.type, b.type === "item" ? b.item.key : b.annotation.key), "Explora las variables de esta tarjeta para usarlas en una plantilla");
-      if (this.markList(b.type).includes(b.type === "item" ? b.item.key : b.annotation.key)) this.paintMark(card, true);
+      const entry: MountedCard = { el };
+      this.mounted.set(b.id, entry);
+      this.cardIds.set(el, b.id);
+      place(parent, el);
+      jobs.push({ block: b, entry, signature });
     }
-    const loopMs = performance.now() - c0;
-    await Promise.all(pending);
-    const totalMs = performance.now() - c0;
-    if (token !== this.token) return; // llegó una actualización más reciente
+    const restoreAnchor = () => {
+      if (!anchor || intent !== this.scrollIntent) return;
+      const el = this.mounted.get(anchor.id)?.el;
+      if (el) this.body.scrollTop += el.getBoundingClientRect().top - this.body.getBoundingClientRect().top - anchor.offset;
+    };
+    restoreAnchor();
+    // La zona que el lector estaba viendo recibe su contenido primero.
+    const ordered = anchorJob ? [...jobs.slice(anchorJob), ...jobs.slice(0, anchorJob)] : jobs;
+    let next = 0;
+    while (next < ordered.length) {
+      const sliceStart = performance.now();
+      const pending: Promise<void>[] = [];
+      do {
+        const { block, entry, signature } = ordered[next++];
+        pending.push(this.drawCard(block, entry, renderer, signature, token));
+      } while (next < ordered.length && pending.length < SLICE_CARDS && performance.now() - sliceStart < SLICE_MS);
+      await Promise.all(pending);
+      if (token !== this.token) return;
+      if (next < ordered.length) {
+        await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+        if (token !== this.token) return;
+      }
+    }
     this.refreshMarks();
-    this.logChunk(chunkNo, cards, chunkHits, missMs, loopMs, totalMs);
+    const ms = performance.now() - start;
+    if (this.chunkNo++ === 0 || ms > 200) trace.log(`vista: lote de ${blocks.length} tarjetas (${this.cacheHits - initialHits} reutilizadas) en ${ms.toFixed(0)} ms; bloques ${this.blocksMs.toFixed(0)} ms`);
+    this.offerPages(token);
+    restoreAnchor();
+    if (action === "previous" && intent === this.scrollIntent) this.body.scrollTop = 0;
+  }
 
-    if (this.cursor < this.blocks.length) {
-      const more = this.body.createDiv({ cls: "zl-more" });
-      const left = this.blocks.slice(this.cursor).filter((b) => b.type !== "group").length;
-      const btn = actionButton(more, `Mostrar más (${left} restantes)`, () => void this.renderChunk(this.token));
-      // Si hay IntersectionObserver, el siguiente lote se pide solo al llegar al final.
-      if (typeof IntersectionObserver !== "undefined") {
-        this.observer = new IntersectionObserver((entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            this.observer?.disconnect();
-            void this.renderChunk(this.token);
-          }
+  private offerPages(token: number): void {
+    const add = (back: boolean) => {
+      const remaining = back ? this.pageStart : this.blocks.length - this.cursor;
+      if (!remaining) return;
+      const control = this.body.createDiv({ cls: back ? "zl-previous" : "zl-more" });
+      if (back) this.body.prepend(control);
+      const load = () => {
+        if (token !== this.token || control.parentElement !== this.body) return;
+        this.observer?.disconnect();
+        this.body.querySelector(".zl-more")?.remove();
+        this.body.querySelector(".zl-previous")?.remove();
+        const from = back ? Math.max(0, this.pageStart - CHUNK) : this.cursor;
+        const to = back ? this.pageStart : Math.min(this.blocks.length, from + CHUNK);
+        if (back) this.pageStart = from;
+        else this.cursor = to;
+        void this.renderChunk(token, from, to, back ? "previous" : "next");
+      };
+      const btn = actionButton(control, `${back ? "Mostrar anteriores" : "Mostrar más"} (${remaining} restantes)`, load);
+      if (!back && typeof IntersectionObserver !== "undefined") {
+        this.observer = new IntersectionObserver(entries => {
+          if (entries.some(e => e.isIntersecting)) load();
         }, { root: this.body });
         this.observer.observe(btn);
       }
-    }
+    };
+    add(true);
+    add(false);
   }
 
-  /** Registro de diagnóstico de un lote: cuánto cuesta dibujar y si cambia al crecer el número de tarjetas en pantalla. */
-  private logChunk(chunkNo: number, cards: number, hits: number, missMs: number[], loopMs: number, totalMs: number): void {
-    const onScreen = this.body.querySelectorAll(".zl-card").length;
-    const misses = cards - hits;
-    const first = missMs.length ? Math.min(...missMs) : 0;
-    const last = missMs.length ? Math.max(...missMs) : 0;
-    // Solo los lotes lentos o el primero: una línea por cada 30 tarjetas llenaría el registro.
-    if (totalMs < 200 && chunkNo > 0) return;
-    const f = (n: number) => n.toFixed(0);
-    trace.log(
-      `vista: lote ${chunkNo} → ${cards} tarjetas (${hits} reutilizadas, ${misses} nuevas) en ${f(totalMs)} ms ` +
-        `[bucle síncrono ${f(loopMs)} ms; primera nueva a ${f(first)} ms, última a ${f(last)} ms; preparar bloques ${f(this.blocksMs)} ms] ` +
-        `· ${onScreen} tarjetas en pantalla`,
-    );
+  private async drawCard(b: CardBlock, entry: MountedCard, renderer: CardRenderer, signature: string | undefined, token: number): Promise<void> {
+    const card = entry.el;
+    let done: Promise<void> | undefined;
+    card.setAttribute("data-kind", b.type);
+    card.setAttribute("data-key", b.type === "item" ? b.item.key : b.annotation.key);
+    const content = card.createDiv({ cls: "zl-card-body" });
+    const scope: OutputScope = b.type === "item" ? { type: "item", key: b.item.key } : { type: "annotation", key: b.annotation.key };
+    if (b.type === "item") {
+      done = renderer.item(content, b.item);
+      if (b.item.fromAttachment) card.createDiv({ cls: "zl-attachment-note", text: "Adjunto sin contenedor: no tiene ítem en Zotero, solo el archivo y sus anotaciones." });
+    } else {
+      const a = b.annotation;
+      if (a.color) {
+        card.setCssStyles({ borderLeftColor: a.color });
+        card.setCssProps({ "--zl-card-color": a.color }); // también tiñe el fondo cuando la tarjeta está marcada
+      }
+      card.addClass("zl-card-annotation");
+      const terms = this.terms;
+      // La posición y los términos resaltados forman parte de la clave: cambian lo que se ve dentro de la tarjeta.
+      const cacheKey = signature;
+      const cached = cacheKey ? this.takeCached(cacheKey) : null;
+      if (cached) {
+        content.replaceWith(cached);
+        this.cacheHits++;
+      } else {
+        done = renderer.annotation(content, a, b.position).then(() => {
+          if (token !== this.token) return;
+          highlightTerms(content, terms);
+          if (cacheKey && !content.querySelector(".zl-error")) this.putCached(cacheKey, content);
+        });
+      }
+      this.renderBadges(card, a);
+    }
+    // Siempre lo último de la tarjeta: debajo del contenido y de las insignias.
+    const actions = card.createDiv({ cls: "zl-card-actions" });
+    actionButton(actions, "Copiar", () => void this.fire("copy", scope), "Copia solo este resultado");
+    actionButton(actions, "Insertar", () => void this.fire("insert", scope), "Inserta solo este resultado en la nota activa");
+    actionButton(actions, "ID", () => void this.fire("copy", scope, { kind: "link", template: `${LINK_TEMPLATE_PREFIX}id` }), b.type === "item" ? "Copia la clave de Zotero de este ítem" : "Copia la clave de Zotero de esta anotación");
+    actionButton(actions, "Datos", () => this.host.explore(b.type, b.type === "item" ? b.item.key : b.annotation.key), "Explora las variables de esta tarjeta para usarlas en una plantilla");
+    if (this.markList(b.type).includes(b.type === "item" ? b.item.key : b.annotation.key)) this.paintMark(card, true);
+    await done;
+    if (token !== this.token) return;
+    card.style.removeProperty("min-height");
+    if (!card.querySelector(".zl-error")) entry.signature = signature;
   }
 
   /** Mide cuánto tarda en verse un grupo plegado o desplegado (cambio de clase, estilos y pintado). */

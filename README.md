@@ -1,6 +1,6 @@
 # Zotero Library para Obsidian
 
-Plugin de escritorio para explorar una biblioteca de Zotero desde Obsidian, filtrar ítems y anotaciones, y generar notas o texto mediante plantillas Nunjucks. Versión actual del proyecto: **0.9.10**.
+Explora tu biblioteca de Zotero, filtra ítems y anotaciones y crea notas de lectura en Obsidian con plantillas Nunjucks. Requiere Zotero abierto con su API local habilitada y Obsidian de escritorio 1.15.0 o posterior.
 
 ## Funciones
 
@@ -11,20 +11,20 @@ Plugin de escritorio para explorar una biblioteca de Zotero desde Obsidian, filt
 - Copia opcional de imágenes de anotaciones al vault y caché local comprimida de la biblioteca.
 - Explorador de variables de plantilla e informe de diagnóstico.
 
-El plugin hace solicitudes de lectura a la **API local de Zotero**, cuyo acceso permite leer la biblioteca local mientras Zotero esté abierto. La URL predeterminada apunta a loopback. Para usar otro host, activa **Permitir servidor remoto**; los servidores remotos deben usar HTTPS y recibirán las solicitudes y parámetros consultados (por ejemplo, la ruta de biblioteca y claves seleccionadas). El plugin no envía la biblioteca local ni usa un servicio del proyecto. Configura únicamente un host de confianza. También lee, fuera del vault, archivos de la carpeta de datos de Zotero para localizar adjuntos e imágenes, y puede copiar PNG referenciados al vault si la opción está activada. La caché opcional contiene datos de la biblioteca y se guarda en la carpeta del plugin dentro de `.obsidian`. El plugin no lee el portapapeles: solo escribe en él cuando eliges «Copiar». Revisa el registro antes de compartirlo: puede contener claves de anotación y mensajes de error.
+El plugin hace solicitudes de lectura a la **API local de Zotero**, cuyo acceso permite leer la biblioteca local mientras Zotero esté abierto. El único punto de conexión es `http://localhost:23119/api/`, según la [documentación de Zotero](https://www.zotero.org/support/dev/web_api/v3/local_api). No hay configuración de servidor, puerto ni permiso remoto. El plugin no envía la biblioteca local ni usa un servicio del proyecto. También lee, fuera del vault, archivos de la carpeta de datos de Zotero para localizar adjuntos e imágenes, y puede copiar PNG referenciados al vault si la opción está activada. La caché opcional contiene datos de la biblioteca y se guarda en la carpeta del plugin dentro de `.obsidian`. El plugin no lee el portapapeles: solo escribe en él cuando eliges «Copiar». Revisa el registro antes de compartirlo: puede contener claves de anotación y mensajes de error.
 
 ## Instalación manual
 
 1. En Zotero, activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero**.
-2. Descarga los tres archivos de la [última versión](https://github.com/KNDaniel/zotero-library/releases/latest) y cópialos en `<vault>/.obsidian/plugins/zotero-library/`.
+2. Obtén los tres archivos desde una compilación local o desde los adjuntos de una [versión publicada](https://github.com/KNDaniel/Zotero-Library/releases). Copia `main.js`, `manifest.json` y `styles.css` en `<vault>/.obsidian/plugins/zotero-library/`.
 3. Activa **Zotero Library** en **Ajustes → Complementos de la comunidad**.
 4. Abre la vista desde el icono de la cinta o la paleta de comandos y, si hace falta, usa **Probar conexión con Zotero**.
 
-Los artefactos se generan con `pnpm run build`; `main.js` no se mantiene a mano. Para instalar una compilación local, copia de nuevo los tres archivos anteriores después de compilar.
+Para compilar la versión local, sigue los pasos de la sección Desarrollo.
 
 ## Primeros pasos
 
-La URL predeterminada es `http://127.0.0.1:23119`, la biblioteca `users/0` y la carpeta de datos de Zotero se inicializa desde la carpeta de usuario. En **Ajustes → Zotero Library** puedes cambiar esos valores y configurar plantillas, carpeta de salida, nombres e imágenes. Las bibliotecas de grupo usan `groups/<id>`.
+La conexión usa siempre `http://localhost:23119/api/`. No hace falta introducir una URL. En **Ajustes → Zotero Library** se muestra ese punto de conexión y puedes elegir la biblioteca (`users/0` personal o `groups/<id>`), la carpeta de datos, las plantillas y las salidas. Los ajustes antiguos de servidor se ignoran.
 
 Al abrir la vista, carga los datos de Zotero o, si está habilitada, muestra primero la última copia en disco y sincroniza los cambios. La caché se puede borrar o desactivar desde los ajustes. No sincronices `.obsidian` si no quieres que la copia de la biblioteca viaje con el vault.
 
@@ -32,31 +32,37 @@ Al abrir la vista, carga los datos de Zotero o, si está habilitada, muestra pri
 
 - [Guía de usuario](docs/guia-usuario.md): configuración, filtros, plantillas, salidas y diagnóstico.
 - [Guía de desarrollo](docs/desarrollo.md): pnpm, arquitectura, verificaciones y pruebas sintéticas.
-- [Cambios](CHANGELOG.md): historial de versiones.
+- [Especificaciones de desarrollo](docs/especificaciones.md): comportamiento vigente, contratos, pendientes y verificación.
+- [Estado de cambios](CHANGELOG.md): nota actual requerida por el verificador de publicación.
 - [Avisos de licencias de terceros](THIRD-PARTY-NOTICES.md): licencias de las dependencias incluidas en el bundle.
 - [Lista de preparación](docs/lista-release.md): pasos reproducibles y puertas para cada versión.
+- [Contribuir](CONTRIBUTING.md): ramas, cambios revisables y pruebas de regresión.
+- [Plan de estabilización](docs/superpowers/plans/2026-12-09-estabilizacion.md): correcciones propuestas y criterios de aceptación.
+- [Continuar en GitHub](docs/github.md): incorporación de esta fuente y configuración del repositorio.
+- [Seguridad](SECURITY.md): límites de confianza y comunicación de posibles vulnerabilidades.
 
 ## Captura
 
 ![Vista de ítems, etiquetas y resultados de Zotero Library](screenshots/plugin-items-etiquetas.png)
 
-La captura se obtuvo en `vault-pruebas` y muestra un ejemplo de ítem y sus etiquetas. El titular autorizó estos datos no sensibles para ilustrar la interfaz.
+La captura muestra un ejemplo de ítem y sus etiquetas. El titular autorizó estos datos no sensibles para ilustrar la interfaz; no representa necesariamente todos los detalles visuales actuales.
 
 ## Desarrollo
 
-Requiere Node.js compatible con las dependencias actuales y pnpm. Desde la raíz del proyecto:
+Requiere Node.js `26.13.1` y pnpm `12.18.0`, fijados en `.nvmrc` y `package.json`. Desde la raíz del proyecto:
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm run check
 pnpm run build
+pnpm run smoke
 ```
 
-Consulta [la guía de desarrollo](docs/desarrollo.md) para los smoke sintéticos y la preparación del vault de pruebas. Los smoke requieren recompilar antes porque ejercitan `main.js`.
+Consulta [la guía de desarrollo](docs/desarrollo.md) para los smoke sintéticos y la preparación de una bóveda de pruebas independiente. Los smoke requieren recompilar antes porque ejercitan `main.js`. Las dependencias y los compilados no se incluyen en esta entrega limpia.
 
 ## Compatibilidad y límites
 
-El manifiesto declara Obsidian **1.15.0** como versión mínima comprobada en este entorno de escritorio Windows. No se ha probado compatibilidad con versiones anteriores ni con macOS/Linux. Las plantillas son código Nunjucks con autoescape desactivado para conservar HTML; usa solo plantillas de confianza.
+El manifiesto requiere Obsidian **1.15.0** como mínimo y declara uso exclusivo de escritorio. Se probaron la instalación, las plantillas, la búsqueda y la creación de notas en Obsidian 1.15.0 y 1.15.1 para Windows. Las plantillas son código Nunjucks con autoescape desactivado para conservar HTML; usa solo plantillas de confianza.
 
 ## Soporte
 

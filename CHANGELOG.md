@@ -1,51 +1,24 @@
-# Cambios
+# Cambios de 0.9.13
 
-## 0.9.12 — artefactos de release consistentes
+Versión de escritorio para explorar una biblioteca local de Zotero y generar notas con plantillas Nunjucks. Requiere Obsidian 1.15.0 o posterior. La instalación y las funciones principales se comprobaron en Windows con Obsidian 1.15.0 y 1.15.1.
 
-- Fija finales de línea LF para CSS para que las copias locales y las de CI tengan el mismo hash y coincidan con su atestación de procedencia.
-- Conserva la atestación explícita por archivo para `main.js`, `manifest.json` y `styles.css`.
+- La conexión usa exclusivamente la API oficial `http://localhost:23119/api/`. El transporte nativo no sigue redirecciones. Se retiran la URL editable y el permiso remoto, se ignoran sus valores antiguos y se conserva la selección de biblioteca personal/grupo.
+- La copia de imágenes de anotaciones admite carpetas de datos de Zotero con nombres abreviados de Windows. Se comprueba la ubicación física del PNG en la caché antes de leerlo.
+- La caché queda vinculada al origen y a la biblioteca. Las copias antiguas sin identidad se descartan; se necesita Zotero para la primera recarga.
+- Cambiar de biblioteca invalida índices, vistas, diálogos y operaciones pendientes. Una escritura ya enviada puede terminar; se informa de posibles efectos parciales.
+- Los inventarios incompletos no infieren bajas falsas; se rechazan páginas duplicadas o con versiones inconsistentes. Versiones desconocidas o restauradas fuerzan recarga completa.
+- El borrado espera los guardados anteriores; cargas simultáneas no hacen retroceder el índice. Descargar el plugin detiene su inicialización pendiente.
+- Las descargas truncadas no reemplazan una biblioteca completa ni avanzan su versión. Las vías alternativas de anotaciones usan recarga completa al cambiar la versión.
+- Las sugerencias de búsqueda avanzada se ordenan alfabéticamente por su etiqueta española, conservan el identificador de campo y distinguen etiquetas iguales al elegir y al reconstruir condiciones.
+- Los comandos de búsqueda previa, comparación, Explorador e informe avisan si la biblioteca es inválida y descartan operaciones pendientes al cambiar de origen.
+- La vista se recupera tras fallar la primera carga y descarta renders y lotes antiguos al cambiar selección, modo o cerrar, evitando guardar tarjetas vacías.
+- El menú de seleccionados mantiene visibles el buscador y «Limpiar» al desplazar listas largas; refleja cambios y bajas sin perder búsqueda ni foco. La ayuda del modo O describe el total de cada etiqueta.
+- Las listas vacías indican «Sin plantillas personalizadas» y conservan los formatos incluidos.
+- Las plantillas se configuran en siete listas por función, con rutas completas en ajustes y nombres de archivo en paneles. Los ajustes individuales antiguos se migran y «Por defecto» usa siempre la incluida. Las elecciones retiradas no reaparecen al abrir otra vista.
+- «Formato de fila» queda exclusivamente en Ítems con los seis formatos incluidos. Colecciones incorpora plegar/desplegar todas sus ramas y el selector de visualización de Resultados pasa a la barra de orden/agrupación.
+- El Explorador permite recorrer toda la biblioteca, limita el ancho de su lista y conserva el foco y los clics del buscador dentro del modal.
+- Las rutas exactas de plantilla prevalecen sobre alias y conservan espacios iniciales. Borrar o retirar una plantilla impide usar otra por coincidencia de nombre; los eventos de archivos actualizan los controles sin sobrescribir filtros guardados.
+- Resultados reutiliza las tarjetas que siguen vigentes, muestra progresivamente su contenido y conserva la lectura al filtrar u ordenar. Los ajustes de salida se aplican sin reconstruir las tarjetas.
+- Se añaden regresiones y smoke con el bundle real, CI para Windows y guías de contribución y publicación.
 
-## 0.9.11 — correcciones del análisis de publicación
-
-- Sustituye la supresión de lint para `createDocumentFragment` por inserción de resaltados usando el helper DOM `createEl` de Obsidian.
-- Atesta cada archivo de distribución con una ruta explícita para que `main.js`, `manifest.json` y `styles.css` tengan procedencia verificable.
-
-## 0.9.10 — remediación de advertencias de revisión
-
-- Endurece los límites de lectura de archivos externos de Zotero y valida rutas canónicas antes de consultar o copiar imágenes.
-- Valida campo por campo el estado de vista persistido y fortalece las comprobaciones de tipos de las APIs dinámicas de Electron y Obsidian.
-- Elimina aserciones/importaciones redundantes y retira `display: contents` del diseño responsive sin cambiar el flujo de paneles.
-- Aclara que el portapapeles solo se escribe al copiar y que las plantillas Nunjucks deben ser de confianza.
-
-## 0.9.9 — remediación de advertencias y límites de acceso
-
-- Guarda el registro mediante el adaptador del vault y limita las comprobaciones de disco a la ruta real de datos de Zotero.
-- Enumera plantillas solo dentro de la carpeta configurada y valida los ajustes persistidos antes de usarlos.
-- Aclara que Nunjucks no ofrece sandbox y que las plantillas deben ser de confianza.
-- Corrige avisos de lint confirmados y elimina `!important` donde la especificidad conserva el comportamiento.
-
-## 0.9.8 — compatibilidad con la revisión de Obsidian
-
-- Sustituye los estilos inline por clases CSS o por los helpers CSS de Obsidian.
-- Usa solo la API declarativa de ajustes, que mejora la búsqueda y evita el método `display()` obsoleto.
-- Actualiza los helpers de elementos y botones destructivos y elimina código sin uso.
-
-## 0.9.7 — seguridad y privacidad
-
-- Restringe por defecto la API de Zotero a loopback; los servidores remotos requieren autorización explícita y HTTPS.
-- Valida la URL, la ruta de biblioteca y las carpetas configuradas antes de usarlas.
-- Aísla los datos expuestos a las plantillas Nunjucks y advierte que solo deben usarse plantillas de confianza.
-- Redacta rutas y URLs sensibles de los registros y evita consultar rutas de adjuntos malformadas.
-- Confirma antes de sobrescribir informes y limita el acceso al portapapeles a acciones explícitas.
-- Añade ajustes buscables y CI con pruebas multiplataforma, build reproducible y atestación de artefactos.
-
-## 0.9.6 — versión inicial (12-nov-2026)
-
-- Explora ítems, colecciones, etiquetas y anotaciones de Zotero en tres paneles coordinados.
-- Añade búsqueda, filtros simples y complejos, orden, agrupación y plantillas Nunjucks compatibles con Zotero Integration.
-- Permite copiar, insertar o crear notas, y copiar opcionalmente imágenes de anotaciones al vault.
-- Guarda una caché local comprimida para abrir la biblioteca y sincronizar cambios incrementales.
-- Valida las claves de anotación antes de formar rutas de imagen y limita las lecturas PNG a la caché de Zotero.
-- Declara Obsidian 1.15.0 como versión mínima conservadora comprobada en Windows.
-
-Las versiones probadas, plataformas no verificadas y límites de privacidad están en el README y la guía de usuario.
+Limitaciones: los adjuntos enlazados con rutas relativas a una carpeta base de Zotero no se resuelven automáticamente. La matriz de validación y las puertas pendientes de publicación están en [la lista de release](docs/lista-release.md).

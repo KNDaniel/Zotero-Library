@@ -5,76 +5,99 @@ on:
   push:
     branches: [main]
     tags: ["*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   compatibility:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: compatibility (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          version: 12.18.0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0, instalación nativa
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          cache: true
+          install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
+      - run: pnpm run build
+      - run: pnpm run smoke
 
   verify:
     needs: compatibility
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
+    runs-on: windows-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          version: 12.18.0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0, instalación nativa
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          cache: true
+          install: false
+      - name: Check version and release tag
+        id: metadata
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            test "$GITHUB_REF_NAME" = "$version" || { echo 'El tag debe coincidir con package.json y manifest.json, sin prefijo v.'; exit 1; }
+          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - name: Check deterministic production build
+        shell: bash
         run: |
           first=$(sha256sum main.js | cut -d ' ' -f 1)
           pnpm run build
           second=$(sha256sum main.js | cut -d ' ' -f 1)
           test "$first" = "$second"
-      - name: Prepare and verify release candidate
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Prepare and verify candidate
+        shell: bash
+        env:
+          PLUGIN_VERSION: ${{ steps.metadata.outputs.version }}
         run: |
           pnpm run release:prepare
-          pnpm run release:verify -- "dist/zotero-library-$(node -p 'require("./package.json").version')"
-      - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/')
+          pnpm run release:verify -- "dist/zotero-library-$PLUGIN_VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: zotero-library-${{ github.ref_name }}
-          path: dist/zotero-library-*/
+          name: zotero-library-${{ steps.metadata.outputs.version }}
+          path: dist/zotero-library-${{ steps.metadata.outputs.version }}/
           if-no-files-found: error
-      - name: Attest main.js
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/attest-build-provenance@v2
+          retention-days: 14
+
+  attest:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/') && (github.event.repository.private == false || vars.ENABLE_PRIVATE_ATTESTATIONS == 'true')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          subject-path: dist/zotero-library-${{ github.ref_name }}/main.js
-      - name: Attest manifest.json
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/attest-build-provenance@v2
+          name: zotero-library-${{ needs.verify.outputs.version }}
+          path: candidate
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
-          subject-path: dist/zotero-library-${{ github.ref_name }}/manifest.json
-      - name: Attest styles.css
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/zotero-library-${{ github.ref_name }}/styles.css
+          subject-path: |
+            candidate/main.js
+            candidate/manifest.json
+            candidate/styles.css

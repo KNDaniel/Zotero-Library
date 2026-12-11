@@ -1,4 +1,4 @@
-import { ANY_FIELD, FIELD_SUGGESTIONS } from "../filter/fields";
+import { ANY_FIELD, FIELD_SUGGESTIONS, fieldLabel, resolveFieldName } from "../filter/fields";
 import type { Condition } from "../filter/query";
 import { parseQuery } from "../filter/query";
 import { primaryCreator } from "../filter/sortGroup";
@@ -6,7 +6,7 @@ import type { ItemGroupKey, ItemSortKey } from "../filter/sortGroup";
 import { collator } from "../filter/text";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import type { ZoteroCollection, ZoteroItem } from "../model/types";
-import { BUILTIN_PREFIX, ROW_FORMATS } from "../template/rowFormats";
+import { BUILTIN_PREFIX, DEFAULT_ROW_FORMAT_ID, ROW_FORMATS } from "../template/rowFormats";
 import { Floating, helpButton, helpRow } from "./floating";
 import { SELECTED_SECTION, buildListRows, type ListRow } from "./listRows";
 import { ITEM_GROUPS, ITEM_SORTS } from "./options";
@@ -22,12 +22,11 @@ export interface PanelHost {
 }
 
 export interface ItemsHost extends PanelHost {
-  /** Rutas de las plantillas de la carpeta configurada (para elegir el formato de fila) */
-  templateNames(): string[];
   /** Texto de una fila de la lista según el formato de fila elegido */
   rowLabel(item: ZoteroItem): string;
   /** Clic derecho sobre un ítem de la lista (menú de abrir y encontrar) */
   onItemMenu(item: ZoteroItem, e: MouseEvent): void;
+  attachmentMissing(item: ZoteroItem): Promise<boolean>;
 }
 
 export function itemLabel(i: ZoteroItem): string {
@@ -47,10 +46,15 @@ export function realFieldNames(index: LibraryIndex): string[] {
 export class ItemsPanel {
   readonly el: HTMLElement;
   private readonly expanded = new Set<string>();
+  private readonly selectedButton: HTMLButtonElement;
+  private readonly selectedBody: HTMLElement;
+  private readonly selectedSearch: HTMLInputElement;
+  private readonly selectedFloat: Floating;
   private readonly countEl: HTMLElement;
   private readonly collSummary: HTMLElement;
   private readonly collFloat: Floating;
   private fieldFloat: Floating | null = null;
+  private readonly collExpand: HTMLElement;
   private readonly collBody: HTMLElement;
   private readonly subToggle: HTMLInputElement;
   private readonly pickSeg: Segmented<"all" | "none">;
@@ -93,6 +97,14 @@ export class ItemsPanel {
     subLabel.createSpan({ text: " Incluir subcolecciones" });
     this.subToggle.addEventListener("change", () => this.host.patch({ includeSubcollections: this.subToggle.checked }));
     actionButton(subRow, "Limpiar", () => this.host.patch({ collections: [] }));
+    this.collExpand = actionButton(subRow, "+", () => {
+      const index = this.host.index();
+      const branches = [...index.collections.values()].flatMap(c => c.parentKey && index.collections.has(c.parentKey) ? [c.parentKey] : []);
+      if (branches.every(key => this.expanded.has(key))) this.expanded.clear();
+      else for (const key of branches) this.expanded.add(key);
+      this.renderTree(new Set(this.host.state().collections));
+    }, "Desplegar todas las colecciones");
+    this.collExpand.addClass("zl-coll-expand");
     this.collBody = collMenu.createDiv({ cls: "zl-tree" });
     this.collFloat = new Floating(collBtn, collMenu, { cls: "zl-float-collections", maxHeight: 420, minWidth: 320 });
     collBtn.addEventListener("click", () => this.collFloat.toggle());
@@ -101,8 +113,8 @@ export class ItemsPanel {
     const search = this.el.createDiv({ cls: "zl-search" });
     const modes = search.createDiv({ cls: "zl-search-modes" });
     this.searchSeg = segmented(modes, [
-      { value: "simple", label: "Simple" },
-      { value: "complex", label: "Compleja" },
+      { value: "simple", label: "Simple", title: "Busca en los metadatos de los ítems. Usa @campo: valor para limitar un término" },
+      { value: "complex", label: "Compleja", title: "Combina condiciones por campo y operador con Y u O" },
     ], (v) => this.switchSearchMode(v));
     const modesRight = modes.createDiv({ cls: "zl-actions" });
     this.combineSeg = segmented(modesRight, [
@@ -110,13 +122,13 @@ export class ItemsPanel {
       { value: "or", label: "O", title: "Basta con que se cumpla una" },
     ], (v) => this.host.patch({ combine: v }));
     this.pickSeg = segmented(modesRight, [
-      { value: "all", label: "Todos" },
-      { value: "none", label: "Ninguno" },
-    ], (v) => this.host.patch({ selectedItems: v === "all" ? [...new Set([...this.host.state().selectedItems, ...this.currentAvailable.map((i) => i.key)])] : [] }));
+      { value: "all", label: "Todos", title: "Selecciona los ítems de la búsqueda; excluye los adjuntos sin contenedor" },
+      { value: "none", label: "Ninguno", title: "Quita toda la selección, incluidos los ítems fuera de la búsqueda" },
+    ], (v) => this.host.patch({ selectedItems: v === "all" ? [...new Set([...this.host.state().selectedItems, ...this.currentAvailable.filter((i) => !i.fromAttachment).map((i) => i.key)])] : [] }));
 
     this.simpleBox = search.createDiv({ cls: "zl-simple" });
     const field = this.simpleBox.createDiv({ cls: "zl-field" });
-    this.simpleInput = field.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar…" });
+    this.simpleInput = field.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar ítems…", attr: { "aria-label": "Buscar en los metadatos de ítems" } });
     this.simpleInput.addEventListener("input", () => this.host.patch({ searchText: this.simpleInput.value }));
     helpButton(field, (box) => {
       box.createDiv({ cls: "zl-help-title", text: "Sintaxis de la búsqueda" });
@@ -145,6 +157,16 @@ export class ItemsPanel {
     this.rowFormatSel = opts.createEl("select", { cls: "dropdown zl-select zl-row-format", attr: { title: "Formato de cada fila de la lista (plantilla Nunjucks de una línea)" } });
     this.rowFormatSel.addEventListener("change", () => this.host.patch({ rowFormat: this.rowFormatSel.value }));
 
+    this.selectedButton = this.el.createEl("button", { cls: "zl-coll-btn zl-selected-button", text: "Seleccionados (0) ▾", attr: { type: "button", title: "Revisa y quita ítems de la selección, incluidos los que quedan fuera de la búsqueda" } });
+    const menu = this.el.createDiv({ cls: "zl-selected-menu" });
+    const selectedSearch = menu.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar entre seleccionados…", attr: { "aria-label": "Buscar entre seleccionados" } });
+    this.selectedBody = menu.createDiv({ cls: "zl-selected-list", attr: { tabindex: "0", "aria-label": "Ítems seleccionados" } });
+    this.selectedSearch = selectedSearch;
+    selectedSearch.addEventListener("input", () => this.drawSelected());
+    actionButton(menu, "Limpiar", () => this.host.patch({ selectedItems: [] }));
+    this.selectedFloat = new Floating(this.selectedButton, menu, { cls: "zl-float-selected", maxHeight: 360, fixedWidth: this.el.clientWidth || 420 });
+    this.selectedButton.addEventListener("click", () => { this.drawSelected(); this.selectedFloat.toggle(); });
+
     // --- Lista ---
     this.list = new VirtualList<ListRow>(this.el, {
       rowHeight: 30,
@@ -152,9 +174,27 @@ export class ItemsPanel {
     });
   }
 
+  private drawSelected(): void {
+    const scroll = this.selectedBody.scrollTop;
+    this.selectedBody.empty();
+    const query = this.selectedSearch.value.toLocaleLowerCase();
+    const d = this.lastDerived;
+    const items = d ? [...d.available, ...d.selectedHidden].filter((i) => this.selected.has(i.key)) : [];
+    for (const item of items) {
+      const label = this.host.rowLabel(item);
+      if (!label.toLocaleLowerCase().includes(query)) continue;
+      const row = this.selectedBody.createDiv({ cls: "zl-row-inline zl-selected-item-row", attr: { title: "Doble clic para quitar este ítem de la selección" } });
+      row.createSpan({ cls: "zl-selected-item-label", text: label, attr: { title: label } });
+      row.addEventListener("dblclick", () => this.host.patch({ selectedItems: this.host.state().selectedItems.filter((k) => k !== item.key) }));
+    }
+    if (!this.selectedBody.childElementCount) this.selectedBody.createDiv({ cls: "zl-empty", text: "No hay ítems seleccionados que coincidan" });
+    this.selectedBody.scrollTop = scroll;
+  }
+
   /** Vuelve a dibujar las filas visibles (p. ej. cuando cambia la plantilla del formato de fila). */
   redrawRows(): void {
     this.list.refresh();
+    if (this.selectedFloat.isOpen) this.drawSelected();
   }
 
   /** Redibuja la ventana visible al mostrar el panel después de estar oculto. */
@@ -171,7 +211,9 @@ export class ItemsPanel {
     const outside = d.selectedHidden.length;
     const shown = d.selectedItems.length - outside;
     this.countEl.setText(`${shown} ${shown === 1 ? "seleccionado" : "seleccionados"} de ${d.available.length}${outside ? ` · ${outside} fuera de la búsqueda` : ""}`);
-    this.pickSeg.set(d.selectedItems.length === 0 ? "none" : d.available.length > 0 && shown === d.available.length ? "all" : null);
+    const eligible = d.available.filter((i) => !i.fromAttachment);
+    this.pickSeg.set(d.selectedItems.length === 0 ? "none" : eligible.length > 0 && eligible.every((i) => this.selected.has(i.key)) ? "all" : null);
+    this.selectedButton.setText(`Seleccionados (${d.selectedItems.length}) ▾`);
 
     this.collSummary.setText(s.collections.length ? `Colecciones (${s.collections.length} elegidas)` : "Colecciones (toda la biblioteca)");
     this.subToggle.checked = s.includeSubcollections;
@@ -188,6 +230,7 @@ export class ItemsPanel {
     for (const w of d.warnings) this.warnings.createDiv({ cls: "zl-warning", text: `⚠️ ${w}` });
 
     this.lastDerived = d;
+    if (this.selectedFloat.isOpen) this.drawSelected();
     this.listSort.set(s.listSort.key);
     this.listDir.setText(s.listSort.dir === "asc" ? "↑" : "↓");
     this.listGroup.set(s.listGroup);
@@ -195,26 +238,17 @@ export class ItemsPanel {
 
     // Si cambia el conjunto disponible, su orden o su agrupación, la lista vuelve arriba; si solo cambia la selección, no.
     const key = `${d.available.map((i) => i.key).join(",")}|${s.listSort.key}${s.listSort.dir}|${s.listGroup}`;
-    this.list.setItems(buildListRows(d, this.collapsed), key !== this.lastAvailableKey);
+    this.list.setItems(buildListRows(d, this.collapsed).filter((r) => r.type === "header" ? r.kind !== "selected" : r.section !== SELECTED_SECTION), key !== this.lastAvailableKey);
     this.lastAvailableKey = key;
   }
 
-  /** Opciones del selector de formato de fila: incluidos + plantillas de la carpeta. */
+  /** Los formatos de fila se eligen únicamente aquí y son siempre los incluidos. */
   private syncRowFormats(chosen: string): void {
-    const names = this.host.templateNames();
-    const signature = `${names.join("|")}#${chosen}`;
-    if (signature !== this.rowFormatSignature) {
-      this.rowFormatSignature = signature;
-      this.rowFormatSel.empty();
-      this.rowFormatSel.createEl("option", { text: "Por defecto", value: "", attr: { title: "El formato elegido en los ajustes; si no hay ninguno, Autor (Año) — Título" } });
-      for (const f of ROW_FORMATS) this.rowFormatSel.createEl("option", { text: f.label, value: BUILTIN_PREFIX + f.id });
-      for (const n of names) this.rowFormatSel.createEl("option", { text: `Plantilla: ${n}`, value: n });
-      const known = chosen === "" || chosen.startsWith(BUILTIN_PREFIX) || names.includes(chosen);
-      if (!known) this.rowFormatSel.createEl("option", { text: `${chosen} (no encontrada)`, value: chosen });
+    if (!this.rowFormatSel.options.length) {
+      for (const format of ROW_FORMATS) this.rowFormatSel.createEl("option", { text: format.label, value: BUILTIN_PREFIX + format.id });
     }
-    if (this.rowFormatSel.value !== chosen) this.rowFormatSel.value = chosen;
+    this.rowFormatSel.value = chosen && ROW_FORMATS.some(format => BUILTIN_PREFIX + format.id === chosen) ? chosen : DEFAULT_ROW_FORMAT_ID;
   }
-  private rowFormatSignature = "";
 
   private renderHeaderRow(row: HTMLElement, r: Extract<ListRow, { type: "header" }>): void {
     row.addClass("zl-group-row");
@@ -267,7 +301,12 @@ export class ItemsPanel {
     const annotations = this.annotationTotal(item);
     if (annotations > 0) row.createSpan({ cls: "zl-ann-count", text: String(annotations), attr: { title: `${annotations} ${annotations === 1 ? "anotación" : "anotaciones"}` } });
     if (hidden) row.createSpan({ cls: "zl-row-tag", text: "fuera de la búsqueda", attr: { title: "Sigue seleccionado, pero la búsqueda o las colecciones elegidas no lo muestran en la lista" } });
-    if (item.fromAttachment) row.createSpan({ cls: "zl-row-tag", text: "adjunto", attr: { title: "Adjunto sin contenedor: no tiene ítem en Zotero" } });
+    if (item.fromAttachment) {
+      row.createSpan({ cls: "zl-row-tag", text: "adjunto", attr: { title: "Adjunto sin contenedor: no tiene ítem en Zotero" } });
+      void this.host.attachmentMissing(item).then((missing) => {
+        if (missing && row.isConnected) row.createSpan({ cls: "zl-row-tag zl-missing-file", text: "Sin archivo", attr: { title: "El archivo local de este adjunto no se encontró" } });
+      }).catch(() => undefined);
+    }
     row.addEventListener("click", (e) => {
       e.preventDefault();
       this.host.patch({ selectedItems: toggleInList(this.host.state().selectedItems, item.key) });
@@ -295,6 +334,12 @@ export class ItemsPanel {
       if (c.parentKey && index.collections.has(c.parentKey)) children.set(c.parentKey, [...(children.get(c.parentKey) ?? []), c]);
       else roots.push(c);
     }
+    const allExpanded = children.size > 0 && [...children.keys()].every(key => this.expanded.has(key));
+    const expandLabel = allExpanded ? "Plegar todas las colecciones" : "Desplegar todas las colecciones";
+    this.collExpand.setText(allExpanded ? "−" : "+");
+    this.collExpand.setAttribute("aria-label", expandLabel);
+    this.collExpand.setAttribute("title", expandLabel);
+    (this.collExpand as HTMLButtonElement).disabled = children.size === 0;
     const byName = (a: ZoteroCollection, b: ZoteroCollection) => collator.compare(a.name, b.name);
     this.collBody.empty();
     const draw = (c: ZoteroCollection, depth: number) => {
@@ -320,24 +365,41 @@ export class ItemsPanel {
     this.collFloat.place();
   }
 
-  private fieldNames: string[] | null = null;
+  private fieldNames: Array<{ id: string; label: string }> = [];
+  private fieldIndex: LibraryIndex | null = null;
+
+  private fieldOptions(): Array<{ id: string; label: string }> {
+    const index = this.host.index();
+    if (index !== this.fieldIndex) {
+      const byId = new Map<string, { id: string; label: string }>();
+      for (const name of [...FIELD_SUGGESTIONS, ...realFieldNames(index)]) {
+        const id = resolveFieldName(name);
+        byId.set(id, { id, label: fieldLabel(id) });
+      }
+      const counts = new Map<string, number>();
+      for (const option of byId.values()) counts.set(option.label, (counts.get(option.label) ?? 0) + 1);
+      this.fieldNames = [...byId.values()].map(option => ({ ...option, label: counts.get(option.label)! > 1 ? `${option.label} (${option.id})` : option.label }))
+        .sort((a, b) => collator.compare(a.label, b.label));
+      this.fieldIndex = index;
+    }
+    return this.fieldNames;
+  }
 
   /** Lista flotante de campos bajo el cuadro de texto, filtrada por lo escrito; elegir uno lo pone en el cuadro. */
-  private suggestFields(input: HTMLInputElement): void {
+  private suggestFields(input: HTMLInputElement, choose: (id: string) => void): void {
     this.fieldFloat?.destroy();
     this.fieldFloat = null;
-    this.fieldNames ??= [...new Set([...FIELD_SUGGESTIONS, ...realFieldNames(this.host.index())])];
-    const typed = input.value.trim().toLowerCase();
-    const matches = this.fieldNames.filter((f) => f.toLowerCase().includes(typed) && f.toLowerCase() !== typed).slice(0, 60);
+    const typed = input.value.trim().toLocaleLowerCase("es");
+    const matches = this.fieldOptions().filter(f => f.label.toLocaleLowerCase("es").includes(typed) || f.id.toLowerCase().includes(typed)).slice(0, 60);
     if (matches.length === 0) return;
     const box = this.el.createDiv({ cls: "zl-suggest" });
     for (const f of matches) {
-      const opt = box.createDiv({ cls: "zl-suggest-item", text: f });
+      const opt = box.createDiv({ cls: "zl-suggest-item", text: f.label });
       // mousedown (no click) y sin quitar el foco al cuadro de texto
       opt.addEventListener("mousedown", (e) => {
         e.preventDefault();
-        input.value = f;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.value = f.label;
+        choose(fieldFromText(f.id));
         this.fieldFloat?.destroy();
         this.fieldFloat = null;
       });
@@ -377,12 +439,16 @@ export class ItemsPanel {
     };
 
     const field = row.createEl("input", { type: "text", cls: "zl-input zl-cond-field", placeholder: "(cualquier campo)" });
-    field.value = c.field === ANY_FIELD ? "" : c.field;
+    if (c.field !== ANY_FIELD) {
+      const id = resolveFieldName(c.field);
+      field.value = this.fieldOptions().find(option => option.id === id)?.label ?? fieldLabel(id);
+    }
+    const suggest = () => this.suggestFields(field, (id) => edit(cur => ({ ...cur, field: id })));
     field.addEventListener("input", () => {
       edit((cur) => ({ ...cur, field: fieldFromText(field.value) }));
-      this.suggestFields(field);
+      suggest();
     });
-    field.addEventListener("focus", () => this.suggestFields(field));
+    field.addEventListener("focus", suggest);
 
     const op = row.createEl("select", { cls: "dropdown zl-cond-op" });
     for (const o of OPERATORS) op.createEl("option", { text: o.label, value: o.id });

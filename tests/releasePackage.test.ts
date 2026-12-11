@@ -11,6 +11,7 @@ const fixture = () => {
   temporaryRoots.push(root);
   writeFileSync(join(root, "package.json"), JSON.stringify({ version: "0.9.6", license: "MIT" }));
   writeFileSync(join(root, "manifest.json"), JSON.stringify({ id: "zotero-library", version: "0.9.6", minAppVersion: "1.15.0", description: "Explora Zotero y crea notas.", isDesktopOnly: true }));
+  writeFileSync(join(root, "versions.json"), JSON.stringify({ "0.9.6": "1.15.0" }));
   writeFileSync(join(root, "README.md"), "Documentación del plugin\n");
   writeFileSync(join(root, "CHANGELOG.md"), "Cambios publicados\n");
   writeFileSync(join(root, "THIRD-PARTY-NOTICES.md"), "Avisos de dependencias\n");
@@ -32,6 +33,24 @@ describe("paquete de distribución", () => {
     expect(prepared.status).toBe(0);
     expect(run("verify", "--", output, "--root", root).status).toBe(0);
     expect(readFileSync(join(output, "manifest.json"), "utf8")).toContain('"version":"0.9.6"');
+  });
+
+  it("rechaza un mínimo de Obsidian distinto en el mapa de versiones", () => {
+    const root = fixture();
+    writeFileSync(join(root, "versions.json"), JSON.stringify({ "0.9.6": "1.14.0" }));
+    const result = run("prepare", "--root", root);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("versions.json");
+  });
+
+  it("detecta un bundle sustituido aunque conserve la versión y el nombre", () => {
+    const root = fixture();
+    const output = join(root, "dist", "candidate");
+    expect(run("prepare", "--root", root, "--out", output).status).toBe(0);
+    writeFileSync(join(output, "main.js"), "otra compilación");
+    const result = run("verify", output, "--root", root);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("main.js");
   });
 
   it("rechaza versiones distintas entre package.json y manifest.json", () => {
