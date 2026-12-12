@@ -60,6 +60,10 @@ pnpm run smoke
 
 Consulta [la guía de desarrollo](docs/desarrollo.md) para los smoke sintéticos y la preparación de una bóveda de pruebas independiente. Los smoke requieren recompilar antes porque ejercitan `main.js`. Las dependencias y los compilados no se incluyen en esta entrega limpia.
 
+## Idioma de la interfaz
+
+Zotero Library usa español cuando Obsidian está configurado en español e inglés en los demás idiomas. Para cambiarlo, elige el idioma en **Ajustes → General** y vuelve a cargar el complemento. La interfaz, los diagnósticos y las plantillas incluidas siguen ese idioma. Las plantillas personalizadas, la biblioteca y las rutas guardadas conservan su contenido.
+
 ## Compatibilidad y límites
 
 El manifiesto requiere Obsidian **1.15.0** como mínimo y declara uso exclusivo de escritorio. Se probaron la instalación, las plantillas, la búsqueda y la creación de notas en Obsidian 1.15.0 y 1.15.1 para Windows. Las plantillas son código Nunjucks con autoescape desactivado para conservar HTML; usa solo plantillas de confianza.

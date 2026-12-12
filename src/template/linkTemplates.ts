@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 /**
  * Plantillas incluidas de la salida «Enlace Markdown». Cada una tiene una versión para ítems y otra para
  * anotaciones (con una anotación, el enlace «abrir» apunta a ella: `open` con `?page=…&annotation=…`).
@@ -16,10 +18,10 @@ export const LINK_TEMPLATE_PREFIX = "builtin:";
 const TITLE = String.raw`{{ title | replace("[", "\\[") | replace("]", "\\]") }}`;
 
 export const LINK_TEMPLATES: [LinkTemplate, ...LinkTemplate[]] = [
-  { id: "title-select", label: "Título → seleccionar", item: `[${TITLE}]({{ select }})`, annotation: `[${TITLE}]({{ select }})` },
-  { id: "title-open", label: "Título → abrir", item: `[${TITLE}]({{ openURI }})`, annotation: `[${TITLE}]({{ annotation.desktopURI }})` },
-  { id: "only-select", label: "Solo select", item: "[select]({{ select }})", annotation: "[select]({{ select }})" },
-  { id: "only-open", label: "Solo open", item: "[open]({{ openURI }})", annotation: "[open]({{ annotation.desktopURI }})" },
+  { id: "title-select", get label() { return t("Título → seleccionar", "Title → select"); }, item: `[${TITLE}]({{ select }})`, annotation: `[${TITLE}]({{ select }})` },
+  { id: "title-open", get label() { return t("Título → abrir", "Title → open"); }, item: `[${TITLE}]({{ openURI }})`, annotation: `[${TITLE}]({{ annotation.desktopURI }})` },
+  { id: "only-select", get label() { return t("Solo select", "Select only"); }, item: "[select]({{ select }})", annotation: "[select]({{ select }})" },
+  { id: "only-open", get label() { return t("Solo open", "Open only"); }, item: "[open]({{ openURI }})", annotation: "[open]({{ annotation.desktopURI }})" },
   { id: "id", label: "ID", item: "{{ key }}", annotation: "{{ annotation.key }}" },
 ];
 

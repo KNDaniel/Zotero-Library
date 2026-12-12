@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ZoteroAnnotation } from "../model/types";
 import { norm } from "./text";
 
@@ -5,9 +6,9 @@ import { norm } from "./text";
 export type ContentScope = "both" | "comment" | "text";
 
 export const CONTENT_SCOPES: Array<{ value: ContentScope; label: string }> = [
-  { value: "both", label: "Texto y comentario" },
-  { value: "text", label: "Solo texto resaltado" },
-  { value: "comment", label: "Solo comentario" },
+  { value: "both", get label() { return t("Texto y comentario", "Text and comment"); } },
+  { value: "text", get label() { return t("Solo texto resaltado", "Highlighted text only"); } },
+  { value: "comment", get label() { return t("Solo comentario", "Comment only"); } },
 ];
 
 /**

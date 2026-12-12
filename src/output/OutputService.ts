@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { selectedTemplatePath } from "../template/choices";
 import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
@@ -53,15 +54,15 @@ export class OutputService {
     const assertCurrent = () => { if (!host.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError(); };
     const source = host.createSource();
     const index = host.getIndex();
-    if (!index) throw new Error("La biblioteca todavía no está cargada.");
-    if (!d.selectedItems.length) throw new Error("Selecciona uno o más ítems para sacar su contenido.");
+    if (!index) throw new Error(t("La biblioteca todavía no está cargada.", "The library has not loaded yet."));
+    if (!d.selectedItems.length) throw new Error(t("Selecciona uno o más ítems para sacar su contenido.", "Select one or more items to export their content."));
     const s = { ...host.settings };
     let effectsStarted = false;
     const beforeWrite = () => { effectsStarted = true; };
     try {
       const { engine, templates } = await host.createEngine();
       assertCurrent();
-      if (host.settings.templatesFolder !== s.templatesFolder) throw new Error("La carpeta de plantillas cambió durante la salida; repite la acción.");
+      if (host.settings.templatesFolder !== s.templatesFolder) throw new Error(t("La carpeta de plantillas cambió durante la salida; repite la acción.", "The templates folder changed during export. Try again."));
       const template = selectedTemplatePath(request.kind, request.template, host.settings.templateLists, host.templatePaths());
       const built = await buildOutput(d, { ...request, template }, scope, {
         index,
@@ -82,7 +83,7 @@ export class OutputService {
         },
       });
       assertCurrent();
-      if (!built.text.trim()) throw new Error("La plantilla no produjo ningún texto.");
+      if (!built.text.trim()) throw new Error(t("La plantilla no produjo ningún texto.", "The template produced no text."));
 
       const notes = [...built.warnings];
       if (s.copyImagesOnOutput && built.images.length) {
@@ -96,19 +97,21 @@ export class OutputService {
       if (action === "copy") {
         beforeWrite();
         await writeClipboardText(built.text);
-        done = "Copiado";
+        done = t("Copiado", "Copied");
       } else if (action === "insert") {
-        done = `Insertado en «${await this.insertIntoActiveNote(built.text, assertCurrent, beforeWrite)}»`;
+        const path = await this.insertIntoActiveNote(built.text, assertCurrent, beforeWrite);
+        done = t(`Insertado en «${path}»`, `Inserted into “${path}”`);
       } else {
-        done = `Nota creada: «${await this.createNote(built, engine, s, assertCurrent, beforeWrite)}»`;
+        const path = await this.createNote(built, engine, s, assertCurrent, beforeWrite);
+        done = t(`Nota creada: «${path}»`, `Created note: “${path}”`);
       }
 
       assertCurrent();
-      const what = [`${built.items} ítem(s)`, ...(built.annotations ? [`${built.annotations} anotación(es)`] : [])].join(" · ");
+      const what = [t(`${built.items} ítem(s)`, `${built.items} item(s)`), ...(built.annotations ? [t(`${built.annotations} anotación(es)`, `${built.annotations} annotation(s)`)] : [])].join(" · ");
       return [`${done}: ${what}`, ...notes].join(" · ");
     } catch (error) {
       if (error instanceof LibraryOperationInvalidatedError && effectsStarted) {
-        const message = `${error.message} Las acciones ya iniciadas pueden haberse completado.`;
+        const message = t(`${error.message} Las acciones ya iniciadas pueden haberse completado.`, `${error.message} Actions already started may have completed.`);
         new Notice(message, 12000);
         throw new Error(message);
       }
@@ -122,7 +125,7 @@ export class OutputService {
     const { app } = this.host;
     const file = app.workspace.getActiveFile();
     if (!(file instanceof TFile) || file.extension !== "md") {
-      throw new Error("No hay ninguna nota abierta donde insertar. Abre una nota o usa «Nueva nota».");
+      throw new Error(t("No hay ninguna nota abierta donde insertar. Abre una nota o usa «Nueva nota».", "Open a note to insert the result or use “New note”."));
     }
     const leaf = app.workspace.getLeavesOfType("markdown").find((l) => isEditableMarkdownView(l.view, file.path));
     const editor = leaf && isEditableMarkdownView(leaf.view, file.path) ? leaf.view.editor : undefined;
@@ -169,11 +172,11 @@ export class OutputService {
     const { vault } = this.host.app;
     const checkedRealPath = async (path: string, inputRoot: string): Promise<string> => {
       if (!isZoteroLibraryCacheImagePath(path, inputRoot)) {
-        throw new Error("La ruta de origen de imagen no pertenece a cache/library de Zotero.");
+        throw new Error(t("La ruta de origen de imagen no pertenece a cache/library de Zotero.", "The image path is outside Zotero’s cache/library folder."));
       }
       const [realDataDir, realPath] = await Promise.all([fsp.realpath(zoteroDataDir), fsp.realpath(path)]);
       if (!isZoteroLibraryCacheImagePath(realPath, realDataDir)) {
-        throw new Error("La ruta resuelta de imagen queda fuera de cache/library de Zotero.");
+        throw new Error(t("La ruta resuelta de imagen queda fuera de cache/library de Zotero.", "The resolved image path is outside Zotero’s cache/library folder."));
       }
       return realPath;
     };

@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { groupDisplayLabel } from "../filter/sortGroup";
 import { templateFileName, type TemplateKind } from "../template/choices";
 import { fileLinkToPath } from "../template/links";
 import { helpButton, helpRow } from "./floating";
@@ -112,11 +114,11 @@ export class ResultsPanel {
   ) {
     this.el = parent.createDiv({ cls: "zl-panel zl-results" });
     const head = this.el.createDiv({ cls: "zl-panel-head" });
-    head.createEl("h3", { text: "Resultados" });
+    head.createEl("h3", { text: t("Resultados", "Results") });
     this.summary = head.createSpan({ cls: "zl-count zl-results-count" });
     this.modeSeg = segmented(head, [
-      { value: "item", label: "Ítems" },
-      { value: "annotation", label: "Anotaciones" },
+      { value: "item", label: t("Ítems", "Items") },
+      { value: "annotation", label: t("Anotaciones", "Annotations") },
     ], (v) => this.host.patch({ mode: v }));
 
     head.appendChild(this.summary);
@@ -127,48 +129,48 @@ export class ResultsPanel {
       const s = this.host.state();
       if (s.mode === "item") this.host.patch({ itemSort: { ...s.itemSort, dir: s.itemSort.dir === "asc" ? "desc" : "asc" } });
       else this.host.patch({ annotationSort: { ...s.annotationSort, dir: s.annotationSort.dir === "asc" ? "desc" : "asc" } });
-    }, "Invertir el orden");
+    }, t("Invertir el orden", "Reverse sort order"));
     this.itemGroup = selectControl(bar, ITEM_GROUPS, (v) => this.host.patch({ itemGroup: v }));
     this.annGroup = selectControl(bar, ANNOTATION_GROUPS, (v) => this.host.patch({ annotationGroup: v }));
-    this.renderSel = bar.createEl("select", { cls: "dropdown zl-select zl-render-template", attr: { title: "Plantilla para visualizar las tarjetas del modo actual; no cambia la plantilla de salida", "aria-label": "Plantilla de visualización" } });
+    this.renderSel = bar.createEl("select", { cls: "dropdown zl-select zl-render-template", attr: { title: t("Plantilla para visualizar las tarjetas del modo actual; no cambia la plantilla de salida", "Template used to display cards in the current mode"), "aria-label": t("Plantilla de visualización", "Display template") } });
     this.renderSel.addEventListener("change", () => this.host.patch(this.host.state().mode === "item" ? { renderItemTemplate: this.renderSel.value } : { renderAnnotationTemplate: this.renderSel.value }));
 
     // --- Búsqueda de contenido de las anotaciones ---
     const find = this.el.createDiv({ cls: "zl-content-search" });
     const contentField = find.createDiv({ cls: "zl-field" });
-    this.contentInput = contentField.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar anotaciones…", attr: { "aria-label": "Buscar en anotaciones" } });
+    this.contentInput = contentField.createEl("input", { type: "search", cls: "zl-input", placeholder: t("Buscar anotaciones…", "Search annotations…"), attr: { "aria-label": t("Buscar en anotaciones", "Search annotations") } });
     this.contentInput.addEventListener("input", () => this.host.patch({ contentSearch: this.contentInput.value }));
     helpButton(contentField, (box) => {
-      box.createDiv({ cls: "zl-help-title", text: "Buscar en las anotaciones" });
-      helpRow(box, "clase obrera", "palabras separadas: deben aparecer todas");
-      helpRow(box, "clase | proletariado", "| separa alternativas: basta con una");
-      helpRow(box, "mayúsculas y tildes", "no cuentan: «Revolución» = «revolucion»");
-    }, "Ayuda de la búsqueda");
+      box.createDiv({ cls: "zl-help-title", text: t("Buscar en las anotaciones", "Search annotations") });
+      helpRow(box, t("clase obrera", "working class"), t("palabras separadas: deben aparecer todas", "each word must appear"));
+      helpRow(box, t("clase | proletariado", "class | proletariat"), t("| separa alternativas: basta con una", "| separates alternatives. Any of them can match"));
+      helpRow(box, t("mayúsculas y tildes", "case and accents"), t("no cuentan: «Revolución» = «revolucion»", "ignored, so “Café” matches “cafe”"));
+    }, t("Ayuda de la búsqueda", "Search help"));
     this.contentScope = selectControl(find, CONTENT_SCOPES, (v) => this.host.patch({ contentScope: v }));
 
     // --- Salida: copiar, insertar en la nota activa, nota nueva ---
     const out = this.el.createDiv({ cls: "zl-output" });
-    out.createSpan({ cls: "zl-output-label", text: "Salida" });
+    out.createSpan({ cls: "zl-output-label", text: t("Salida", "Output") });
     this.kindSel = selectControl(out, OUTPUT_KINDS, (v) => this.host.patch({ outputKind: v }));
-    this.tplSel = out.createEl("select", { cls: "dropdown zl-select zl-output-template", attr: { title: "Plantilla de impresión" } });
+    this.tplSel = out.createEl("select", { cls: "dropdown zl-select zl-output-template", attr: { title: t("Plantilla de impresión", "Output template") } });
     this.tplSel.addEventListener("change", () => {
       const s = this.host.state();
       this.host.patch({ outputTemplates: { ...s.outputTemplates, [s.outputKind]: this.tplSel.value } });
     });
     this.styleBox = out.createDiv({ cls: "zl-output-style" });
-    this.styleInput = this.styleBox.createEl("input", { type: "text", cls: "zl-input", placeholder: "Estilo (los ajustes)", attr: { list: "zl-styles", title: "Estilo bibliográfico (identificador CSL)" } });
+    this.styleInput = this.styleBox.createEl("input", { type: "text", cls: "zl-input", placeholder: t("Estilo (los ajustes)", "Style (from settings)"), attr: { list: "zl-styles", title: t("Estilo bibliográfico (identificador CSL)", "Bibliography style (CSL identifier)") } });
     this.styleInput.addEventListener("input", () => this.host.patch({ outputStyle: this.styleInput.value.trim() }));
     const dl = this.styleBox.createEl("datalist", { attr: { id: "zl-styles" } });
     for (const st of COMMON_STYLES) dl.createEl("option", { value: st });
     this.outputButtons.push(
-      actionButton(out, "Copiar", () => void this.fire("copy", this.outputScope()), "Copia el resultado al portapapeles"),
-      actionButton(out, "Insertar en la nota", () => void this.fire("insert", this.outputScope()), "Inserta el resultado en el cursor de la nota activa"),
-      actionButton(out, "Nueva nota", () => void this.fire("note", this.outputScope()), "Crea una nota con el resultado"),
+      actionButton(out, t("Copiar", "Copy"), () => void this.fire("copy", this.outputScope()), t("Copia el resultado al portapapeles", "Copy the result to the clipboard")),
+      actionButton(out, t("Insertar en la nota", "Insert into note"), () => void this.fire("insert", this.outputScope()), t("Inserta el resultado en el cursor de la nota activa", "Insert the result at the cursor in the active note")),
+      actionButton(out, t("Nueva nota", "New note"), () => void this.fire("note", this.outputScope()), t("Crea una nota con el resultado", "Create a note with the result")),
     );
     // Marcas: el contador y el botón para quitarlas (solo aparecen si hay alguna)
     this.marksBar = this.el.createDiv({ cls: "zl-marks is-hidden" });
     this.marksText = this.marksBar.createSpan({ cls: "zl-marks-text" });
-    actionButton(this.marksBar, "Quitar marcas", () => this.clearMarks(), "Quita las marcas de este modo");
+    actionButton(this.marksBar, t("Quitar marcas", "Clear marks"), () => this.clearMarks(), t("Quita las marcas de este modo", "Clear marks for the current mode"));
     this.outputStatus = this.el.createDiv({ cls: "zl-output-status" });
 
     this.body = this.el.createDiv({ cls: "zl-results-body" });
@@ -270,20 +272,22 @@ export class ResultsPanel {
     const mode = this.host.state().mode;
     const stored = this.markList(mode);
     const hidden = stored.filter((k) => !this.visible.has(k)).length;
-    const plural = (n: number) => `${n} marcada${n === 1 ? "" : "s"}`;
+    const markedLabel = (n: number) => t(`${n} marcada${n === 1 ? "" : "s"}`, `${n} marked`);
     this.marksBar.toggleClass("is-hidden", stored.length === 0);
     // Las marcas que los filtros ocultan se conservan y cuentan igual para la salida.
-    const hiddenNote = hidden ? ` (${hidden} no se ve${hidden === 1 ? "" : "n"} con los filtros actuales, pero se saca${hidden === 1 ? "" : "n"} igual)` : "";
-    this.marksText.setText(stored.length ? `${plural(stored.length)}: «Copiar», «Insertar» y «Nueva nota» usan solo las marcadas${hiddenNote}.` : "");
-    const what = stored.length > 0 ? "las tarjetas marcadas" : "el resultado";
+    const hiddenNote = hidden ? t(` (${hidden} no se ve${hidden === 1 ? "" : "n"} con los filtros actuales, pero se saca${hidden === 1 ? "" : "n"} igual)`,
+      ` (${hidden} hidden by current filters and included in the output)`) : "";
+    this.marksText.setText(stored.length ? t(`${markedLabel(stored.length)}: «Copiar», «Insertar» y «Nueva nota» usan solo las marcadas${hiddenNote}.`,
+      `${markedLabel(stored.length)}. Copy, Insert into note and New note use only marked cards${hiddenNote}.`) : "");
+    const what = stored.length > 0 ? t("las tarjetas marcadas", "the marked cards") : t("el resultado", "the result");
     const [copy, insert, note] = this.outputButtons;
-    copy?.setAttribute("title", `Copia ${what} al portapapeles`);
-    insert?.setAttribute("title", `Inserta ${what} en el cursor de la nota activa`);
-    note?.setAttribute("title", `Crea una nota con ${what}`);
+    copy?.setAttribute("title", t(`Copia ${what} al portapapeles`, `Copy ${what} to the clipboard`));
+    insert?.setAttribute("title", t(`Inserta ${what} en el cursor de la nota activa`, `Insert ${what} at the cursor in the active note`));
+    note?.setAttribute("title", t(`Crea una nota con ${what}`, `Create a note with ${what}`));
     // Un grupo plegado esconde sus marcas: su encabezado cuenta las que tiene.
     for (const wrap of this.body.querySelectorAll<HTMLElement>(".zl-group-wrap")) {
       const n = wrap.querySelectorAll(".zl-card.is-marked").length;
-      wrap.querySelector(".zl-group")?.setAttribute("data-marked", n ? ` · ${plural(n)}` : "");
+      wrap.querySelector(".zl-group")?.setAttribute("data-marked", n ? ` · ${markedLabel(n)}` : "");
     }
   }
 
@@ -295,10 +299,10 @@ export class ResultsPanel {
     const kind: OutputKind =
       s.outputKind === "link" ? "link" : scope.type === "annotation" ? "annotations" : scope.type === "item" && s.outputKind === "annotations" ? "full" : s.outputKind;
     const request: OutputRequest = { kind, mode: s.mode, template: s.outputTemplates[kind] ?? "", style: s.outputStyle, ...override };
-    this.outputStatus.setText("Preparando…");
+    this.outputStatus.setText(t("Preparando…", "Preparing…"));
     this.outputStatus.toggleClass("is-error", false);
     try {
-      this.outputStatus.setText(`✓ ${await this.host.runOutput(action, request, scope)}${scope.type === "marked" ? " · solo las marcadas" : ""}`);
+      this.outputStatus.setText(`✓ ${await this.host.runOutput(action, request, scope)}${scope.type === "marked" ? t(" · solo las marcadas", " · marked cards only") : ""}`);
     } catch (e) {
       this.outputStatus.setText(`⚠️ ${(e as Error).message}`);
       this.outputStatus.toggleClass("is-error", true);
@@ -328,7 +332,7 @@ export class ResultsPanel {
     this.kindSel.set(s.outputKind);
     const names = this.host.templateNames(s.outputKind);
     this.tplSel.empty();
-    this.tplSel.createEl("option", { text: "Por defecto", value: "", attr: { title: "La plantilla incluida en el plugin" } });
+    this.tplSel.createEl("option", { text: t("Por defecto", "Default"), value: "", attr: { title: t("La plantilla incluida en el plugin", "The template included with the plugin") } });
     // «Enlace Markdown» trae cinco plantillas con nombre propio, además de las de la carpeta de plantillas
     if (s.outputKind === "link") for (const t of LINK_TEMPLATES) this.tplSel.createEl("option", { text: t.label, value: LINK_TEMPLATE_PREFIX + t.id });
     for (const n of names) this.tplSel.createEl("option", { text: templateFileName(n), value: n, attr: { title: n } });
@@ -351,7 +355,7 @@ export class ResultsPanel {
     this.modeSeg.set(s.mode);
     const renderChosen = isItem ? s.renderItemTemplate : s.renderAnnotationTemplate;
     this.renderSel.empty();
-    this.renderSel.createEl("option", { value: "", text: "Visualización: por defecto" });
+    this.renderSel.createEl("option", { value: "", text: t("Visualización: por defecto", "Display: default") });
     const renderNames = this.host.templateNames(s.mode);
     for (const name of renderNames) this.renderSel.createEl("option", { value: name, text: templateFileName(name), attr: { title: name } });
     this.renderSel.value = renderNames.includes(renderChosen) ? renderChosen : "";
@@ -387,8 +391,14 @@ export class ResultsPanel {
     this.refreshMarks();
 
     const total = [...d.results.allAnnotations.values()].reduce((n, l) => n + l.length, 0);
-    if (isItem) this.summary.setText(d.selectedItems.length ? `${d.results.items.length} ítems` : "");
-    else this.summary.setText(d.selectedItems.length ? `${d.annotations.length}${d.annotations.length !== total ? ` de ${total}` : ""} anotaciones` : "");
+    if (isItem) {
+      const count = d.results.items.length;
+      this.summary.setText(d.selectedItems.length ? t(`${count} ítems`, `${count} ${count === 1 ? "item" : "items"}`) : "");
+    } else {
+      const count = d.annotations.length;
+      this.summary.setText(d.selectedItems.length ? t(`${count}${count !== total ? ` de ${total}` : ""} anotaciones`,
+        `${count}${count !== total ? ` of ${total}` : ""} ${total === 1 ? "annotation" : "annotations"}`) : "");
+    }
 
     if (!this.blocks.length || !d.selectedItems.length) {
       this.body.empty();
@@ -396,11 +406,11 @@ export class ResultsPanel {
       this.groups.clear();
     }
     if (d.selectedItems.length === 0) {
-      this.body.createDiv({ cls: "zl-empty", text: "Selecciona uno o más ítems en el panel de ítems para ver aquí sus datos." });
+      this.body.createDiv({ cls: "zl-empty", text: t("Selecciona uno o más ítems en el panel de ítems para ver aquí sus datos.", "Select one or more items in the Items panel to see their details here.") });
       return;
     }
     if (this.blocks.length === 0) {
-      this.body.createDiv({ cls: "zl-empty", text: isItem ? "No hay ítems que mostrar." : "Ninguna anotación coincide con la búsqueda o las etiquetas elegidas." });
+      this.body.createDiv({ cls: "zl-empty", text: isItem ? t("No hay ítems que mostrar.", "There are no items to display.") : t("Ninguna anotación coincide con la búsqueda o las etiquetas elegidas.", "No annotations match the search or selected tags.") });
       return;
     }
     // Tras filtrar u ordenar, la tarjeta leída puede quedar a miles de posiciones.
@@ -418,7 +428,7 @@ export class ResultsPanel {
     const blocks: CardBlock[] = [];
     const kind = s.mode === "item" ? s.itemGroup : s.annotationGroup;
     const groupFor = (g: Group<unknown>): CardGroup | undefined => g.label
-      ? { id: JSON.stringify([s.mode, kind, g.key]), label: g.label, count: g.entries.length }
+      ? { id: JSON.stringify([s.mode, kind, g.key]), label: groupDisplayLabel(kind, g), count: g.entries.length }
       : undefined;
     if (s.mode === "item") {
       for (const g of d.itemGroups) {
@@ -463,7 +473,7 @@ export class ResultsPanel {
     const head = wrap.createEl("h4", {
       cls: "zl-group",
       text: `${b.label} (${b.count})`,
-      attr: { role: "button", tabindex: "0", "aria-expanded": "true", title: "Plegar o desplegar el grupo (no cambia lo que se saca)" },
+      attr: { role: "button", tabindex: "0", "aria-expanded": "true", title: t("Plegar o desplegar el grupo (no cambia lo que se saca)", "Collapse or expand the group") },
     });
 
     const toggle = () => {
@@ -617,7 +627,7 @@ export class ResultsPanel {
         else this.cursor = to;
         void this.renderChunk(token, from, to, back ? "previous" : "next");
       };
-      const btn = actionButton(control, `${back ? "Mostrar anteriores" : "Mostrar más"} (${remaining} restantes)`, load);
+      const btn = actionButton(control, t(`${back ? "Mostrar anteriores" : "Mostrar más"} (${remaining} restantes)`, `${back ? "Show previous" : "Show more"} (${remaining} remaining)`), load);
       if (!back && typeof IntersectionObserver !== "undefined") {
         this.observer = new IntersectionObserver(entries => {
           if (entries.some(e => e.isIntersecting)) load();
@@ -638,7 +648,7 @@ export class ResultsPanel {
     const scope: OutputScope = b.type === "item" ? { type: "item", key: b.item.key } : { type: "annotation", key: b.annotation.key };
     if (b.type === "item") {
       done = renderer.item(content, b.item);
-      if (b.item.fromAttachment) card.createDiv({ cls: "zl-attachment-note", text: "Adjunto sin contenedor: no tiene ítem en Zotero, solo el archivo y sus anotaciones." });
+      if (b.item.fromAttachment) card.createDiv({ cls: "zl-attachment-note", text: t("Adjunto sin contenedor: no tiene ítem en Zotero, solo el archivo y sus anotaciones.", "Standalone attachment containing a file and its annotations, with no parent item in Zotero.") });
     } else {
       const a = b.annotation;
       if (a.color) {
@@ -664,10 +674,10 @@ export class ResultsPanel {
     }
     // Siempre lo último de la tarjeta: debajo del contenido y de las insignias.
     const actions = card.createDiv({ cls: "zl-card-actions" });
-    actionButton(actions, "Copiar", () => void this.fire("copy", scope), "Copia solo este resultado");
-    actionButton(actions, "Insertar", () => void this.fire("insert", scope), "Inserta solo este resultado en la nota activa");
-    actionButton(actions, "ID", () => void this.fire("copy", scope, { kind: "link", template: `${LINK_TEMPLATE_PREFIX}id` }), b.type === "item" ? "Copia la clave de Zotero de este ítem" : "Copia la clave de Zotero de esta anotación");
-    actionButton(actions, "Datos", () => this.host.explore(b.type, b.type === "item" ? b.item.key : b.annotation.key), "Explora las variables de esta tarjeta para usarlas en una plantilla");
+    actionButton(actions, t("Copiar", "Copy"), () => void this.fire("copy", scope), t("Copia solo este resultado", "Copy this result only"));
+    actionButton(actions, t("Insertar", "Insert"), () => void this.fire("insert", scope), t("Inserta solo este resultado en la nota activa", "Insert this result only into the active note"));
+    actionButton(actions, "ID", () => void this.fire("copy", scope, { kind: "link", template: `${LINK_TEMPLATE_PREFIX}id` }), b.type === "item" ? t("Copia la clave de Zotero de este ítem", "Copy this item's Zotero key") : t("Copia la clave de Zotero de esta anotación", "Copy this annotation's Zotero key"));
+    actionButton(actions, t("Datos", "Data"), () => this.host.explore(b.type, b.type === "item" ? b.item.key : b.annotation.key), t("Explora las variables de esta tarjeta para usarlas en una plantilla", "Explore this card's template variables"));
     if (this.markList(b.type).includes(b.type === "item" ? b.item.key : b.annotation.key)) this.paintMark(card, true);
     await done;
     if (token !== this.token) return;

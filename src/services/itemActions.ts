@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import type { ZoteroItem } from "../model/types";
 import { attachmentFilePath } from "../template/context";
@@ -62,9 +63,9 @@ export function buildItemMenu(choices: AttachmentChoice[], itemKey: string, deps
     choice.path === null ? [] : [{ ...choice, path: choice.path }],
   );
   return [
-    forEach("Abrir en Zotero", choices, (a) => deps.openUrl(zoteroOpenFirstPageUri(a.key, a.pdf))),
-    { title: "Encontrar en Zotero", run: () => deps.openUrl(zoteroSelectUri(itemKey)) },
-    forEach("Abrir local", local, (a) => deps.openPath(toNativePath(a.path, platform))),
-    forEach("Encontrar local", local, (a) => deps.showInFolder(toNativePath(a.path, platform))),
+    forEach(t("Abrir en Zotero", "Open in Zotero"), choices, (a) => deps.openUrl(zoteroOpenFirstPageUri(a.key, a.pdf))),
+    { title: t("Encontrar en Zotero", "Show in Zotero"), run: () => deps.openUrl(zoteroSelectUri(itemKey)) },
+    forEach(t("Abrir local", "Open local file"), local, (a) => deps.openPath(toNativePath(a.path, platform))),
+    forEach(t("Encontrar local", "Show in folder"), local, (a) => deps.showInFolder(toNativePath(a.path, platform))),
   ];
 }

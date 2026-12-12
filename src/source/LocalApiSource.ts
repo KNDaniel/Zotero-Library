@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ZoteroApiObject } from "../model/types";
 import { ZoteroConnectionError, type HttpClient, type HttpResponse } from "./http";
 import { bibHtmlToEntries } from "../output/bibliography";
@@ -33,14 +34,31 @@ export const ZOTERO_HEADERS: Record<string, string> = {
 const ANNOTATABLE = /^(application\/pdf|application\/epub\+zip|text\/html)/i;
 const isAnnotation = (e: ZoteroApiObject) => e?.data?.itemType === "annotation";
 
-export const CONNECTION_HINT =
+const connectionHint = () => t(
   "Comprueba que Zotero está abierto y que, en Zotero > Ajustes > Avanzado, está activada la opción " +
-  "«Permitir que otras aplicaciones de este equipo se comuniquen con Zotero».";
+    "«Permitir que otras aplicaciones de este equipo se comuniquen con Zotero».",
+  "Make sure Zotero is open and that “Allow other applications on this computer to communicate with Zotero” " +
+    "is enabled under Zotero > Settings > Advanced.",
+);
+
+const RESOURCE_LABELS: ReadonlyMap<string, string> = new Map([
+  ["anotaciones", "annotations"],
+  ["anotaciones de adjuntos", "attachment annotations"],
+  ["anotaciones del adjunto", "annotations for the attachment"],
+  ["biblioteca", "library"],
+  ["cambios de colecciones", "collection changes"],
+  ["cambios de ítems", "item changes"],
+  ["colecciones", "collections"],
+  ["ítems", "items"],
+]);
 
 /** Una respuesta parcial nunca representa una nueva versión completa de la biblioteca. */
 export class IncompleteLibraryError extends Error {
   constructor(public readonly resource: string) {
-    super(`La descarga está incompleta (${resource}). Se conserva la última biblioteca completa; vuelve a sincronizar.`);
+    super(t(
+      `La descarga está incompleta (${resource}). Se conserva la última biblioteca completa; vuelve a sincronizar.`,
+      `The download is incomplete (${RESOURCE_LABELS.get(resource) ?? resource}). The last complete library has been kept. Sync again.`,
+    ));
     this.name = "IncompleteLibraryError";
   }
 }
@@ -83,8 +101,8 @@ export class LocalApiSource implements ZoteroSource {
       return await this.http({ url, headers: ZOTERO_HEADERS });
     } catch (e) {
       throw new ZoteroConnectionError(
-        `No se pudo conectar con Zotero (${(e as Error)?.message ?? "error de red"})`,
-        CONNECTION_HINT,
+        t(`No se pudo conectar con Zotero (${(e as Error)?.message ?? "error de red"})`, `Could not connect to Zotero (${(e as Error)?.message ?? "network error"})`),
+        connectionHint(),
       );
     }
   }
@@ -94,16 +112,16 @@ export class LocalApiSource implements ZoteroSource {
     const res = await this.get(path, query, root);
     if (res.status >= 200 && res.status < 300) return res;
     if (res.status === 403) {
-      throw new ZoteroConnectionError("Zotero rechazó la petición (403)", CONNECTION_HINT, 403);
+      throw new ZoteroConnectionError(t("Zotero rechazó la petición (403)", "Zotero rejected the request (403)"), connectionHint(), 403);
     }
     if (res.status === 404) {
       throw new ZoteroConnectionError(
-        `No se encontró ${path} (404)`,
-        "Revisa la ruta de la biblioteca en los ajustes (users/0 para la personal, groups/<id> para un grupo).",
+        t(`No se encontró ${path} (404)`, `${path} was not found (404)`),
+        t("Revisa la ruta de la biblioteca en los ajustes (users/0 para la personal, groups/<id> para un grupo).", "Check the library path in settings (users/0 for your personal library, groups/<id> for a group)."),
         404,
       );
     }
-    throw new ZoteroConnectionError(`Zotero respondió con el estado ${res.status}`, "", res.status);
+    throw new ZoteroConnectionError(t(`Zotero respondió con el estado ${res.status}`, `Zotero responded with status ${res.status}`), "", res.status);
   }
 
   async ping(): Promise<PingResult> {
@@ -117,7 +135,7 @@ export class LocalApiSource implements ZoteroSource {
 
   private asArray(res: HttpResponse): ZoteroApiObject[] {
     if (!Array.isArray(res.json)) {
-      throw new ZoteroConnectionError("Respuesta inesperada de Zotero (se esperaba una lista)", CONNECTION_HINT, res.status);
+      throw new ZoteroConnectionError(t("Respuesta inesperada de Zotero (se esperaba una lista)", "Unexpected response from Zotero (expected a list)"), connectionHint(), res.status);
     }
     return res.json as ZoteroApiObject[];
   }
@@ -334,7 +352,7 @@ export class LocalApiSource implements ZoteroSource {
     for (let i = 0; i < keys.length; i += chunk) {
       const part = keys.slice(i, i + chunk);
       const res = await this.get("/items", { itemKey: part.join(","), format: "bib", style });
-      if (res.status === 400) throw new Error(`El estilo «${style}» no está disponible en tu Zotero.`);
+      if (res.status === 400) throw new Error(t(`El estilo «${style}» no está disponible en tu Zotero.`, `The style “${style}” is not available in your Zotero installation.`));
       if (res.status >= 200 && res.status < 300) {
         const got = bibHtmlToEntries(res.text);
         if (got.length === part.length) {
@@ -346,7 +364,7 @@ export class LocalApiSource implements ZoteroSource {
       // Alternativa: uno a uno, en el orden pedido
       for (const key of part) {
         const one = await this.get(`/items/${key}`, { format: "bib", style });
-        if (one.status === 400) throw new Error(`El estilo «${style}» no está disponible en tu Zotero.`);
+        if (one.status === 400) throw new Error(t(`El estilo «${style}» no está disponible en tu Zotero.`, `The style “${style}” is not available in your Zotero installation.`));
         const got = one.status >= 200 && one.status < 300 ? bibHtmlToEntries(one.text) : [];
         if (got.length) entries.push(got[0]);
         else failed.push(key);

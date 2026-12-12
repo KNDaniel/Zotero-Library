@@ -1,7 +1,9 @@
+import { t } from "../i18n";
+
 import type { LibraryIndex } from "../index/LibraryIndex";
 import type { ZoteroAnnotation, ZoteroItem } from "../model/types";
 import { itemContext, standaloneAnnotationContext, type ContextOptions } from "../template/context";
-import { DEFAULT_PRINT_ANNOTATIONS, DEFAULT_PRINT_FULL, DEFAULT_PRINT_META } from "../template/defaults";
+import { DEFAULT_PRINT_ANNOTATIONS, DEFAULT_PRINT_FULL, DEFAULT_PRINT_META, localizedTemplate } from "../template/defaults";
 import { DEFAULT_LINK_TEMPLATE, linkTemplateById } from "../template/linkTemplates";
 import type { TemplateEngine } from "../template/engine";
 import { stripFrontmatter, type PreviewImage } from "../markdown";
@@ -11,11 +13,11 @@ import type { Derived } from "../ui/state";
 export type OutputKind = "full" | "meta" | "annotations" | "bibliography" | "link";
 
 export const OUTPUT_KINDS: Array<{ value: OutputKind; label: string }> = [
-  { value: "full", label: "Metadata + anotaciones" },
-  { value: "meta", label: "Solo metadata" },
-  { value: "annotations", label: "Solo anotaciones" },
-  { value: "bibliography", label: "Bibliografía" },
-  { value: "link", label: "Enlace Markdown" },
+  { value: "full", get label() { return t("Metadata + anotaciones", "Metadata and annotations"); } },
+  { value: "meta", get label() { return t("Solo metadata", "Metadata only"); } },
+  { value: "annotations", get label() { return t("Solo anotaciones", "Annotations only"); } },
+  { value: "bibliography", get label() { return t("Bibliografía", "Bibliography"); } },
+  { value: "link", get label() { return t("Enlace Markdown", "Markdown link"); } },
 ];
 
 export interface OutputRequest {
@@ -105,9 +107,9 @@ export function resolveTemplate(
   if (wanted) {
     const source = templates.get(wanted);
     if (source !== undefined) return { name: wanted, source, builtin: false };
-    return { name: "(incluida)", source: BUILTIN[kind], builtin: true, missing: wanted };
+    return { name: t("(incluida)", "(built-in)"), source: localizedTemplate(BUILTIN[kind]), builtin: true, missing: wanted };
   }
-  return { name: "(incluida)", source: BUILTIN[kind], builtin: true };
+  return { name: t("(incluida)", "(built-in)"), source: localizedTemplate(BUILTIN[kind]), builtin: true };
 }
 
 const imagesOf = (list: Array<Record<string, unknown>>): PreviewImage[] =>
@@ -142,7 +144,7 @@ export async function buildOutput(d: Derived, request: OutputRequest, scope: Out
   // «Enlace Markdown»: una anotación, las marcadas en modo anotaciones o, en general, el modo de la vista decide si salen enlaces de anotaciones
   const linkAnnotations = kind === "link" && (scope.type === "annotation" || (marked ? marked.mode === "annotation" : request.mode === "annotation"));
   const tpl = resolveTemplate(kind, request.template, settings.defaultTemplates, deps.templates, linkAnnotations);
-  if (tpl.missing) warnings.push(`No encuentro la plantilla «${tpl.missing}»: se usa la incluida.`);
+  if (tpl.missing) warnings.push(t(`No encuentro la plantilla «${tpl.missing}»: se usa la incluida.`, `Template “${tpl.missing}” was not found. Using the built-in template.`));
 
   // Ítems del alcance, en el orden mostrado y sin repetir (agrupar por colección puede repetirlos)
   let items: ZoteroItem[] = unique(d.itemGroups.flatMap((g) => g.entries));
@@ -231,11 +233,11 @@ export async function buildOutput(d: Derived, request: OutputRequest, scope: Out
     // Un adjunto sin contenedor no es una obra: no tiene entrada bibliográfica.
     const attachmentOnly = items.filter((i) => i.fromAttachment);
     if (attachmentOnly.length) {
-      warnings.push(`${attachmentOnly.length} adjunto(s) sin contenedor no tienen entrada bibliográfica.`);
+      warnings.push(t(`${attachmentOnly.length} adjunto(s) sin contenedor no tienen entrada bibliográfica.`, `${attachmentOnly.length} standalone attachment(s) have no bibliography entry.`));
       items = items.filter((i) => !i.fromAttachment);
     }
     const { entries, failed } = items.length ? await deps.fetchBibliography(items.map((i) => i.key), style) : { entries: [], failed: [] };
-    if (failed.length) warnings.push(`${failed.length} ítem(s) sin entrada bibliográfica.`);
+    if (failed.length) warnings.push(t(`${failed.length} ítem(s) sin entrada bibliográfica.`, `${failed.length} item(s) have no bibliography entry.`));
     text = tpl.builtin
       ? entries.join("\n\n")
       : engine.render(tpl.source, { bibliography: entries, style, count: entries.length, items: items.map((i) => ({ ...i.fields, key: i.key, title: i.title })) }, tpl.name);

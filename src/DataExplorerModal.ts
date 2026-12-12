@@ -1,5 +1,6 @@
 import { App, FuzzySuggestModal, Modal } from "obsidian";
 import { DataExplorer, type CopyKind, type ExplorerSource, type ExplorerStart } from "./ui/explorer";
+import { t } from "./i18n";
 
 /** Ventana del explorador de datos: las variables de un ítem o una anotación para usar en plantillas. */
 export class DataExplorerModal extends Modal {
@@ -16,7 +17,7 @@ export class DataExplorerModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("zl-explorer-modal");
-    this.titleEl.setText("Explorador de datos");
+    this.titleEl.setText(t("Explorador de datos", "Data explorer"));
     this.explorer = new DataExplorer(this.contentEl, this.source, this.onCopy, this.start);
     this.explorer.focus();
   }
@@ -41,7 +42,7 @@ export class ItemPickerModal extends FuzzySuggestModal<PickableItem> {
     private readonly onPick: (key: string) => void,
   ) {
     super(app);
-    this.setPlaceholder("Elige un ítem para explorar sus datos…");
+    this.setPlaceholder(t("Elige un ítem para explorar sus datos…", "Choose an item to explore its data…"));
   }
 
   getItems(): PickableItem[] {

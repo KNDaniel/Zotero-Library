@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { toggleInList, visibleTags, type Derived, type TagRow } from "./state";
 import type { PanelHost } from "./ItemsPanel";
 import { VirtualList } from "./VirtualList";
@@ -24,16 +25,16 @@ export class TagsPanel {
   ) {
     this.el = parent.createDiv({ cls: "zl-panel zl-tags" });
     const head = this.el.createDiv({ cls: "zl-panel-head" });
-    head.createEl("h3", { text: "Etiquetas" });
+    head.createEl("h3", { text: t("Etiquetas", "Tags") });
     this.countEl = head.createSpan({ cls: "zl-count" });
     const actions = head.createDiv({ cls: "zl-actions" });
     this.matchSeg = segmented(actions, [
-      { value: "all", label: "Y", title: "La anotación debe tener todas las etiquetas elegidas" },
-      { value: "any", label: "O", title: "Basta con que tenga una" },
+      { value: "all", label: t("Y", "AND"), title: t("La anotación debe tener todas las etiquetas elegidas", "Annotations must have all selected tags") },
+      { value: "any", label: t("O", "OR"), title: t("Basta con que tenga una", "Annotations must have at least one selected tag") },
     ], (v) => this.host.patch({ tagMatch: v }));
-    actionButton(actions, "Limpiar", () => this.host.patch({ selectedTags: [] }));
+    actionButton(actions, t("Limpiar", "Clear"), () => this.host.patch({ selectedTags: [] }));
 
-    this.searchInput = this.el.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar etiqueta…" });
+    this.searchInput = this.el.createEl("input", { type: "search", cls: "zl-input", placeholder: t("Buscar etiqueta…", "Search tags…") });
     this.searchInput.addEventListener("input", () => this.host.patch({ tagSearch: this.searchInput.value }));
     this.chosen = this.el.createDiv({ cls: "zl-chosen" });
     this.chosenHead = this.chosen.createEl("button", { cls: "zl-chosen-head", attr: { type: "button" } });
@@ -55,15 +56,15 @@ export class TagsPanel {
 
     const noItems = d.selectedItems.length === 0;
     this.empty.toggleClass("is-hidden", !noItems);
-    this.empty.setText(noItems ? "Selecciona ítems para ver las etiquetas de sus anotaciones." : "");
+    this.empty.setText(noItems ? t("Selecciona ítems para ver las etiquetas de sus anotaciones.", "Select items to see their annotation tags.") : "");
 
     const rows = noItems ? [] : visibleTags(d.tags, d.selectedTags, s.tagSearch);
-    this.countEl.setText(noItems ? "" : `${rows.length} de ${d.tags.tags.length}`);
+    this.countEl.setText(noItems ? "" : t(`${rows.length} de ${d.tags.tags.length}`, `${rows.length} of ${d.tags.tags.length}`));
 
     this.chips.empty();
-    for (const t of d.selectedTags) {
-      const chip = this.chips.createSpan({ cls: "zl-chip", text: t, attr: { title: `Quitar etiqueta: ${t}` } });
-      chip.addEventListener("click", () => this.host.patch({ selectedTags: toggleInList(this.host.state().selectedTags, t) }));
+    for (const tag of d.selectedTags) {
+      const chip = this.chips.createSpan({ cls: "zl-chip", text: tag, attr: { title: t(`Quitar etiqueta: ${tag}`, `Remove tag: ${tag}`) } });
+      chip.addEventListener("click", () => this.host.patch({ selectedTags: toggleInList(this.host.state().selectedTags, tag) }));
     }
     this.syncChosen([...d.selectedTags]);
 
@@ -82,7 +83,7 @@ export class TagsPanel {
   /** Menú de etiquetas elegidas: oculta el disparador si no hay ninguna. */
   private syncChosen(tags: string[]): void {
     this.chosen.toggleClass("is-hidden", tags.length === 0);
-    this.chosenHead.setText(`Etiquetas elegidas (${tags.length}) ▾`);
+    this.chosenHead.setText(t(`Etiquetas elegidas (${tags.length}) ▾`, `Selected tags (${tags.length}) ▾`));
     if (tags.length === 0) this.chosenFloat.close();
   }
 
@@ -102,6 +103,6 @@ export class TagsPanel {
 
 /** Qué significa el número junto a una etiqueta según el estado de la selección. */
 export function tagCountTitle(match: "all" | "any", chosen: number): string {
-  if (chosen === 0 || match === "any") return "Anotaciones con esta etiqueta";
-  return "Anotaciones que quedarían si la eliges ahora (de las del resultado actual)";
+  if (chosen === 0 || match === "any") return t("Anotaciones con esta etiqueta", "Annotations with this tag");
+  return t("Anotaciones que quedarían si la eliges ahora (de las del resultado actual)", "Annotations from the current results that would remain if you selected this tag");
 }

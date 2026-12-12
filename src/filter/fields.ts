@@ -1,4 +1,5 @@
-import { itemTypeLabel } from "../model/itemTypes";
+import { t, uiLocale } from "../i18n";
+import { itemTypeEnglishLabel, itemTypeLabel } from "../model/itemTypes";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import type { ZoteroCreator, ZoteroItem } from "../model/types";
 import { norm } from "./text";
@@ -6,7 +7,7 @@ import { norm } from "./text";
 /** Pseudocampo para los términos sin `@campo:` (busca en todos los campos). */
 export const ANY_FIELD = "*";
 
-/** Alias en español y nombres cortos -> campo canónico. Claves ya normalizadas. */
+/** Alias y nombres cortos -> campo canónico. Claves ya normalizadas. */
 const ALIASES: Record<string, string> = {
   autor: "author", autores: "author", author: "author",
   editor: "editor", editores: "editor",
@@ -14,7 +15,7 @@ const ALIASES: Record<string, string> = {
   director: "director", directores: "director",
   creador: "creator", creadores: "creator", creator: "creator",
   ano: "year", anio: "year", year: "year",
-  siglo: "century",
+  siglo: "century", century: "century",
   fecha: "date", date: "date",
   titulo: "title", title: "title",
   tipo: "itemType", itemtype: "itemType",
@@ -64,7 +65,16 @@ export const FIELD_SUGGESTIONS = [
  * con los campos reales de Zotero (`publicationTitle`, `ISBN`…).
  */
 export function resolveFieldName(name: string): string {
-  return ALIASES[norm(name)] ?? name;
+  const normalized = norm(name);
+  const qualified = /^(.*?)\s+\(([\p{L}\p{N}_]+)\)$/u.exec(name.trim());
+  if (qualified) {
+    const canonical = CANONICAL_FIELDS.get(norm(qualified[2]));
+    if (canonical && [spanishFieldLabel(canonical), ENGLISH_FIELD_LABELS[canonical]].some(label => label && norm(label) === norm(qualified[1]))) {
+      return canonical;
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(ALIASES, normalized)) return ALIASES[normalized];
+  return CANONICAL_FIELDS.get(normalized) ?? LABEL_ALIASES.get(normalized) ?? name;
 }
 
 export function isVirtualField(canonical: string): boolean {
@@ -116,7 +126,7 @@ export function fieldValues(item: ZoteroItem, field: string, ctx: EvalContext, c
     case "title":
       return item.title ? [item.title] : [];
     case "itemType":
-      return [item.itemType, itemTypeLabel(item.itemType)]; // acepta el nombre de Zotero y el español
+      return [item.itemType, itemTypeLabel(item.itemType), itemTypeEnglishLabel(item.itemType)];
     case "collection":
       return item.collections.map((k) => ctx.collectionName(k));
     case "tag":
@@ -172,9 +182,62 @@ const FIELD_LABELS: Record<string, string> = {
   organization: "Organización", feed: "Canal", originalDate: "Fecha original", originalPlace: "Lugar original", originalPublisher: "Editorial original",
 };
 
-/** Etiqueta española estable; los campos desconocidos conservan su identificador. */
+const ENGLISH_FIELD_LABELS: Record<string, string> = {
+  author: "Author", editor: "Editor", translator: "Translator", director: "Director", creator: "Creator",
+  year: "Year", century: "Century", collection: "Collection", tag: "Tag", key: "Key",
+  itemType: "Item Type", title: "Title", dateAdded: "Date Added", dateModified: "Date Modified",
+  source: "Source", notes: "Notes", tags: "Tags", attachments: "Attachments", related: "Related",
+  url: "URL", rights: "Rights", series: "Series", volume: "Volume", issue: "Issue", edition: "Edition",
+  place: "Place", publisher: "Publisher", pages: "Pages", ISBN: "ISBN", publicationTitle: "Publication", ISSN: "ISSN",
+  date: "Date", section: "Section", callNumber: "Call Number", archiveLocation: "Archive Location", distributor: "Distributor",
+  extra: "Extra", journalAbbreviation: "Journal Abbreviation", DOI: "DOI", accessDate: "Accessed", seriesTitle: "Series Title",
+  seriesText: "Series Text", seriesNumber: "Series Number", institution: "Institution", reportType: "Report Type",
+  code: "Code", session: "Session", legislativeBody: "Legislative Body", history: "History", reporter: "Reporter", court: "Court",
+  numberOfVolumes: "Number of Volumes", committee: "Committee", assignee: "Assignee", patentNumber: "Patent Number",
+  priorityNumbers: "Priority Numbers", issueDate: "Issue Date", references: "References", legalStatus: "Legal Status",
+  codeNumber: "Code Number", artworkMedium: "Artwork Medium", number: "Number", artworkSize: "Artwork Size",
+  libraryCatalog: "Library Catalog", videoRecordingFormat: "Video Recording Format", interviewMedium: "Interview Medium", letterType: "Letter Type",
+  manuscriptType: "Manuscript Type", mapType: "Map Type", scale: "Scale", thesisType: "Thesis Type", websiteType: "Website Type",
+  audioRecordingFormat: "Audio Recording Format", label: "Label", presentationType: "Presentation Type", meetingName: "Meeting Name",
+  studio: "Studio", runningTime: "Running Time", network: "Network", postType: "Post Type", audioFileType: "Audio File Type",
+  versionNumber: "Version", system: "System", company: "Company", conferenceName: "Conference Name",
+  encyclopediaTitle: "Encyclopedia Title", dictionaryTitle: "Dictionary Title", language: "Language",
+  programmingLanguage: "Programming Language", university: "University", abstractNote: "Abstract", websiteTitle: "Website Title",
+  reportNumber: "Report Number", billNumber: "Bill Number", codeVolume: "Code Volume",
+  codePages: "Code Pages", dateDecided: "Date Decided", reporterVolume: "Reporter Volume",
+  firstPage: "First Page", documentNumber: "Document Number", dateEnacted: "Date Enacted",
+  publicLawNumber: "Public Law Number", country: "Country", applicationNumber: "Application Number",
+  forumTitle: "Forum or Listserv Title", episodeNumber: "Episode Number", blogTitle: "Blog Title",
+  medium: "Medium", caseName: "Case Name", nameOfAct: "Name of Act", subject: "Subject",
+  proceedingsTitle: "Proceedings Title", bookTitle: "Book Title", shortTitle: "Short Title", docketNumber: "Docket Number",
+  numPages: "Number of Pages", programTitle: "Program Title", issuingAuthority: "Issuing Authority",
+  filingDate: "Filing Date", genre: "Genre", archive: "Archive", attachmentPDF: "PDF Attachment", repository: "Repository",
+  repositoryLocation: "Repository Location", archiveID: "Archive ID", citationKey: "Citation Key",
+  identifier: "Identifier", type: "Type", format: "Format", status: "Status", authority: "Authority",
+  organization: "Organization", feed: "Feed", originalDate: "Original Date", originalPlace: "Original Place", originalPublisher: "Original Publisher",
+};
+
+const CANONICAL_FIELDS = new Map(Object.keys(ENGLISH_FIELD_LABELS).map(id => [norm(id), id]));
+const LABEL_ALIASES = new Map<string, string | undefined>();
+for (const labels of [FIELD_LABELS, ENGLISH_FIELD_LABELS]) {
+  for (const [id, label] of Object.entries(labels)) {
+    const key = norm(label);
+    const previous = LABEL_ALIASES.get(key);
+    LABEL_ALIASES.set(key, !LABEL_ALIASES.has(key) || previous === id ? id : undefined);
+  }
+}
+
+function spanishFieldLabel(canonical: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(FIELD_LABELS, canonical)
+    ? FIELD_LABELS[canonical]
+    : FIELD_SUGGESTIONS.find(entry => ALIASES[norm(entry)] === canonical);
+}
+
+/** Los campos desconocidos conservan su identificador. */
 export function fieldLabel(name: string): string {
   const canonical = resolveFieldName(name);
-  const label = FIELD_LABELS[canonical] ?? FIELD_SUGGESTIONS.find((entry) => resolveFieldName(entry) === canonical) ?? name;
-  return label ? label[0]!.toLocaleUpperCase("es-ES") + label.slice(1) : label;
+  const spanish = spanishFieldLabel(canonical) ?? name;
+  const english = Object.prototype.hasOwnProperty.call(ENGLISH_FIELD_LABELS, canonical) ? ENGLISH_FIELD_LABELS[canonical] : name;
+  const label = t(spanish, english);
+  return label.charAt(0).toLocaleUpperCase(uiLocale()) + label.slice(1);
 }

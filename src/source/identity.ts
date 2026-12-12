@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ZoteroLibrarySettings } from "../settings";
 import { validateLibraryPath, ZOTERO_LOCAL_API_URL } from "./endpoint";
 
@@ -9,5 +10,5 @@ export function sourceIdentity(settings: Pick<ZoteroLibrarySettings, "libraryPat
 export interface LibraryOperationToken { sourceId: string; generation: number; }
 
 export class LibraryOperationInvalidatedError extends Error {
-  constructor() { super("La conexión cambió. Vuelve a generar la operación con la biblioteca actual."); this.name = "LibraryOperationInvalidatedError"; }
+  constructor() { super(t("La conexión cambió. Vuelve a generar la operación con la biblioteca actual.", "The connection changed. Run the operation again with the current library.")); this.name = "LibraryOperationInvalidatedError"; }
 }

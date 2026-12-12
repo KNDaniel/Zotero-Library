@@ -1,4 +1,4 @@
-import { itemTypeLabel } from "../model/itemTypes";
+import { itemTypeDisplayLabel, itemTypeLabel } from "../model/itemTypes";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import { DEFAULT_IMAGE_NAME_STRATEGY, imageParts, type ImageNameStrategy } from "../model/imageName";
 import { relatedItemKeys } from "../model/normalize";
@@ -147,6 +147,7 @@ export function itemContext(
     key: item.key,
     itemKey: item.key,
     itemType: item.itemType,
+    localizedItemType: itemTypeDisplayLabel(item.itemType),
     itemTypeLabel: itemTypeLabel(item.itemType), // nombre en español; `itemType` sigue en inglés
     title: item.title,
     // `date` en formato ISO para poder usar {{ date | format("YYYY-MM-DD") }}; el texto original queda en `dateText`

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { LibraryOperationInvalidatedError } from "../source/identity";
 import type { PreviewImage } from "../markdown";
 import { isImagePathInsideFolder } from "../vaultPaths";
@@ -40,19 +41,19 @@ export async function copyImages(images: PreviewImage[], io: ImageIO, imagesFold
     if (!img.relativePath || seen.has(img.relativePath)) continue;
     seen.add(img.relativePath);
     try {
-      if (!isImagePathInsideFolder(img.relativePath, imagesFolder)) throw new Error("La ruta de destino no es un PNG directo dentro de la carpeta de imágenes.");
+      if (!isImagePathInsideFolder(img.relativePath, imagesFolder)) throw new Error(t("La ruta de destino no es un PNG directo dentro de la carpeta de imágenes.", "The destination must be a PNG directly inside the images folder."));
       if (await io.vaultExists(img.relativePath)) {
         result.existing.push(img.relativePath);
         continue;
       }
-      if (!isZoteroLibraryCacheImagePath(img.absolutePath, zoteroDataDir)) throw new Error("La ruta de origen de imagen no pertenece a cache/library de Zotero.");
+      if (!isZoteroLibraryCacheImagePath(img.absolutePath, zoteroDataDir)) throw new Error(t("La ruta de origen de imagen no pertenece a cache/library de Zotero.", "The image path is outside Zotero’s cache/library folder."));
       if (!(await io.diskExists(img.absolutePath))) {
         result.missing.push(img.relativePath);
         if (img.key) result.missingKeys.push(img.key);
         continue;
       }
       const [realRoot, realSource] = await Promise.all([io.realpath(zoteroDataDir), io.realpath(img.absolutePath)]);
-      if (!isZoteroLibraryCacheImagePath(realSource, realRoot)) throw new Error("La ruta de origen de imagen no pertenece a cache/library de Zotero.");
+      if (!isZoteroLibraryCacheImagePath(realSource, realRoot)) throw new Error(t("La ruta de origen de imagen no pertenece a cache/library de Zotero.", "The image path is outside Zotero’s cache/library folder."));
       const folder = folderOf(img.relativePath);
       if (folder) await io.ensureFolder(folder);
       await io.writeVault(img.relativePath, await io.readDisk(realSource));
@@ -67,14 +68,14 @@ export async function copyImages(images: PreviewImage[], io: ImageIO, imagesFold
 
 export function describeImages(r: ImageCopyResult): string[] {
   const out: string[] = [];
-  if (r.copied.length) out.push(`${r.copied.length} imagen(es) copiada(s) al vault`);
+  if (r.copied.length) out.push(t(`${r.copied.length} imagen(es) copiada(s) al vault`, `${r.copied.length} image(s) copied to the vault`));
   if (r.missing.length) {
     // Con las claves de las anotaciones: Zotero genera el PNG al abrir la anotación en su lector
     const shown = r.missingKeys.slice(0, MAX_KEYS_SHOWN).join(", ");
     const more = r.missingKeys.length - MAX_KEYS_SHOWN;
-    const keys = r.missingKeys.length ? ` (anotaciones: ${shown}${more > 0 ? ` y ${more} más` : ""})` : "";
-    out.push(`${r.missing.length} imagen(es) no encontrada(s) en la caché de Zotero${keys}`);
+    const keys = r.missingKeys.length ? t(` (anotaciones: ${shown}${more > 0 ? ` y ${more} más` : ""})`, ` (annotations: ${shown}${more > 0 ? ` and ${more} more` : ""})`) : "";
+    out.push(t(`${r.missing.length} imagen(es) no encontrada(s) en la caché de Zotero${keys}`, `${r.missing.length} image(s) missing from the Zotero cache${keys}`));
   }
-  if (r.failed.length) out.push(`${r.failed.length} imagen(es) con error al copiar`);
+  if (r.failed.length) out.push(t(`${r.failed.length} imagen(es) con error al copiar`, `${r.failed.length} image(s) failed to copy`));
   return out;
 }
