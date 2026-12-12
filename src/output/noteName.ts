@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { safeFileName } from "../template/defaultNotes";
 import type { TemplateEngine } from "../template/engine";
 
@@ -31,7 +32,7 @@ export function noteBaseName(engine: TemplateEngine, input: NoteNameInput): stri
   const vars = { ...(input.context ?? {}), stamp: input.stamp, count: input.count };
   const render = (tpl: string): string => {
     try {
-      return sanitizeNoteName(engine.render(tpl, vars, "nombre de la nota"));
+      return sanitizeNoteName(engine.render(tpl, vars, t("nombre de la nota", "note name")));
     } catch {
       return "";
     }

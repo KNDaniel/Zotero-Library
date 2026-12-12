@@ -1,3 +1,5 @@
+import { isEnglish, t } from "../i18n";
+
 /**
  * Formatos de fila de la lista de ítems. Son plantillas Nunjucks de UNA línea,
  * independientes de las plantillas de ítem, anotación e impresión. Reciben el
@@ -14,13 +16,22 @@ const T = `{{ title or "(sin título)" }}`;
 const A = `{{ firstAuthorSurname or "s. a." }}`;
 const Y = `{{ year or "s. f." }}`;
 
+function rowSource(source: string): string {
+  if (!isEnglish()) return source;
+  return source
+    .replace("(sin título)", "(untitled)")
+    .replace('"s. a."', '"n.a."')
+    .replace('"s. f."', '"n.d."')
+    .replace("{{ itemTypeLabel }}", "{{ localizedItemType }}");
+}
+
 export const ROW_FORMATS: RowFormat[] = [
-  { id: "author-year-title", label: "Autor (Año) — Título", source: `${A} (${Y}) — ${T}` },
-  { id: "authors-year-title", label: "Todos los Autores (Año) — Título", source: `{{ authorSurnames or "s. a." }} (${Y}) — ${T}` },
-  { id: "author-title", label: "Autor — Título", source: `${A} — ${T}` },
-  { id: "title-year", label: "Título (Año)", source: `${T} (${Y})` },
-  { id: "title", label: "Solo Título", source: T },
-  { id: "type-author-title", label: "Tipo · Autor · Título", source: `{{ itemTypeLabel }} · ${A} · ${T}` },
+  { id: "author-year-title", get label() { return t("Autor (Año) — Título", "Author (Year) — Title"); }, get source() { return rowSource(`${A} (${Y}) — ${T}`); } },
+  { id: "authors-year-title", get label() { return t("Todos los Autores (Año) — Título", "All Authors (Year) — Title"); }, get source() { return rowSource(`{{ authorSurnames or "s. a." }} (${Y}) — ${T}`); } },
+  { id: "author-title", get label() { return t("Autor — Título", "Author — Title"); }, get source() { return rowSource(`${A} — ${T}`); } },
+  { id: "title-year", get label() { return t("Título (Año)", "Title (Year)"); }, get source() { return rowSource(`${T} (${Y})`); } },
+  { id: "title", get label() { return t("Solo Título", "Title only"); }, get source() { return rowSource(T); } },
+  { id: "type-author-title", get label() { return t("Tipo · Autor · Título", "Type · Author · Title"); }, get source() { return rowSource(`{{ itemTypeLabel }} · ${A} · ${T}`); } },
 ];
 
 export const DEFAULT_ROW_FORMAT_ID = "builtin:author-year-title";

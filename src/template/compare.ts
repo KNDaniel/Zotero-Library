@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export interface LineDifference {
   line: number;
   actual: string | undefined;
@@ -27,10 +29,10 @@ export function compareText(actual: string, expected: string, max = 8): Comparis
 }
 
 export function formatComparison(c: Comparison): string {
-  if (c.identical) return "✅ Idéntico: la plantilla reproduce la nota byte a byte.";
-  const lines = [`❌ ${c.total} línea(s) distintas. Primeras diferencias:`, ""];
+  if (c.identical) return t("✅ Idéntico: la plantilla reproduce la nota byte a byte.", "✅ Identical. The template reproduces the note byte for byte.");
+  const lines = [t(`❌ ${c.total} línea(s) distintas. Primeras diferencias:`, `❌ ${c.total} line(s) differ. First differences:`), ""];
   for (const d of c.differences) {
-    lines.push(`Línea ${d.line}`, `  obtenido: ${JSON.stringify(d.actual)}`, `  esperado: ${JSON.stringify(d.expected)}`, "");
+    lines.push(t(`Línea ${d.line}`, `Line ${d.line}`), t(`  obtenido: ${JSON.stringify(d.actual)}`, `  actual: ${JSON.stringify(d.actual)}`), t(`  esperado: ${JSON.stringify(d.expected)}`, `  expected: ${JSON.stringify(d.expected)}`), "");
   }
   return lines.join("\n");
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import * as nunjucks from "nunjucks";
 
 /** Lo mínimo que se usa de moment (en Obsidian se inyecta el `moment` incluido). */
@@ -135,7 +136,7 @@ export class TemplateEngine {
         this.compiled.set(source, tpl);
       }
       const rendered: unknown = tpl.render(templateData(context) as Record<string, unknown>);
-      if (typeof rendered !== "string") throw new TypeError("La plantilla no devolvió texto.");
+      if (typeof rendered !== "string") throw new TypeError(t("La plantilla no devolvió texto.", "The template did not return text."));
       return rendered;
     } catch (e) {
       throw new TemplateError((e as Error).message, name);

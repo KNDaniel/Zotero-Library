@@ -1,8 +1,9 @@
+import { setPluginLanguage, t } from "./i18n";
 import { availableTemplatePaths, reconcileTemplateSelections, type TemplateKind } from "./template/choices";
 import { sourceIdentity, LibraryOperationInvalidatedError, type LibraryOperationToken } from "./source/identity";
 import { createWatchdog } from "./watchdog";
 import { promises as fsp } from "fs";
-import { Menu, Notice, Platform, Plugin, TFile, TFolder, moment, normalizePath, type Modal, type TAbstractFile } from "obsidian";
+import { Menu, Notice, Platform, Plugin, TFile, TFolder, getLanguage, moment, normalizePath, type Modal, type TAbstractFile } from "obsidian";
 import { attachmentChoices, buildItemMenu, type MenuEntry, type OpenDeps } from "./services/itemActions";
 import { trace } from "./log";
 import { mergeChanges, packCache, unpackCache } from "./index/cache";
@@ -55,6 +56,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
     const generation = this.libraryGeneration;
     const storedSettings: unknown = await this.loadData();
     if (generation !== this.libraryGeneration) return;
+    setPluginLanguage(getLanguage());
     this.settings = mergeStoredSettings(storedSettings);
     const platform: NodeJS.Platform = Platform.isWin ? "win32" : Platform.isMacOS ? "darwin" : Platform.isLinux ? "linux" : process.platform;
     trace.init(this.app.vault.adapter, this.app.vault.configDir, this.manifest.id, this.manifest.version, platform);
@@ -73,61 +75,61 @@ export default class ZoteroLibraryPlugin extends Plugin {
         throw e;
       }
     });
-    this.addRibbonIcon("library", "Abrir Zotero Library", () => void this.activateView());
+    this.addRibbonIcon("library", t("Abrir Zotero Library", "Open Zotero Library"), () => void this.activateView());
     this.addCommand({
       id: "open-view",
-      name: "Abrir biblioteca",
+      name: t("Abrir biblioteca", "Open library"),
       callback: () => void this.activateView(),
     });
     this.addCommand({
       id: "reset-view",
-      name: "Reiniciar la vista (si se queda en negro)",
+      name: t("Reiniciar la vista (si se queda en negro)", "Reset the library view"),
       callback: () => void this.activateView(true),
     });
     this.addCommand({
       id: "show-log",
-      name: "Mostrar el registro de diagnóstico",
-      callback: () => { void trace.tail(300).then((text) => new ReportModal(this.app, `Archivo: ${trace.file ?? "(solo memoria)"}\n\n${text}`, null, "Registro de Zotero Library").open()); },
+      name: t("Mostrar el registro de diagnóstico", "Show diagnostic log"),
+      callback: () => { void trace.tail(300).then((text) => new ReportModal(this.app, t(`Archivo: ${trace.file ?? "(solo memoria)"}\n\n${text}`, `File: ${trace.file ?? "(in memory only)"}\n\n${text}`), null, t("Registro de Zotero Library", "Zotero Library log")).open()); },
     });
 
     this.addCommand({
       id: "test-connection",
-      name: "Probar conexión con Zotero",
+      name: t("Probar conexión con Zotero", "Test Zotero connection"),
       callback: () => void this.testConnection(),
     });
     this.addCommand({
       id: "diagnose-connection",
-      name: "Diagnosticar la conexión con Zotero",
+      name: t("Diagnosticar la conexión con Zotero", "Diagnose Zotero connection"),
       callback: () => void this.diagnose(),
     });
     this.addCommand({
       id: "load-library",
-      name: "Cargar la biblioteca de Zotero",
+      name: t("Cargar la biblioteca de Zotero", "Load Zotero library"),
       callback: () => void this.loadLibrary(true),
     });
     this.addCommand({
       id: "search-preview",
-      name: "Buscar ítems (prueba de la búsqueda rápida)",
+      name: t("Buscar ítems (prueba de la búsqueda rápida)", "Find items (quick search preview)"),
       callback: () => void this.openSearchPreview(),
     });
     this.addCommand({
       id: "compare-template",
-      name: "Comparar plantilla con una nota existente",
+      name: t("Comparar plantilla con una nota existente", "Compare a template with an existing note"),
       callback: () => void this.openCompare(),
     });
     this.addCommand({
       id: "create-default-template-note",
-      name: "Crear una nota desde una plantilla por defecto",
+      name: t("Crear una nota desde una plantilla por defecto", "Create a note from a built-in template"),
       callback: () => this.pickDefaultTemplate(),
     });
     this.addCommand({
       id: "explore-data",
-      name: "Explorar los datos de un ítem (variables para plantillas)",
+      name: t("Explorar los datos de un ítem (variables para plantillas)", "Explore item data (template variables)"),
       callback: () => void this.pickItemToExplore(),
     });
     this.addCommand({
       id: "verification-report",
-      name: "Informe de verificación",
+      name: t("Informe de verificación", "Verification report"),
       callback: () => void this.openReport(),
     });
   }
@@ -246,14 +248,14 @@ export default class ZoteroLibraryPlugin extends Plugin {
       openUrl: (url) => void window.open(url),
       openPath: (path) => {
         const sh = shell();
-        if (!sh) return void new Notice("Abrir archivos locales solo funciona en la versión de escritorio.");
-        void sh.openPath(path).then((err) => err && new Notice(`No se pudo abrir el archivo: ${err}`, 8000));
+        if (!sh) return void new Notice(t("Abrir archivos locales solo funciona en la versión de escritorio.", "Opening local files requires the desktop app."));
+        void sh.openPath(path).then((err) => err && new Notice(t(`No se pudo abrir el archivo: ${err}`, `Could not open the file: ${err}`), 8000));
       },
       showInFolder: (path) => {
         const sh = shell();
-        if (!sh) return void new Notice("Mostrar archivos locales solo funciona en la versión de escritorio.");
+        if (!sh) return void new Notice(t("Mostrar archivos locales solo funciona en la versión de escritorio.", "Showing local files requires the desktop app."));
         void fsp.stat(path).then(() => sh.showItemInFolder(path)).catch(() => {
-          new Notice("No se encontró el archivo local. Comprueba la carpeta de datos de Zotero y la disponibilidad del adjunto. Si es un archivo enlazado, revisa su ruta en Zotero.", 8000);
+          new Notice(t("No se encontró el archivo local. Comprueba la carpeta de datos de Zotero y la disponibilidad del adjunto. Si es un archivo enlazado, revisa su ruta en Zotero.", "Local file not found. Check the Zotero data folder and verify that the attachment is available. For linked files, check the path in Zotero."), 8000);
         });
       },
     };
@@ -320,12 +322,12 @@ export default class ZoteroLibraryPlugin extends Plugin {
 
   async diagnose(): Promise<void> {
     const d = await diagnoseConnection(TRANSPORTS, this.settings.libraryPath);
-    new ReportModal(this.app, renderDiagnosis(d), null, "Diagnóstico de conexión").open();
+    new ReportModal(this.app, renderDiagnosis(d), null, t("Diagnóstico de conexión", "Connection diagnostics")).open();
   }
 
   private reportError(e: unknown): void {
     if (e instanceof ZoteroConnectionError) {
-      new Notice(`${e.message}\n${e.hint}\nUsa el comando «Diagnosticar la conexión con Zotero» para más detalle.`, 12000);
+      new Notice(t(`${e.message}\n${e.hint}\nUsa el comando «Diagnosticar la conexión con Zotero» para más detalle.`, `${e.message}\n${e.hint}\nRun “Diagnose Zotero connection” for more details.`), 12000);
     } else {
       new Notice(`Error: ${(e as Error).message}`, 8000);
       console.error("[zotero-library]", e);
@@ -335,7 +337,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
   async testConnection(): Promise<void> {
     try {
       const ping = await this.createSource().ping();
-      new Notice(`Conectado a Zotero. Entidades: ${ping.total}. Versión de la biblioteca: ${ping.libraryVersion}.`);
+      new Notice(t(`Conectado a Zotero. Entidades: ${ping.total}. Versión de la biblioteca: ${ping.libraryVersion}.`, `Connected to Zotero. Records: ${ping.total}. Library version: ${ping.libraryVersion}.`));
     } catch (e) {
       if (e instanceof ZoteroConnectionError && e.status === undefined) {
         // Sin respuesta HTTP: abrir directamente el diagnóstico.
@@ -358,13 +360,13 @@ export default class ZoteroLibraryPlugin extends Plugin {
     const index = await this.loading;
     if (announce && index) {
       const s = index.stats();
-      new Notice(`Biblioteca cargada en ${this.loadMs} ms: ${s.items} ítems, ${s.annotations} anotaciones, ${s.collections} colecciones.`, 8000);
+      new Notice(t(`Biblioteca cargada en ${this.loadMs} ms: ${s.items} ítems, ${s.annotations} anotaciones, ${s.collections} colecciones.`, `Library loaded in ${this.loadMs} ms: ${s.items} items, ${s.annotations} annotations, ${s.collections} collections.`), 8000);
     }
     return index;
   }
 
   private async runLoad(onProgress?: (loaded: number, total: number) => void): Promise<LibraryIndex | null> {
-    const progress = new Notice("Cargando la biblioteca de Zotero…", 0);
+    const progress = new Notice(t("Cargando la biblioteca de Zotero…", "Loading Zotero library…"), 0);
     trace.log("loadLibrary: empieza la descarga completa");
     const previous = this.index;
     let token: LibraryOperationToken | undefined;
@@ -372,12 +374,12 @@ export default class ZoteroLibraryPlugin extends Plugin {
       token = this.captureLibraryOperation();
       const t0 = Date.now();
       const raw = await this.createSource().fetchLibrary((loaded, total) => {
-        progress.setMessage(`Cargando la biblioteca de Zotero… ${loaded}/${total}`);
+        progress.setMessage(t(`Cargando la biblioteca de Zotero… ${loaded}/${total}`, `Loading Zotero library… ${loaded}/${total}`));
         onProgress?.(loaded, total);
       });
       if (!this.isCurrentLibraryOperation(token)) { progress.hide(); return null; }
       if (this.index !== previous) { progress.hide(); return this.getIndex(); }
-      if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError("biblioteca");
+      if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError(t("biblioteca", "library"));
       this.index = LibraryIndex.fromRaw(raw);
       this.indexSourceId = token.sourceId;
       this.loadMs = Date.now() - t0;
@@ -387,7 +389,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
       void this.saveCache();
       progress.hide();
       trace.log(`loadLibrary: terminada en ${this.loadMs} ms (${raw.entities.length} entidades, ${raw.requests ?? "?"} peticiones)`);
-      if (raw.truncated) new Notice("Aviso: llegaron menos entidades de las anunciadas.", 8000);
+      if (raw.truncated) new Notice(t("Aviso: llegaron menos entidades de las anunciadas.", "Warning: Zotero returned fewer records than reported."), 8000);
       return this.index;
     } catch (e) {
       progress.hide();
@@ -529,7 +531,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
       if (!raw) raw = await source.fetchLibrary();
       if (!this.isCurrentLibraryOperation(token)) return done("failed");
       if (this.index !== previous) return done("unchanged");
-      if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError("biblioteca");
+      if (raw.truncated || raw.annotationErrors) throw new IncompleteLibraryError(t("biblioteca", "library"));
       this.index = LibraryIndex.fromRaw(raw);
       this.indexSourceId = token.sourceId;
       this.cacheInfo = null;
@@ -609,13 +611,13 @@ export default class ZoteroLibraryPlugin extends Plugin {
   async renderItemTemplate(templatePath: string, itemKey: string): Promise<string> {
     const token = this.captureLibraryOperation();
     const index = this.getIndex() ?? (await this.loadLibrary(false));
-    if (!index) throw new Error("No se pudo cargar la biblioteca de Zotero.");
+    if (!index) throw new Error(t("No se pudo cargar la biblioteca de Zotero.", "Could not load the Zotero library."));
     const item = index.items.get(itemKey);
-    if (!item) throw new Error(`No hay ningún ítem con la clave ${itemKey}. ¿Es la clave del ítem y no la del adjunto?`);
+    if (!item) throw new Error(t(`No hay ningún ítem con la clave ${itemKey}. ¿Es la clave del ítem y no la del adjunto?`, `No item has the key ${itemKey}. Check that you entered an item key.`));
     const { engine, templates } = await this.createEngine();
     if (!this.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError();
     const source = templates.get(templatePath);
-    if (!this.templatePaths().includes(templatePath) || source === undefined) throw new Error(`No encuentro la plantilla «${templatePath}» en «${this.settings.templatesFolder}».`);
+    if (!this.templatePaths().includes(templatePath) || source === undefined) throw new Error(t(`No encuentro la plantilla «${templatePath}» en «${this.settings.templatesFolder}».`, `Could not find the template “${templatePath}” in “${this.settings.templatesFolder}”.`));
     const all = index.annotationsOf(itemKey);
     return engine.render(source, itemContext(index, item, all, all, this.contextOptions(engine)), templatePath);
   }
@@ -642,14 +644,14 @@ export default class ZoteroLibraryPlugin extends Plugin {
           file = await this.app.vault.create(path, entry.source);
         }
         await this.app.workspace.getLeaf(true).openFile(file);
-        new Notice(`${existing instanceof TFile ? "Nota reemplazada" : "Nota creada"} en la raíz: «${path}». Para usarla, muévela a «${this.settings.templatesFolder}» y elígela en los ajustes o en los paneles.`, 9000);
+        new Notice(t(`${existing instanceof TFile ? "Nota reemplazada" : "Nota creada"} en la raíz: «${path}». Para usarla, muévela a «${this.settings.templatesFolder}» y elígela en los ajustes o en los paneles.`, `${existing instanceof TFile ? "Replaced" : "Created"} the note “${path}” at the vault root. To use it, move it to “${this.settings.templatesFolder}” and select it in settings or a panel.`), 9000);
       } catch (e) {
         trace.error("createDefaultTemplateNote", e);
-        new Notice(`No se pudo crear la nota: ${(e as Error).message}`, 8000);
+        new Notice(t(`No se pudo crear la nota: ${(e as Error).message}`, `Could not create the note: ${(e as Error).message}`), 8000);
       }
     };
     if (existing && !(existing instanceof TFile)) {
-      new Notice(`«${path}» existe y no es una nota; cámbiale el nombre o muévela.`, 8000);
+      new Notice(t(`«${path}» existe y no es una nota; cámbiale el nombre o muévela.`, `“${path}” already exists. Rename or move it before creating the note.`), 8000);
       return;
     }
     if (existing instanceof TFile) new ConfirmReplaceModal(this.app, path, () => void write()).open();
@@ -684,7 +686,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
     const token = this.captureLibraryOperation();
     const index = this.getIndex() ?? (await this.loadLibrary(false));
     if (!index) {
-      new Notice("No se pudo cargar la biblioteca de Zotero.", 6000);
+      new Notice(t("No se pudo cargar la biblioteca de Zotero.", "Could not load the Zotero library."), 6000);
       return;
     }
     const source = await this.explorerSource(index);
@@ -692,14 +694,14 @@ export default class ZoteroLibraryPlugin extends Plugin {
     const copy = (text: string, what: CopyKind) => {
       if (!this.isCurrentLibraryOperation(token)) return;
       if (!text) {
-        new Notice("Ese valor está vacío: no hay nada que copiar.", 2500);
+        new Notice(t("Ese valor está vacío: no hay nada que copiar.", "This value is empty. There is nothing to copy."), 2500);
         return;
       }
       const shown = text.replace(/\s+/g, " ").trim();
-      const label = `${what === "valor" ? "Valor copiado" : "Variable copiada"}: ${shown.length > 80 ? `${shown.slice(0, 79)}…` : shown}`;
+      const label = `${what === "valor" ? t("Valor copiado", "Value copied") : t("Variable copiada", "Variable copied")}: ${shown.length > 80 ? `${shown.slice(0, 79)}…` : shown}`;
       void writeClipboardText(text).then(
         () => new Notice(label, 2500),
-        () => new Notice("No se pudo copiar al portapapeles.", 4000),
+        () => new Notice(t("No se pudo copiar al portapapeles.", "Could not copy to the clipboard."), 4000),
       );
     };
     this.openLibraryModal(new DataExplorerModal(this.app, source, copy, start), token);
@@ -754,7 +756,7 @@ export default class ZoteroLibraryPlugin extends Plugin {
         describeAnnotations: (keys) =>
           keys.map((k) => {
             const a = this.index?.annotations.get(k);
-            return a ? `${k}: sortIndex ${a.sortIndex || "(vacío)"} · alta ${a.dateAdded} · página ${a.pageLabel || "?"}` : `${k}: no está en la biblioteca cargada`;
+            return a ? t(`${k}: sortIndex ${a.sortIndex || "(vacío)"} · alta ${a.dateAdded} · página ${a.pageLabel || "?"}`, `${k}: sortIndex ${a.sortIndex || "(empty)"} · added ${a.dateAdded} · page ${a.pageLabel || "?"}`) : t(`${k}: no está en la biblioteca cargada`, `${k}: missing from the loaded library`);
           }),
       }), token);
     });
@@ -794,10 +796,10 @@ export default class ZoteroLibraryPlugin extends Plugin {
       if (!this.isCurrentLibraryOperation(token)) throw new LibraryOperationInvalidatedError();
       if (existing instanceof TFile) await this.app.vault.modify(existing, markdown);
       else await this.app.vault.create(REPORT_NOTE, markdown);
-      new Notice(`Informe guardado en «${REPORT_NOTE}»`);
+      new Notice(t(`Informe guardado en «${REPORT_NOTE}»`, `Report saved to “${REPORT_NOTE}”`));
     };
     if (existing && !(existing instanceof TFile)) {
-      new Notice(`«${REPORT_NOTE}» existe y no es una nota; cámbiale el nombre o muévela.`, 8000);
+      new Notice(t(`«${REPORT_NOTE}» existe y no es una nota; cámbiale el nombre o muévela.`, `“${REPORT_NOTE}” already exists. Rename or move it before saving the report.`), 8000);
       return;
     }
     if (existing instanceof TFile) this.openLibraryModal(new ConfirmReplaceModal(this.app, REPORT_NOTE, () => void write()), token);

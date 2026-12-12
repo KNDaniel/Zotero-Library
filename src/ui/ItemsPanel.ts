@@ -1,9 +1,10 @@
+import { t } from "../i18n";
 import { ANY_FIELD, FIELD_SUGGESTIONS, fieldLabel, resolveFieldName } from "../filter/fields";
 import type { Condition } from "../filter/query";
 import { parseQuery } from "../filter/query";
 import { primaryCreator } from "../filter/sortGroup";
 import type { ItemGroupKey, ItemSortKey } from "../filter/sortGroup";
-import { collator } from "../filter/text";
+import { collator, norm } from "../filter/text";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import type { ZoteroCollection, ZoteroItem } from "../model/types";
 import { BUILTIN_PREFIX, DEFAULT_ROW_FORMAT_ID, ROW_FORMATS } from "../template/rowFormats";
@@ -31,8 +32,8 @@ export interface ItemsHost extends PanelHost {
 
 export function itemLabel(i: ZoteroItem): string {
   const c = primaryCreator(i);
-  const who = c ? (c.lastName ?? c.name ?? "") : "s. a.";
-  return `${who || "s. a."} (${i.year ?? "s. f."}) — ${i.title || "(sin título)"}`;
+  const who = c?.lastName ?? c?.name;
+  return `${who || t("s. a.", "n.a.")} (${i.year ?? t("s. f.", "n.d.")}) — ${i.title || t("(sin título)", "(untitled)")}`;
 }
 
 /** Nombres de campo reales de la biblioteca, con su capitalización original. */
@@ -84,26 +85,26 @@ export class ItemsPanel {
     this.el = parent.createDiv({ cls: "zl-panel zl-items" });
 
     const head = this.el.createDiv({ cls: "zl-panel-head" });
-    head.createEl("h3", { text: "Ítems" });
+    head.createEl("h3", { text: t("Ítems", "Items") });
     this.countEl = head.createSpan({ cls: "zl-count" });
     // --- Colecciones: desplegable flotante por encima del panel; sigue abierto para elegir varias ---
-    const collBtn = this.el.createEl("button", { cls: "zl-coll-btn", attr: { type: "button", title: "Limitar la lista a una o varias colecciones" } });
-    this.collSummary = collBtn.createSpan({ cls: "zl-coll-label", text: "Colecciones" });
+    const collBtn = this.el.createEl("button", { cls: "zl-coll-btn", attr: { type: "button", title: t("Limitar la lista a una o varias colecciones", "Filter the list by one or more collections") } });
+    this.collSummary = collBtn.createSpan({ cls: "zl-coll-label", text: t("Colecciones", "Collections") });
     collBtn.createSpan({ cls: "zl-coll-chevron", text: "▾" });
     const collMenu = this.el.createDiv({ cls: "zl-coll-menu" });
     const subRow = collMenu.createDiv({ cls: "zl-row-inline" });
     const subLabel = subRow.createEl("label");
     this.subToggle = subLabel.createEl("input", { type: "checkbox" });
-    subLabel.createSpan({ text: " Incluir subcolecciones" });
+    subLabel.createSpan({ text: t(" Incluir subcolecciones", " Include subcollections") });
     this.subToggle.addEventListener("change", () => this.host.patch({ includeSubcollections: this.subToggle.checked }));
-    actionButton(subRow, "Limpiar", () => this.host.patch({ collections: [] }));
+    actionButton(subRow, t("Limpiar", "Clear"), () => this.host.patch({ collections: [] }));
     this.collExpand = actionButton(subRow, "+", () => {
       const index = this.host.index();
       const branches = [...index.collections.values()].flatMap(c => c.parentKey && index.collections.has(c.parentKey) ? [c.parentKey] : []);
       if (branches.every(key => this.expanded.has(key))) this.expanded.clear();
       else for (const key of branches) this.expanded.add(key);
       this.renderTree(new Set(this.host.state().collections));
-    }, "Desplegar todas las colecciones");
+    }, t("Desplegar todas las colecciones", "Expand all collections"));
     this.collExpand.addClass("zl-coll-expand");
     this.collBody = collMenu.createDiv({ cls: "zl-tree" });
     this.collFloat = new Floating(collBtn, collMenu, { cls: "zl-float-collections", maxHeight: 420, minWidth: 320 });
@@ -113,36 +114,36 @@ export class ItemsPanel {
     const search = this.el.createDiv({ cls: "zl-search" });
     const modes = search.createDiv({ cls: "zl-search-modes" });
     this.searchSeg = segmented(modes, [
-      { value: "simple", label: "Simple", title: "Busca en los metadatos de los ítems. Usa @campo: valor para limitar un término" },
-      { value: "complex", label: "Compleja", title: "Combina condiciones por campo y operador con Y u O" },
+      { value: "simple", label: "Simple", title: t("Busca en los metadatos de los ítems. Usa @campo: valor para limitar un término", "Search item metadata. Use @field: value to search a specific field") },
+      { value: "complex", label: t("Compleja", "Advanced"), title: t("Combina condiciones por campo y operador con Y u O", "Combine field conditions and operators using AND or OR") },
     ], (v) => this.switchSearchMode(v));
     const modesRight = modes.createDiv({ cls: "zl-actions" });
     this.combineSeg = segmented(modesRight, [
-      { value: "and", label: "Y", title: "Se deben cumplir todas las condiciones" },
-      { value: "or", label: "O", title: "Basta con que se cumpla una" },
+      { value: "and", label: t("Y", "AND"), title: t("Se deben cumplir todas las condiciones", "All conditions must match") },
+      { value: "or", label: t("O", "OR"), title: t("Basta con que se cumpla una", "At least one condition must match") },
     ], (v) => this.host.patch({ combine: v }));
     this.pickSeg = segmented(modesRight, [
-      { value: "all", label: "Todos", title: "Selecciona los ítems de la búsqueda; excluye los adjuntos sin contenedor" },
-      { value: "none", label: "Ninguno", title: "Quita toda la selección, incluidos los ítems fuera de la búsqueda" },
+      { value: "all", label: t("Todos", "All"), title: t("Selecciona los ítems de la búsqueda; excluye los adjuntos sin contenedor", "Select items in the search results, excluding standalone attachments") },
+      { value: "none", label: t("Ninguno", "None"), title: t("Quita toda la selección, incluidos los ítems fuera de la búsqueda", "Clear the entire selection, including items outside the search results") },
     ], (v) => this.host.patch({ selectedItems: v === "all" ? [...new Set([...this.host.state().selectedItems, ...this.currentAvailable.filter((i) => !i.fromAttachment).map((i) => i.key)])] : [] }));
 
     this.simpleBox = search.createDiv({ cls: "zl-simple" });
     const field = this.simpleBox.createDiv({ cls: "zl-field" });
-    this.simpleInput = field.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar ítems…", attr: { "aria-label": "Buscar en los metadatos de ítems" } });
+    this.simpleInput = field.createEl("input", { type: "search", cls: "zl-input", placeholder: t("Buscar ítems…", "Search items…"), attr: { "aria-label": t("Buscar en los metadatos de ítems", "Search item metadata") } });
     this.simpleInput.addEventListener("input", () => this.host.patch({ searchText: this.simpleInput.value }));
     helpButton(field, (box) => {
-      box.createDiv({ cls: "zl-help-title", text: "Sintaxis de la búsqueda" });
-      helpRow(box, "@campo: valor", "busca solo en ese campo (@autor, @año, @título…)");
-      helpRow(box, "-término", "excluye lo que coincida");
-      helpRow(box, "@año: 1850-1900", "rango de años; también >1990 o <1900");
-      helpRow(box, "XIX", "un siglo en números romanos (1801–1900)");
-      helpRow(box, "|", "separa términos; se combinan con Y / O");
-      helpRow(box, "@autor: Marx | ideología", "ejemplo con dos términos");
-    }, "Ayuda de la búsqueda");
+      box.createDiv({ cls: "zl-help-title", text: t("Sintaxis de la búsqueda", "Search syntax") });
+      helpRow(box, t("@campo: valor", "@field: value"), t("busca solo en ese campo (@autor, @año, @título…)", "search that field only (@author, @year, @title…)"));
+      helpRow(box, t("-término", "-term"), t("excluye lo que coincida", "exclude matches"));
+      helpRow(box, t("@año: 1850-1900", "@year: 1850-1900"), t("rango de años; también >1990 o <1900", "year range. Also accepts >1990 or <1900"));
+      helpRow(box, "XIX", t("un siglo en números romanos (1801–1900)", "a century in Roman numerals (1801–1900)"));
+      helpRow(box, "|", t("separa términos; se combinan con Y / O", "separate terms, then combine them with AND or OR"));
+      helpRow(box, t("@autor: Marx | ideología", "@author: Marx | ideology"), t("ejemplo con dos términos", "an example with two terms"));
+    }, t("Ayuda de la búsqueda", "Search help"));
 
     this.complexBox = search.createDiv({ cls: "zl-complex" });
     this.rowsBox = this.complexBox.createDiv({ cls: "zl-rows" });
-    actionButton(this.complexBox, "+ Añadir condición", () => this.host.patch({ complexConditions: [...this.host.state().complexConditions, emptyCondition()] }));
+    actionButton(this.complexBox, t("+ Añadir condición", "+ Add condition"), () => this.host.patch({ complexConditions: [...this.host.state().complexConditions, emptyCondition()] }));
 
     this.warnings = search.createDiv({ cls: "zl-warnings" });
 
@@ -152,18 +153,18 @@ export class ItemsPanel {
     this.listDir = actionButton(opts, "↑", () => {
       const cur = this.host.state().listSort;
       this.host.patch({ listSort: { ...cur, dir: cur.dir === "asc" ? "desc" : "asc" } });
-    }, "Invertir el orden de la lista");
+    }, t("Invertir el orden de la lista", "Reverse list order"));
     this.listGroup = selectControl(opts, ITEM_GROUPS, (v) => this.host.patch({ listGroup: v }));
-    this.rowFormatSel = opts.createEl("select", { cls: "dropdown zl-select zl-row-format", attr: { title: "Formato de cada fila de la lista (plantilla Nunjucks de una línea)" } });
+    this.rowFormatSel = opts.createEl("select", { cls: "dropdown zl-select zl-row-format", attr: { title: t("Formato de cada fila de la lista (plantilla Nunjucks de una línea)", "List row format (single-line Nunjucks template)") } });
     this.rowFormatSel.addEventListener("change", () => this.host.patch({ rowFormat: this.rowFormatSel.value }));
 
-    this.selectedButton = this.el.createEl("button", { cls: "zl-coll-btn zl-selected-button", text: "Seleccionados (0) ▾", attr: { type: "button", title: "Revisa y quita ítems de la selección, incluidos los que quedan fuera de la búsqueda" } });
+    this.selectedButton = this.el.createEl("button", { cls: "zl-coll-btn zl-selected-button", text: t("Seleccionados (0) ▾", "Selected (0) ▾"), attr: { type: "button", title: t("Revisa y quita ítems de la selección, incluidos los que quedan fuera de la búsqueda", "Review and remove selected items, including items outside the search results") } });
     const menu = this.el.createDiv({ cls: "zl-selected-menu" });
-    const selectedSearch = menu.createEl("input", { type: "search", cls: "zl-input", placeholder: "Buscar entre seleccionados…", attr: { "aria-label": "Buscar entre seleccionados" } });
-    this.selectedBody = menu.createDiv({ cls: "zl-selected-list", attr: { tabindex: "0", "aria-label": "Ítems seleccionados" } });
+    const selectedSearch = menu.createEl("input", { type: "search", cls: "zl-input", placeholder: t("Buscar entre seleccionados…", "Search selected items…"), attr: { "aria-label": t("Buscar entre seleccionados", "Search selected items") } });
+    this.selectedBody = menu.createDiv({ cls: "zl-selected-list", attr: { tabindex: "0", "aria-label": t("Ítems seleccionados", "Selected items") } });
     this.selectedSearch = selectedSearch;
     selectedSearch.addEventListener("input", () => this.drawSelected());
-    actionButton(menu, "Limpiar", () => this.host.patch({ selectedItems: [] }));
+    actionButton(menu, t("Limpiar", "Clear"), () => this.host.patch({ selectedItems: [] }));
     this.selectedFloat = new Floating(this.selectedButton, menu, { cls: "zl-float-selected", maxHeight: 360, fixedWidth: this.el.clientWidth || 420 });
     this.selectedButton.addEventListener("click", () => { this.drawSelected(); this.selectedFloat.toggle(); });
 
@@ -183,11 +184,11 @@ export class ItemsPanel {
     for (const item of items) {
       const label = this.host.rowLabel(item);
       if (!label.toLocaleLowerCase().includes(query)) continue;
-      const row = this.selectedBody.createDiv({ cls: "zl-row-inline zl-selected-item-row", attr: { title: "Doble clic para quitar este ítem de la selección" } });
+      const row = this.selectedBody.createDiv({ cls: "zl-row-inline zl-selected-item-row", attr: { title: t("Doble clic para quitar este ítem de la selección", "Double-click to deselect this item") } });
       row.createSpan({ cls: "zl-selected-item-label", text: label, attr: { title: label } });
       row.addEventListener("dblclick", () => this.host.patch({ selectedItems: this.host.state().selectedItems.filter((k) => k !== item.key) }));
     }
-    if (!this.selectedBody.childElementCount) this.selectedBody.createDiv({ cls: "zl-empty", text: "No hay ítems seleccionados que coincidan" });
+    if (!this.selectedBody.childElementCount) this.selectedBody.createDiv({ cls: "zl-empty", text: t("No hay ítems seleccionados que coincidan", "No selected items match") });
     this.selectedBody.scrollTop = scroll;
   }
 
@@ -210,12 +211,13 @@ export class ItemsPanel {
     this.selected = new Set(d.selectedItems);
     const outside = d.selectedHidden.length;
     const shown = d.selectedItems.length - outside;
-    this.countEl.setText(`${shown} ${shown === 1 ? "seleccionado" : "seleccionados"} de ${d.available.length}${outside ? ` · ${outside} fuera de la búsqueda` : ""}`);
+    this.countEl.setText(t(`${shown} ${shown === 1 ? "seleccionado" : "seleccionados"} de ${d.available.length}${outside ? ` · ${outside} fuera de la búsqueda` : ""}`,
+      `${shown} selected out of ${d.available.length}${outside ? ` · ${outside} outside the search` : ""}`));
     const eligible = d.available.filter((i) => !i.fromAttachment);
     this.pickSeg.set(d.selectedItems.length === 0 ? "none" : eligible.length > 0 && eligible.every((i) => this.selected.has(i.key)) ? "all" : null);
-    this.selectedButton.setText(`Seleccionados (${d.selectedItems.length}) ▾`);
+    this.selectedButton.setText(t(`Seleccionados (${d.selectedItems.length}) ▾`, `Selected (${d.selectedItems.length}) ▾`));
 
-    this.collSummary.setText(s.collections.length ? `Colecciones (${s.collections.length} elegidas)` : "Colecciones (toda la biblioteca)");
+    this.collSummary.setText(s.collections.length ? t(`Colecciones (${s.collections.length} elegidas)`, `Collections (${s.collections.length} selected)`) : t("Colecciones (toda la biblioteca)", "Collections (entire library)"));
     this.subToggle.checked = s.includeSubcollections;
     this.renderTree(new Set(s.collections));
 
@@ -238,7 +240,7 @@ export class ItemsPanel {
 
     // Si cambia el conjunto disponible, su orden o su agrupación, la lista vuelve arriba; si solo cambia la selección, no.
     const key = `${d.available.map((i) => i.key).join(",")}|${s.listSort.key}${s.listSort.dir}|${s.listGroup}`;
-    this.list.setItems(buildListRows(d, this.collapsed).filter((r) => r.type === "header" ? r.kind !== "selected" : r.section !== SELECTED_SECTION), key !== this.lastAvailableKey);
+    this.list.setItems(buildListRows(d, this.collapsed, s.listGroup).filter((r) => r.type === "header" ? r.kind !== "selected" : r.section !== SELECTED_SECTION), key !== this.lastAvailableKey);
     this.lastAvailableKey = key;
   }
 
@@ -281,7 +283,7 @@ export class ItemsPanel {
     row.addEventListener("click", () => {
       if (this.collapsed.has(r.id)) this.collapsed.delete(r.id);
       else this.collapsed.add(r.id);
-      if (this.lastDerived) this.list.setItems(buildListRows(this.lastDerived, this.collapsed), false);
+      if (this.lastDerived) this.list.setItems(buildListRows(this.lastDerived, this.collapsed, this.host.state().listGroup), false);
     });
   }
 
@@ -299,12 +301,12 @@ export class ItemsPanel {
     // Total de anotaciones del ítem (todos sus adjuntos, sin depender de los filtros); se oculta si es 0.
     // Va como elemento propio de la fila, junto al borde derecho: solo el nombre se recorta, el contador siempre se ve.
     const annotations = this.annotationTotal(item);
-    if (annotations > 0) row.createSpan({ cls: "zl-ann-count", text: String(annotations), attr: { title: `${annotations} ${annotations === 1 ? "anotación" : "anotaciones"}` } });
-    if (hidden) row.createSpan({ cls: "zl-row-tag", text: "fuera de la búsqueda", attr: { title: "Sigue seleccionado, pero la búsqueda o las colecciones elegidas no lo muestran en la lista" } });
+    if (annotations > 0) row.createSpan({ cls: "zl-ann-count", text: String(annotations), attr: { title: t(`${annotations} ${annotations === 1 ? "anotación" : "anotaciones"}`, `${annotations} ${annotations === 1 ? "annotation" : "annotations"}`) } });
+    if (hidden) row.createSpan({ cls: "zl-row-tag", text: t("fuera de la búsqueda", "outside the search"), attr: { title: t("Sigue seleccionado, pero la búsqueda o las colecciones elegidas no lo muestran en la lista", "This item is still selected and is hidden by the current search or collections") } });
     if (item.fromAttachment) {
-      row.createSpan({ cls: "zl-row-tag", text: "adjunto", attr: { title: "Adjunto sin contenedor: no tiene ítem en Zotero" } });
+      row.createSpan({ cls: "zl-row-tag", text: t("adjunto", "attachment"), attr: { title: t("Adjunto sin contenedor: no tiene ítem en Zotero", "Standalone attachment without a parent item in Zotero") } });
       void this.host.attachmentMissing(item).then((missing) => {
-        if (missing && row.isConnected) row.createSpan({ cls: "zl-row-tag zl-missing-file", text: "Sin archivo", attr: { title: "El archivo local de este adjunto no se encontró" } });
+        if (missing && row.isConnected) row.createSpan({ cls: "zl-row-tag zl-missing-file", text: t("Sin archivo", "Missing file"), attr: { title: t("El archivo local de este adjunto no se encontró", "The local file for this attachment is missing") } });
       }).catch(() => undefined);
     }
     row.addEventListener("click", (e) => {
@@ -335,7 +337,7 @@ export class ItemsPanel {
       else roots.push(c);
     }
     const allExpanded = children.size > 0 && [...children.keys()].every(key => this.expanded.has(key));
-    const expandLabel = allExpanded ? "Plegar todas las colecciones" : "Desplegar todas las colecciones";
+    const expandLabel = allExpanded ? t("Plegar todas las colecciones", "Collapse all collections") : t("Desplegar todas las colecciones", "Expand all collections");
     this.collExpand.setText(allExpanded ? "−" : "+");
     this.collExpand.setAttribute("aria-label", expandLabel);
     this.collExpand.setAttribute("title", expandLabel);
@@ -389,8 +391,9 @@ export class ItemsPanel {
   private suggestFields(input: HTMLInputElement, choose: (id: string) => void): void {
     this.fieldFloat?.destroy();
     this.fieldFloat = null;
-    const typed = input.value.trim().toLocaleLowerCase("es");
-    const matches = this.fieldOptions().filter(f => f.label.toLocaleLowerCase("es").includes(typed) || f.id.toLowerCase().includes(typed)).slice(0, 60);
+    const typed = norm(input.value.trim());
+    const resolved = resolveFieldName(typed);
+    const matches = this.fieldOptions().filter(f => norm(f.label).includes(typed) || norm(f.id).includes(typed) || f.id === resolved).slice(0, 60);
     if (matches.length === 0) return;
     const box = this.el.createDiv({ cls: "zl-suggest" });
     for (const f of matches) {
@@ -438,7 +441,7 @@ export class ItemsPanel {
       this.host.patch({ complexConditions: list });
     };
 
-    const field = row.createEl("input", { type: "text", cls: "zl-input zl-cond-field", placeholder: "(cualquier campo)" });
+    const field = row.createEl("input", { type: "text", cls: "zl-input zl-cond-field", placeholder: t("(cualquier campo)", "(any field)") });
     if (c.field !== ANY_FIELD) {
       const id = resolveFieldName(c.field);
       field.value = this.fieldOptions().find(option => option.id === id)?.label ?? fieldLabel(id);
@@ -475,6 +478,6 @@ export class ItemsPanel {
     actionButton(row, "✕", () => {
       const list = this.host.state().complexConditions.filter((_, k) => k !== i);
       this.host.patch({ complexConditions: list });
-    }, "Quitar condición");
+    }, t("Quitar condición", "Remove condition"));
   }
 }

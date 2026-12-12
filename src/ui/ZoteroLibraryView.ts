@@ -1,3 +1,4 @@
+import { t, uiLocale } from "../i18n";
 import { reconcileTemplateSelections, selectedTemplatePath, type TemplateKind } from "../template/choices";
 import { LibraryOperationInvalidatedError, type LibraryOperationToken } from "../source/identity";
 import { promises as fsp } from "fs";
@@ -10,7 +11,7 @@ import type { LibraryIndex } from "../index/LibraryIndex";
 import type { PreviewImage } from "../markdown";
 import type { ZoteroLibrarySettings } from "../settings";
 import { itemContext, standaloneAnnotationContext, type ContextOptions } from "../template/context";
-import { DEFAULT_ANNOTATION_RENDER, DEFAULT_ITEM_RENDER } from "../template/defaults";
+import { DEFAULT_ANNOTATION_RENDER, DEFAULT_ITEM_RENDER, localizedTemplate } from "../template/defaults";
 import type { TemplateEngine } from "../template/engine";
 import { isBuiltinRowFormat, oneLine, resolveRowFormat } from "../template/rowFormats";
 import type { ZoteroItem } from "../model/types";
@@ -153,8 +154,8 @@ export class ZoteroLibraryView extends ItemView {
       this.phase = "failed";
       this.panelTabs.addClass("is-hidden");
       this.setOrigin("other", 0);
-      this.setStatus("Sin sincronizar todavía");
-      this.message("La conexión cambió. Sincroniza para cargar la biblioteca.");
+      this.setStatus(t("Sin sincronizar todavía", "Not synced yet"));
+      this.message(t("La conexión cambió. Sincroniza para cargar la biblioteca.", "The connection changed. Sync to load the library."));
     });
     const root = this.contentEl;
     root.empty();
@@ -164,10 +165,10 @@ export class ZoteroLibraryView extends ItemView {
     bar.createSpan({ cls: "zl-count zl-version", text: `v${this.host.version}` });
     this.origin = bar.createSpan({ cls: "zl-count zl-origin" });
     this.status = bar.createSpan({ cls: "zl-count zl-status" });
-    const sync = bar.createEl("button", { cls: "zl-btn", text: "Sincronizar con Zotero", attr: { type: "button", title: "Trae los cambios de Zotero desde la última sincronización" } });
+    const sync = bar.createEl("button", { cls: "zl-btn", text: t("Sincronizar con Zotero", "Sync with Zotero"), attr: { type: "button", title: t("Trae los cambios de Zotero desde la última sincronización", "Get changes from Zotero since the last sync") } });
     sync.addEventListener("click", () => void this.sync());
-    this.panelTabs = root.createDiv({ cls: "zl-panel-tabs is-hidden", attr: { role: "group", "aria-label": "Mostrar panel" } });
-    for (const [key, label] of [["items", "Ítems"], ["tags", "Etiquetas"], ["results", "Resultados"]] as const) {
+    this.panelTabs = root.createDiv({ cls: "zl-panel-tabs is-hidden", attr: { role: "group", "aria-label": t("Mostrar panel", "Show panel") } });
+    for (const [key, label] of [["items", t("Ítems", "Items")], ["tags", t("Etiquetas", "Tags")], ["results", t("Resultados", "Results")]] as const) {
       const button = this.panelTabs.createEl("button", { cls: "zl-panel-tab", text: label, attr: { type: "button", "aria-pressed": "false" } });
       button.addEventListener("click", () => this.activatePanel(key));
       this.panelTabButtons.set(key, button);
@@ -181,7 +182,8 @@ export class ZoteroLibraryView extends ItemView {
       if (this.closed || epoch !== this.sourceEpoch) return;
       this.phase = "failed";
       trace.error("abrir la vista", e);
-      this.message(`No se pudo abrir la vista: ${(e as Error)?.message ?? e}\nMira «Mostrar el registro de diagnóstico de Zotero Library» en la paleta de comandos.`);
+      this.message(t(`No se pudo abrir la vista: ${(e as Error)?.message ?? e}\nMira «Mostrar el registro de diagnóstico de Zotero Library» en la paleta de comandos.`,
+        `Could not open the view: ${(e as Error)?.message ?? e}\nUse “Show diagnostic log” in the command palette.`));
     });
     trace.log("vista: onOpen termina (la carga sigue en segundo plano)");
   }
@@ -213,18 +215,20 @@ export class ZoteroLibraryView extends ItemView {
       this.origin.addClass("is-local");
       this.origin.createSpan({ cls: "zl-origin-name", text: "Local" });
       this.origin.createSpan({ text: ` ${ms} ms` });
-      this.origin.setAttribute("title", "Abierta desde la copia en disco");
+      this.origin.setAttribute("title", t("Abierta desde la copia en disco", "Opened from the local cache"));
     } else if (from === "zotero") {
       this.origin.addClass("is-zotero");
       this.origin.createSpan({ cls: "zl-origin-name", text: "Zotero" });
       this.origin.createSpan({ text: ` ${(ms / 1000).toFixed(1)} s` });
-      this.origin.setAttribute("title", "Cargada desde Zotero");
+      this.origin.setAttribute("title", t("Cargada desde Zotero", "Loaded from Zotero"));
     }
   }
 
   private lastSyncText(): string | null {
     const at = this.host.lastSyncAt();
-    return at ? `Última sincronización ${formatSyncDate(at)}` : null;
+    if (!at) return null;
+    const date = formatSyncDate(at);
+    return t(`Última sincronización ${date}`, `Last synced ${date}`);
   }
 
   private message(text: string): HTMLElement {
@@ -248,16 +252,17 @@ export class ZoteroLibraryView extends ItemView {
     trace.log(`vista: openLibrary() — índice en memoria: ${index ? "sí" : "no"}`);
     let from: "memory" | "cache" | "zotero" = "memory";
     if (!index) {
-      this.message("Abriendo la biblioteca desde la copia en disco…");
+      this.message(t("Abriendo la biblioteca desde la copia en disco…", "Opening the library from the local cache…"));
       index = await this.host.loadFromCache();
       if (epoch !== this.sourceEpoch) return;
       from = "cache";
     }
     if (!index) {
       from = "zotero";
-      const text = this.message("Cargando la biblioteca de Zotero…");
+      const text = this.message(t("Cargando la biblioteca de Zotero…", "Loading the Zotero library…"));
       const render = (extra: string) =>
-        text.setText(`Cargando la biblioteca de Zotero… ${extra}\nLa primera vez puede tardar; después se abrirá al instante desde la copia en disco.`);
+        text.setText(t(`Cargando la biblioteca de Zotero… ${extra}\nLa primera vez puede tardar; después se abrirá al instante desde la copia en disco.`,
+          `Loading the Zotero library… ${extra}\nThe first load can take a while. After that the library opens from the local cache.`));
       let progress = "";
       const tick = window.setInterval(() => render(`${progress}${Math.round((Date.now() - t0) / 1000)} s`), 1000);
       try {
@@ -270,7 +275,7 @@ export class ZoteroLibraryView extends ItemView {
     if (!index) {
       this.phase = "failed";
       trace.log("vista: no se pudo cargar la biblioteca");
-      this.message("No se pudo cargar la biblioteca. Usa el comando «Diagnosticar la conexión con Zotero».");
+      this.message(t("No se pudo cargar la biblioteca. Usa el comando «Diagnosticar la conexión con Zotero».", "Could not load the library. Use the “Diagnose Zotero connection” command."));
       return;
     }
     trace.log(`vista: índice disponible (${from}) tras ${Date.now() - t0} ms; montando paneles`);
@@ -282,7 +287,7 @@ export class ZoteroLibraryView extends ItemView {
     trace.log(`vista: paneles montados tras ${Date.now() - t0} ms`);
     const ms = Date.now() - t0;
     this.setOrigin(from === "cache" || from === "zotero" ? from : "other", ms);
-    if (from === "zotero") this.setStatus("Sincronizado", this.lastSyncText() ?? "");
+    if (from === "zotero") this.setStatus(t("Sincronizado", "Synced"), this.lastSyncText() ?? "");
     else void this.sync();
   }
 
@@ -296,14 +301,14 @@ export class ZoteroLibraryView extends ItemView {
     if (this.syncing) return;
     this.syncing = true;
     const epoch = this.sourceEpoch;
-    this.setStatus("Sincronizando con Zotero…");
+    this.setStatus(t("Sincronizando con Zotero…", "Syncing with Zotero…"));
     try {
       const r = await this.host.syncLibrary();
       if (epoch !== this.sourceEpoch) return;
       if (r.status === "incremental" || r.status === "full" || r.status === "unchanged") {
         if (!r.index) {
           this.phase = "failed";
-          this.setStatus("No se pudo sincronizar: no hay una biblioteca disponible.");
+          this.setStatus(t("No se pudo sincronizar: no hay una biblioteca disponible.", "Sync failed because no library is available."));
           return;
         }
         const missingPanels = !this.items || !this.tags || !this.results;
@@ -320,13 +325,15 @@ export class ZoteroLibraryView extends ItemView {
           this.refresh();
         }
         this.phase = "ready";
-        this.setStatus("Sincronizado", r.status === "unchanged"
-          ? `Al día (${r.ms} ms) · ${this.lastSyncText() ?? ""}`
-          : `${r.status === "incremental" ? "Cambios aplicados" : "Biblioteca recargada"} en ${r.ms} ms · ${this.lastSyncText() ?? ""}`);
+        const lastSync = this.lastSyncText() ?? "";
+        this.setStatus(t("Sincronizado", "Synced"), r.status === "unchanged"
+          ? t(`Al día (${r.ms} ms) · ${lastSync}`, `Up to date (${r.ms} ms) · ${lastSync}`)
+          : t(`${r.status === "incremental" ? "Cambios aplicados" : "Biblioteca recargada"} en ${r.ms} ms · ${lastSync}`,
+            `${r.status === "incremental" ? "Changes applied" : "Library reloaded"} in ${r.ms} ms · ${lastSync}`));
       } else if (r.status === "offline") {
-        this.setStatus(this.lastSyncText() ?? "Sin sincronizar todavía", "Zotero no responde: se muestran los datos guardados");
+        this.setStatus(this.lastSyncText() ?? t("Sin sincronizar todavía", "Not synced yet"), t("Zotero no responde: se muestran los datos guardados", "Zotero is unavailable. Showing cached data"));
       } else {
-        this.setStatus(`No se pudo sincronizar: ${r.message ?? "error desconocido"}`);
+        this.setStatus(t(`No se pudo sincronizar: ${r.message ?? "error desconocido"}`, `Sync failed: ${r.message ?? "unknown error"}`));
       }
     } finally {
       if (epoch === this.sourceEpoch) this.syncing = false;
@@ -367,7 +374,7 @@ export class ZoteroLibraryView extends ItemView {
       explore: (kind, key) => void this.host.openExplorer({ kind, key, selectedKeys: this.state.selectedItems }),
       openLocal: (path) => this.host.openLocalFile(path),
       runOutput: (action, request, scope) => {
-        if (!this.index) return Promise.reject(new Error("La biblioteca no está cargada."));
+        if (!this.index) return Promise.reject(new Error(t("La biblioteca no está cargada.", "The library is not loaded.")));
         return this.host.runOutput(action, request, scope, derive(this.index, this.state));
       },
     });
@@ -474,11 +481,12 @@ export class ZoteroLibraryView extends ItemView {
       text = itemLabel(item);
     } else {
       try {
-        text = oneLine(this.rowEngine.render(this.rowSource, itemContext(this.index, item, [], [], this.rowOpts), this.rowName || "(formato de fila)")) || itemLabel(item);
+        text = oneLine(this.rowEngine.render(this.rowSource, itemContext(this.index, item, [], [], this.rowOpts), this.rowName || t("(formato de fila)", "(row format)"))) || itemLabel(item);
       } catch (e) {
         if (this.rowError !== this.rowName) {
           this.rowError = this.rowName;
-          new Notice(`Error en el formato de fila «${this.rowName}»: ${(e as Error).message}`, 8000);
+          new Notice(t(`Error en el formato de fila «${this.rowName}»: ${(e as Error).message}`,
+            `Row format error in “${this.rowName}”: ${(e as Error).message}`), 8000);
         }
         text = itemLabel(item);
       }
@@ -492,7 +500,8 @@ export class ZoteroLibraryView extends ItemView {
     const r = resolveRowFormat(rowFormat);
     if (r.missing && this.rowError !== `missing:${r.missing}`) {
       this.rowError = `missing:${r.missing}`;
-      new Notice(`No encuentro el formato de fila «${r.missing}»: se usa «Autor (Año) — Título».`, 6000);
+      new Notice(t(`No encuentro el formato de fila «${r.missing}»: se usa «Autor (Año) — Título».`,
+        `Row format “${r.missing}” was not found. Using “Author (Year) — Title”.`), 6000);
     }
     const engineChanged = this.rowEngine !== engine;
     this.rowEngine = engine;
@@ -524,7 +533,7 @@ export class ZoteroLibraryView extends ItemView {
     } catch (e) {
       if (!isCurrent()) return;
       trace.error("renderResults", e);
-      new Notice(`No se pudieron mostrar los resultados: ${(e as Error).message}`, 8000);
+      new Notice(t(`No se pudieron mostrar los resultados: ${(e as Error).message}`, `Could not display results: ${(e as Error).message}`), 8000);
       console.error("[zotero-library]", e);
     }
   }
@@ -536,13 +545,13 @@ export class ZoteroLibraryView extends ItemView {
     const paths = this.host.templatePaths();
     const itemName = selectedTemplatePath("item", state.renderItemTemplate, settings.templateLists, paths);
     const annName = selectedTemplatePath("annotation", state.renderAnnotationTemplate, settings.templateLists, paths);
-    const itemSource = (itemName && templates.get(itemName)) || DEFAULT_ITEM_RENDER;
-    const annSource = (annName && templates.get(annName)) || DEFAULT_ANNOTATION_RENDER;
+    const itemSource = (itemName && templates.get(itemName)) || localizedTemplate(DEFAULT_ITEM_RENDER);
+    const annSource = (annName && templates.get(annName)) || localizedTemplate(DEFAULT_ANNOTATION_RENDER);
     const opts = { ...this.host.contextOptions(engine), dataDir: settings.zoteroDataDir, imagesFolder: settings.imagesFolder, imageNameTemplate: settings.imageNameTemplate };
     this.syncRowFormat(engine, opts, state.rowFormat);
     // Con la misma firma una tarjeta de anotación dibujada vale otra vez; si cambia algo que la afecta, se vuelve a dibujar.
     if (!this.indexIds.has(index)) this.indexIds.set(index, this.nextIndexId++);
-    const signature = [this.indexIds.get(index), hashText([...templates].map(([k, v]) => `${k}\u0001${v}`).join("\u0000")), annName, settings.imagesFolder, settings.imageNameTemplate, settings.zoteroDataDir].join("\u0002");
+    const signature = [this.indexIds.get(index), uiLocale(), hashText([...templates].map(([k, v]) => `${k}\u0001${v}`).join("\u0000")), annName, settings.imagesFolder, settings.imageNameTemplate, settings.zoteroDataDir].join("\u0002");
 
     const draw = async (body: HTMLElement, make: () => { md: string; images: PreviewImage[] }): Promise<void> => {
       if (!isCurrent()) return;
@@ -553,7 +562,7 @@ export class ZoteroLibraryView extends ItemView {
       } catch (e) {
         if (!isCurrent()) return;
         body.empty();
-        body.createDiv({ cls: "zl-error", text: `Error en la plantilla: ${(e as Error).message}` });
+        body.createDiv({ cls: "zl-error", text: t(`Error en la plantilla: ${(e as Error).message}`, `Template error: ${(e as Error).message}`) });
       }
     };
 
@@ -565,12 +574,12 @@ export class ZoteroLibraryView extends ItemView {
       item: (body, item) =>
         draw(body, () => {
           const ctx = itemContext(index, item, d.results.annotations.get(item.key) ?? [], d.results.allAnnotations.get(item.key) ?? [], opts);
-          return { md: engine.render(itemSource, ctx, itemName || "(ítem por defecto)"), images: imagesOf(ctx.annotations as Array<Record<string, unknown>>) };
+          return { md: engine.render(itemSource, ctx, itemName || t("(ítem por defecto)", "(default item)")), images: imagesOf(ctx.annotations as Array<Record<string, unknown>>) };
         }),
       annotation: (body, a, position) =>
         draw(body, () => {
           const ctx = standaloneAnnotationContext(index, a, opts, position);
-          return { md: engine.render(annSource, ctx, annName || "(anotación por defecto)"), images: imagesOf([ctx.annotation as Record<string, unknown>]) };
+          return { md: engine.render(annSource, ctx, annName || t("(anotación por defecto)", "(default annotation)")), images: imagesOf([ctx.annotation as Record<string, unknown>]) };
         }),
     };
   }

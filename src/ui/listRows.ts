@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { groupDisplayLabel, type ItemGroupKey } from "../filter/sortGroup";
 import type { ZoteroItem } from "../model/types";
 import type { Derived } from "./state";
 
@@ -19,7 +21,7 @@ export type ListRow =
  * `collapsed` contiene los ids de secciones plegadas; el plegado no se recuerda entre sesiones
  * (el panel de ítems arranca con «Seleccionados» plegado).
  */
-export function buildListRows(d: Derived, collapsed: ReadonlySet<string>): ListRow[] {
+export function buildListRows(d: Derived, collapsed: ReadonlySet<string>, groupBy: ItemGroupKey = "none"): ListRow[] {
   const rows: ListRow[] = [];
   const byKey = new Map(d.available.map((i) => [i.key, i]));
   const selected = d.selectedItems.map((k) => byKey.get(k)).filter((i): i is ZoteroItem => !!i);
@@ -27,7 +29,7 @@ export function buildListRows(d: Derived, collapsed: ReadonlySet<string>): ListR
 
   if (selected.length + outside.length) {
     const isCollapsed = collapsed.has(SELECTED_SECTION);
-    rows.push({ type: "header", id: SELECTED_SECTION, label: "Seleccionados", count: selected.length + outside.length, collapsed: isCollapsed, kind: "selected", keys: [...selected, ...outside].map((i) => i.key) });
+    rows.push({ type: "header", id: SELECTED_SECTION, label: t("Seleccionados", "Selected"), count: selected.length + outside.length, collapsed: isCollapsed, kind: "selected", keys: [...selected, ...outside].map((i) => i.key) });
     if (!isCollapsed) {
       for (const item of selected) rows.push({ type: "item", item, section: SELECTED_SECTION });
       for (const item of outside) rows.push({ type: "item", item, section: SELECTED_SECTION, hidden: true });
@@ -44,13 +46,13 @@ export function buildListRows(d: Derived, collapsed: ReadonlySet<string>): ListR
     }
     const id = `group:${g.key}`;
     const isCollapsed = collapsed.has(id);
-    rows.push({ type: "header", id, label: g.label, count: g.entries.length, collapsed: isCollapsed, kind: "group", keys: g.entries.map((i) => i.key) });
+    rows.push({ type: "header", id, label: groupDisplayLabel(groupBy, g), count: g.entries.length, collapsed: isCollapsed, kind: "group", keys: g.entries.map((i) => i.key) });
     if (!isCollapsed) for (const item of g.entries) rows.push({ type: "item", item, section: id });
   }
 
   if (d.listAttachments.length) {
     const isCollapsed = collapsed.has(ATTACHMENTS_SECTION);
-    rows.push({ type: "header", id: ATTACHMENTS_SECTION, label: ATTACHMENTS_LABEL, count: d.listAttachments.length, collapsed: isCollapsed, kind: "attachments", keys: d.listAttachments.map((i) => i.key) });
+    rows.push({ type: "header", id: ATTACHMENTS_SECTION, label: t(ATTACHMENTS_LABEL, "Standalone attachments"), count: d.listAttachments.length, collapsed: isCollapsed, kind: "attachments", keys: d.listAttachments.map((i) => i.key) });
     if (!isCollapsed) for (const item of d.listAttachments) rows.push({ type: "item", item, section: ATTACHMENTS_SECTION });
   }
   return rows;

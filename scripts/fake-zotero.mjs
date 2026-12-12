@@ -39,6 +39,7 @@ class MockTFolder { constructor(path = "") { this.path = path; this.children = [
 export function makeObsidian(extra = {}) {
   class Stub { constructor() {} }
   return {
+    getLanguage: () => "es",
     Plugin: class { constructor(app, manifest) { this.app = app; this.manifest = manifest; this.commands = {}; this.views = {}; this._data = {}; } addCommand(c) { this.commands[c.id] = c; } addSettingTab() {} addRibbonIcon() {} registerView(t, f) { this.views[t] = f; } registerEvent(event) { return event; } registerInterval(id) { return id; } registerDomEvent() {} async loadData() { return this._data; } async saveData(d) { this._data = d; } },
     PluginSettingTab: Stub, Setting: Stub, Modal: Stub, FuzzySuggestModal: Stub, TFolder: MockTFolder, AbstractInputSuggest: Stub, ItemView: class {
       constructor(leaf) { this.leaf = leaf; this.app = leaf.app; this.containerEl = document.createElement("div"); this.contentEl = document.createElement("div"); this.containerEl.appendChild(this.contentEl); }

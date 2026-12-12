@@ -1,3 +1,4 @@
+import { t as translate } from "../i18n";
 import { ANY_FIELD, isVirtualField, resolveFieldName } from "./fields";
 import { norm, romanToInt } from "./text";
 
@@ -119,7 +120,7 @@ export function parseQuery(text: string, mode: "and" | "or" = "and", knownFields
     const canonical = resolveFieldName(m[1]);
     const value = m[2].trim();
     if (knownFields && !isVirtualField(canonical) && !knownFields.has(norm(canonical))) {
-      warnings.push(`El campo «${m[1]}» no existe en tu biblioteca.`);
+      warnings.push(translate(`El campo «${m[1]}» no existe en tu biblioteca.`, `Field “${m[1]}” does not exist in your library.`));
     }
 
     if (value === "") {
@@ -133,7 +134,8 @@ export function parseQuery(text: string, mode: "and" | "or" = "and", knownFields
       if (parsed) {
         conditions.push({ field: "year", ...parsed, negate });
       } else {
-        warnings.push(`No entiendo «${value}» como año o siglo; se busca como texto.`);
+        warnings.push(translate(`No entiendo «${value}» como año o siglo; se busca como texto.`,
+          `“${value}” is not a recognized year or century. Searching for it as text.`));
         conditions.push({ field: "year", op: "contains", value, negate });
       }
       continue;

@@ -1,4 +1,5 @@
-import { itemTypeLabel } from "../model/itemTypes";
+import { t } from "../i18n";
+import { itemTypeDisplayLabel, itemTypeLabel } from "../model/itemTypes";
 import type { LibraryIndex } from "../index/LibraryIndex";
 import { ZOTERO_COLORS } from "../model/colors";
 import type { ZoteroAnnotation, ZoteroCreator, ZoteroItem } from "../model/types";
@@ -23,6 +24,23 @@ export const NO_GROUP_LABELS = {
   tag: "(sin etiqueta)",
   color: "(sin color)",
 } as const;
+
+const EMPTY_GROUP = "\u0000sin-valor";
+
+/** Traduce el encabezado de la interfaz sin cambiar la etiqueta ni el orden de los grupos de salida. */
+export function groupDisplayLabel(by: ItemGroupKey | AnnotationGroupKey, group: Group<unknown>): string {
+  if (group.key === EMPTY_GROUP) {
+    switch (by) {
+      case "collection": return t(NO_GROUP_LABELS.collection, "(no collection)");
+      case "author": return t(NO_GROUP_LABELS.author, "(no author)");
+      case "year": return t(NO_GROUP_LABELS.year, "(no date)");
+      case "tag": return t(NO_GROUP_LABELS.tag, "(no tag)");
+      case "color": return t(NO_GROUP_LABELS.color, "(no color)");
+    }
+  }
+  if (by === "itemType") return itemTypeDisplayLabel(group.key);
+  return group.label;
+}
 
 /** Autor principal: el primer creador de tipo autor, o el primero que haya. */
 export function primaryCreator(item: ZoteroItem): ZoteroCreator | undefined {
@@ -120,11 +138,10 @@ function orderGroups<T>(groups: Map<string, Group<T>>, emptyKey: string | null):
 export function groupItems(index: LibraryIndex, items: ZoteroItem[], by: ItemGroupKey): Group<ZoteroItem>[] {
   if (by === "none") return [{ key: "", label: "", entries: items }];
   const groups = new Map<string, Group<ZoteroItem>>();
-  const EMPTY = "\u0000sin-valor";
   for (const item of items) {
     switch (by) {
       case "collection":
-        if (!item.collections.length) pushGroup(groups, EMPTY, NO_GROUP_LABELS.collection, item);
+        if (!item.collections.length) pushGroup(groups, EMPTY_GROUP, NO_GROUP_LABELS.collection, item);
         for (const c of item.collections) pushGroup(groups, c, index.collections.get(c)?.name ?? c, item);
         break;
       case "itemType":
@@ -132,21 +149,20 @@ export function groupItems(index: LibraryIndex, items: ZoteroItem[], by: ItemGro
         break;
       case "author": {
         const label = creatorLabel(primaryCreator(item));
-        label ? pushGroup(groups, label, label, item) : pushGroup(groups, EMPTY, NO_GROUP_LABELS.author, item);
+        label ? pushGroup(groups, label, label, item) : pushGroup(groups, EMPTY_GROUP, NO_GROUP_LABELS.author, item);
         break;
       }
       case "year":
-        item.year !== undefined ? pushGroup(groups, String(item.year), String(item.year), item) : pushGroup(groups, EMPTY, NO_GROUP_LABELS.year, item);
+        item.year !== undefined ? pushGroup(groups, String(item.year), String(item.year), item) : pushGroup(groups, EMPTY_GROUP, NO_GROUP_LABELS.year, item);
         break;
     }
   }
-  return orderGroups(groups, EMPTY);
+  return orderGroups(groups, EMPTY_GROUP);
 }
 
 export function groupAnnotations(index: LibraryIndex, annotations: ZoteroAnnotation[], by: AnnotationGroupKey): Group<ZoteroAnnotation>[] {
   if (by === "none") return [{ key: "", label: "", entries: annotations }];
   const groups = new Map<string, Group<ZoteroAnnotation>>();
-  const EMPTY = "\u0000sin-valor";
   for (const a of annotations) {
     switch (by) {
       case "item": {
@@ -156,11 +172,11 @@ export function groupAnnotations(index: LibraryIndex, annotations: ZoteroAnnotat
         break;
       }
       case "color":
-        a.colorCategory ? pushGroup(groups, a.colorCategory, a.colorCategory, a) : pushGroup(groups, EMPTY, NO_GROUP_LABELS.color, a);
+        a.colorCategory ? pushGroup(groups, a.colorCategory, a.colorCategory, a) : pushGroup(groups, EMPTY_GROUP, NO_GROUP_LABELS.color, a);
         break;
       case "tag":
         // Una anotación con varias etiquetas aparece en cada uno de sus grupos.
-        if (!a.tags.length) pushGroup(groups, EMPTY, NO_GROUP_LABELS.tag, a);
+        if (!a.tags.length) pushGroup(groups, EMPTY_GROUP, NO_GROUP_LABELS.tag, a);
         for (const t of new Set(a.tags.map((x) => x.tag))) pushGroup(groups, t, t, a);
         break;
     }
@@ -168,10 +184,10 @@ export function groupAnnotations(index: LibraryIndex, annotations: ZoteroAnnotat
   if (by === "item") return [...groups.values()]; // orden de aparición = orden de los ítems
   if (by === "color") {
     return [...groups.values()].sort((a, b) => {
-      const ra = a.key === EMPTY ? 99 : COLOR_ORDER.indexOf(a.key);
-      const rb = b.key === EMPTY ? 99 : COLOR_ORDER.indexOf(b.key);
+      const ra = a.key === EMPTY_GROUP ? 99 : COLOR_ORDER.indexOf(a.key);
+      const rb = b.key === EMPTY_GROUP ? 99 : COLOR_ORDER.indexOf(b.key);
       return (ra < 0 ? 98 : ra) - (rb < 0 ? 98 : rb);
     });
   }
-  return orderGroups(groups, EMPTY);
+  return orderGroups(groups, EMPTY_GROUP);
 }

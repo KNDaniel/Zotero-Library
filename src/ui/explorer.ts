@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { childNodes, pathExpression, previewOf, rootNodes, searchNodes, templateVariable, valueText, type ExplorerNode } from "../explorer/tree";
 import { norm } from "../filter/text";
 import { VirtualList } from "./VirtualList";
@@ -60,11 +61,11 @@ export class DataExplorer {
     this.selectedKeys = new Set(start.selectedKeys ?? []);
 
     // Selector de ítem: botón con el ítem actual y, al pulsarlo, un desplegable con buscador
-    this.pickBtn = this.el.createEl("button", { cls: "zl-ex-pick", attr: { type: "button", title: "Cambiar de ítem" } });
+    this.pickBtn = this.el.createEl("button", { cls: "zl-ex-pick", attr: { type: "button", title: t("Cambiar de ítem", "Change item") } });
     this.pickLabel = this.pickBtn.createSpan({ cls: "zl-ex-head" });
     this.pickBtn.createSpan({ cls: "zl-coll-chevron", text: "▾" });
     const box = this.el.createDiv({ cls: "zl-ex-picker" });
-    this.pickSearch = box.createEl("input", { cls: "zl-ex-pick-search", type: "search", placeholder: "Buscar ítem…", attr: { "aria-label": "Buscar ítem" } });
+    this.pickSearch = box.createEl("input", { cls: "zl-ex-pick-search", type: "search", placeholder: t("Buscar ítem…", "Search items…"), attr: { "aria-label": t("Buscar ítem", "Search items") } });
     this.pickSearch.addEventListener("input", () => this.drawPicker());
     this.pickList = new VirtualList(box, { rowHeight: 28, renderRow: (row, choice) => {
       row.addClass("zl-ex-pick-item"); row.setText(choice.label); row.setAttribute("title", choice.label);
@@ -73,7 +74,7 @@ export class DataExplorer {
       row.addEventListener("mousedown", event => { event.preventDefault(); this.pickItem(choice.key); });
     } });
     this.pickList.el.addClass("zl-ex-pick-list");
-    this.pickEmpty = box.createDiv({ cls: "zl-empty is-hidden", text: "Ningún ítem coincide." });
+    this.pickEmpty = box.createDiv({ cls: "zl-empty is-hidden", text: t("Ningún ítem coincide.", "No items match.") });
     this.pickFloat = new Floating(this.pickBtn, box, {
       container: this.el.closest<HTMLElement>(".modal") ?? this.el,
       cls: "zl-float-explorer", maxHeight: 360,
@@ -90,11 +91,11 @@ export class DataExplorer {
       }
     });
 
-    this.search = this.el.createEl("input", { cls: "zl-ex-search", type: "search", placeholder: "Buscar variables o valores…" });
+    this.search = this.el.createEl("input", { cls: "zl-ex-search", type: "search", placeholder: t("Buscar variables o valores…", "Search variables or values…") });
     this.search.addEventListener("input", () => this.draw());
     this.note = this.el.createDiv({ cls: "zl-ex-note" });
     this.tree = this.el.createDiv({ cls: "zl-ex-tree" });
-    this.el.createDiv({ cls: "zl-ex-hint", text: "Clic en el nombre: copia {{ variable }}. Clic en el valor: copia solo el valor. El triángulo despliega sus datos." });
+    this.el.createDiv({ cls: "zl-ex-hint", text: t("Clic en el nombre: copia {{ variable }}. Clic en el valor: copia solo el valor. El triángulo despliega sus datos.", "Click a name to copy {{ variable }} or a value to copy the value. Use the triangle to expand its data.") });
 
     // Desde una anotación se explora su ítem completo (la anotación queda dentro de `annotations`)
     this.itemKey = start.kind === "annotation" ? (source.itemKeyOfAnnotation(start.key) ?? "") : start.key;
@@ -138,7 +139,7 @@ export class DataExplorer {
 
   /** Recalcula el contexto del ítem elegido. */
   private refresh(): void {
-    this.pickLabel.setText(this.itemKey ? this.source.itemLabel(this.itemKey) : "(sin ítem)");
+    this.pickLabel.setText(this.itemKey ? this.source.itemLabel(this.itemKey) : t("(sin ítem)", "(no item)"));
     this.ctx = (this.itemKey && this.source.itemContext(this.itemKey)) || {};
     this.draw();
   }
@@ -147,7 +148,7 @@ export class DataExplorer {
     this.tree.empty();
     this.note.setText("");
     if (!Object.keys(this.ctx).length) {
-      this.tree.createDiv({ cls: "zl-empty", text: "No hay datos para este ítem." });
+      this.tree.createDiv({ cls: "zl-empty", text: t("No hay datos para este ítem.", "There is no data for this item.") });
       return;
     }
     const q = this.search.value.trim();
@@ -156,21 +157,22 @@ export class DataExplorer {
       return;
     }
     const { nodes, truncated } = searchNodes(this.ctx, q);
-    this.note.setText(nodes.length ? `${nodes.length}${truncated ? "+" : ""} coincidencias${truncated ? " (se muestran las primeras; afina la búsqueda)" : ""}` : "Sin coincidencias.");
+    this.note.setText(nodes.length ? t(`${nodes.length}${truncated ? "+" : ""} coincidencias${truncated ? " (se muestran las primeras; afina la búsqueda)" : ""}`,
+      `${nodes.length}${truncated ? "+" : ""} ${nodes.length === 1 && !truncated ? "match" : "matches"}${truncated ? " (showing the first matches, refine the search to see fewer)" : ""}`) : t("Sin coincidencias.", "No matches."));
     for (const n of nodes) this.renderFlat(n);
   }
 
   /** Fila de la búsqueda: ruta completa y valor, sin sangrías. */
   private renderFlat(n: ExplorerNode): void {
     const row = this.tree.createDiv({ cls: "zl-ex-row is-flat", attr: { "data-path": pathExpression(n.path) } });
-    row.createSpan({ cls: "zl-ex-key", text: pathExpression(n.path), attr: { title: `Copiar ${templateVariable(n.path)}` } });
+    row.createSpan({ cls: "zl-ex-key", text: pathExpression(n.path), attr: { title: t(`Copiar ${templateVariable(n.path)}`, `Copy ${templateVariable(n.path)}`) } });
     this.valueCell(row, n);
     row.addEventListener("click", () => this.copy(templateVariable(n.path), "variable"));
   }
 
   /** Celda del valor: un clic copia solo el valor, sin disparar el de la fila (que copia la variable). */
   private valueCell(row: HTMLElement, n: ExplorerNode): void {
-    const cell = row.createSpan({ cls: `zl-ex-val is-${n.kind}`, text: previewOf(n.value), attr: { title: "Copiar el valor" } });
+    const cell = row.createSpan({ cls: `zl-ex-val is-${n.kind}`, text: n.kind === "empty" ? t("(vacío)", "(empty)") : previewOf(n.value), attr: { title: t("Copiar el valor", "Copy the value") } });
     cell.addEventListener("click", (e) => {
       e.stopPropagation();
       this.copy(valueText(n.value), "valor");
@@ -189,7 +191,7 @@ export class DataExplorer {
     const row = wrap.createDiv({ cls: "zl-ex-row", attr: { "data-path": pathExpression(n.path) } });
     row.setCssProps({ "--zl-explorer-indent": `${depth * 14 + 4}px` });
     const toggle = row.createSpan({ cls: "zl-ex-toggle", text: n.size > 0 ? "▸" : "" });
-    row.createSpan({ cls: "zl-ex-key", text: n.label, attr: { title: `Copiar ${templateVariable(n.path)}` } });
+    row.createSpan({ cls: "zl-ex-key", text: n.label, attr: { title: t(`Copiar ${templateVariable(n.path)}`, `Copy ${templateVariable(n.path)}`) } });
     this.valueCell(row, n);
     row.addEventListener("click", () => this.copy(templateVariable(n.path), "variable"));
     if (n.size === 0) return;
@@ -216,7 +218,7 @@ export class DataExplorer {
     const to = Math.min(from + EXPLORER_PAGE, all.length);
     for (let i = from; i < to; i++) this.renderNode(box, all[i], depth);
     if (to < all.length) {
-      const more = box.createEl("button", { cls: "zl-btn zl-ex-more", text: `Mostrar más (${all.length - to} restantes)`, attr: { type: "button" } });
+      const more = box.createEl("button", { cls: "zl-btn zl-ex-more", text: t(`Mostrar más (${all.length - to} restantes)`, `Show more (${all.length - to} remaining)`), attr: { type: "button" } });
       more.addEventListener("click", () => {
         more.remove();
         this.renderChildren(box, all, depth, to);

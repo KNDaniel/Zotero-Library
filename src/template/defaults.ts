@@ -1,3 +1,5 @@
+import { isEnglish } from "../i18n";
+
 /**
  * Plantillas de renderizado incluidas: se usan mientras no elijas otras en los
  * ajustes. Son solo para las tarjetas del panel de resultados.
@@ -65,3 +67,12 @@ export const DEFAULT_PRINT_FULL = `${DEFAULT_PRINT_META}
 {% endif %}<small>{% if annotation.desktopURI %}[{% if annotation.pageLabel %}p. {{ annotation.pageLabel }}{% else %}abrir{% endif %}]({{ annotation.desktopURI }}){% elif annotation.pageLabel %}p. {{ annotation.pageLabel }}{% endif %}{% if annotation.tags.length %} · {% for t in annotation.tags %}{{ t.tag }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</small>
 
 {% endfor %}`;
+
+/** Solo se aplica a las plantillas incluidas, nunca al contenido de la bóveda. */
+export function localizedTemplate(source: string): string {
+  if (!isEnglish()) return source;
+  return source
+    .replace(/Etiquetas:/g, "Tags:")
+    .replace(/ or "s\. a\."/g, ' or "n.a."')
+    .replace(/ %}abrir{% endif %}/g, " %}open{% endif %}");
+}

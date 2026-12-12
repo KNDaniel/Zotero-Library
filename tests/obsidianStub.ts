@@ -38,6 +38,7 @@ export async function mockObsidian() {
     addText() { return this; } addToggle() { return this; } addButton() { return this; }
   }
   return {
+    getLanguage: () => "es",
     moment, Modal, FuzzySuggestModal: Modal, Setting,
     TFile: class { constructor(public path: string) {} }, TFolder: class {},
     AbstractInputSuggest: class {},

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { PreviewImage } from "../markdown";
 
 export type { PreviewImage } from "../markdown";
@@ -20,7 +21,7 @@ export function previewImages(md: string, images: PreviewImage[]): string {
   for (const img of images) {
     if (!img.relativePath) continue;
     const re = new RegExp(`!\\[\\[${escapeRegExp(img.relativePath)}(?:\\|(\\d+))?\\]\\]`, "g");
-    out = out.replace(re, (_m, width?: string) => `<img src="${toFileUrl(img.absolutePath)}"${width ? ` width="${width}"` : ""} alt="Imagen de anotación de Zotero">`);
+    out = out.replace(re, (_m, width?: string) => `<img src="${toFileUrl(img.absolutePath)}"${width ? ` width="${width}"` : ""} alt="${t("Imagen de anotación de Zotero", "Zotero annotation image")}">`);
   }
   return out;
 }

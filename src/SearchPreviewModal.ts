@@ -4,6 +4,7 @@ import { knownFieldNames } from "./filter/fields";
 import { parseQuery } from "./filter/query";
 import { primaryCreator, sortItems } from "./filter/sortGroup";
 import type { LibraryIndex } from "./index/LibraryIndex";
+import { t } from "./i18n";
 
 /**
  * Vista previa mínima de la Fase 2: sirve para probar la búsqueda rápida y el
@@ -26,33 +27,33 @@ export class SearchPreviewModal extends Modal {
 
   onOpen(): void {
     const { contentEl } = this;
-    this.setTitle("Buscar ítems (prueba de la Fase 2)");
+    this.setTitle(t("Buscar ítems (prueba de la Fase 2)", "Search items (Phase 2 preview)"));
     contentEl.createEl("p", {
-      text: "Ejemplos: @autor: Marx | ideología | @año: XIX   ·   -@autor: Engels   ·   @colección: Hegel   ·   @año: 1850-1900",
+      text: t("Ejemplos: @autor: Marx | ideología | @año: XIX   ·   -@autor: Engels   ·   @colección: Hegel   ·   @año: 1850-1900", "Examples: @author: Marx | ideology | @year: XIX   ·   -@author: Engels   ·   @collection: Hegel   ·   @year: 1850-1900"),
       cls: "setting-item-description",
     });
 
-    new Setting(contentEl).setName("Búsqueda").addText((t) => {
-      t.inputEl.classList.add("zl-input");
-      t.setPlaceholder("@autor: Marx | ideología | @año: XIX").onChange((v) => {
+    new Setting(contentEl).setName(t("Búsqueda", "Search")).addText((input) => {
+      input.inputEl.classList.add("zl-input");
+      input.setPlaceholder(t("@autor: Marx | ideología | @año: XIX", "@author: Marx | ideology | @year: XIX")).onChange((v) => {
         this.text = v;
         this.schedule();
       });
-      t.inputEl.focus();
+      input.inputEl.focus();
     });
     new Setting(contentEl)
-      .setName("Combinar términos con")
+      .setName(t("Combinar términos con", "Combine terms with"))
       .addDropdown((d) =>
         d
-          .addOption("and", "Y (todos)")
-          .addOption("or", "O (alguno)")
+          .addOption("and", t("Y (todos)", "AND (all)"))
+          .addOption("or", t("O (alguno)", "OR (any)"))
           .setValue(this.mode)
           .onChange((v) => {
             this.mode = v as "and" | "or";
             this.render();
           }),
       );
-    new Setting(contentEl).setName("Incluir subcolecciones en @colección").addToggle((t) =>
+    new Setting(contentEl).setName(t("Incluir subcolecciones en @colección", "Include subcollections in @collection")).addToggle((t) =>
       t.setValue(this.includeSub).onChange((v) => {
         this.includeSub = v;
         this.render();
@@ -75,22 +76,30 @@ export class SearchPreviewModal extends Modal {
     for (const w of warnings) out.createEl("p", { text: `⚠️ ${w}` });
 
     const items = sortItems(availableItems(this.index, { collections: [], includeSubcollections: this.includeSub, query: spec }), "author");
-    out.createEl("p", { text: `${items.length} de ${this.index.items.size} ítems` });
+    out.createEl("p", { text: t(`${items.length} de ${this.index.items.size} ítems`, `${items.length} of ${this.index.items.size} items`) });
 
     const list = out.createEl("ul");
     for (const i of items.slice(0, 25)) {
       const c = primaryCreator(i);
-      const who = c ? (c.lastName ?? c.name ?? "") : "s. a.";
-      list.createEl("li", { text: `${who} (${i.year ?? "s. f."}) — ${i.title}` });
+      const who = c ? (c.lastName ?? c.name ?? "") : t("s. a.", "Unknown author");
+      list.createEl("li", { text: `${who} (${i.year ?? t("s. f.", "n.d.")}) — ${i.title}` });
     }
-    if (items.length > 25) out.createEl("p", { text: `… y ${items.length - 25} más`, cls: "setting-item-description" });
+    if (items.length > 25) out.createEl("p", { text: t(`… y ${items.length - 25} más`, `… and ${items.length - 25} more`), cls: "setting-item-description" });
 
     // Panel de etiquetas como si todos los ítems encontrados estuvieran seleccionados.
     const panel = tagPanel(this.index, items.map((i) => i.key), []);
     const annotations = items.reduce((n, i) => n + this.index.annotationsOf(i.key).length, 0);
-    out.createEl("p", { text: `Anotaciones de estos ítems: ${annotations}; etiquetas de anotaciones distintas: ${panel.tags.length}.` });
+    out.createEl("p", {
+      text: t(
+        `Anotaciones de estos ítems: ${annotations}; etiquetas de anotaciones distintas: ${panel.tags.length}.`,
+        `These items have ${annotations} annotations and ${panel.tags.length} distinct annotation tags.`,
+      ),
+    });
     const top = [...panel.tags].sort((a, b) => b.count - a.count).slice(0, 10);
-    if (top.length) out.createEl("p", { text: `Etiquetas más usadas: ${top.map((t) => `${t.tag} (${t.count})`).join(" · ")}`, cls: "setting-item-description" });
+    if (top.length) {
+      const labels = top.map(({ tag, count }) => `${tag} (${count})`).join(" · ");
+      out.createEl("p", { text: t(`Etiquetas más usadas: ${labels}`, `Most used tags: ${labels}`), cls: "setting-item-description" });
+    }
   }
 
   onClose(): void {

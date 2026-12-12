@@ -1,5 +1,6 @@
 import { App, FuzzySuggestModal, Modal, Setting } from "obsidian";
 import { defaultTemplateEntries, type DefaultTemplateEntry } from "./template/defaultNotes";
+import { t } from "./i18n";
 
 /** Elegir cuál de las plantillas por defecto se vuelca a una nota. */
 export class DefaultTemplatePicker extends FuzzySuggestModal<DefaultTemplateEntry> {
@@ -8,7 +9,7 @@ export class DefaultTemplatePicker extends FuzzySuggestModal<DefaultTemplateEntr
     private readonly onPick: (entry: DefaultTemplateEntry) => void,
   ) {
     super(app);
-    this.setPlaceholder("Elige la plantilla por defecto que quieres editar…");
+    this.setPlaceholder(t("Elige la plantilla por defecto que quieres editar…", "Choose a built-in template to edit…"));
   }
 
   getItems(): DefaultTemplateEntry[] {
@@ -35,14 +36,17 @@ export class ConfirmReplaceModal extends Modal {
   }
 
   onOpen(): void {
-    this.titleEl.setText("La nota ya existe");
-    this.contentEl.createEl("p", { text: `Ya hay una nota «${this.path}». ¿Quieres reemplazar su contenido por la plantilla por defecto? Se perderán los cambios que le hayas hecho.` });
+    this.titleEl.setText(t("La nota ya existe", "The note already exists"));
+    this.contentEl.createEl("p", { text: t(
+      `Ya hay una nota «${this.path}». ¿Quieres reemplazar su contenido por la plantilla por defecto? Se perderán los cambios que le hayas hecho.`,
+      `The note “${this.path}” already exists. Replace its contents with the built-in template? Your changes to the note will be lost.`,
+    ) });
     new Setting(this.contentEl)
-      .addButton((b) => b.setButtonText("Reemplazar").setDestructive().onClick(() => {
+      .addButton((b) => b.setButtonText(t("Reemplazar", "Replace")).setDestructive().onClick(() => {
         this.close();
         this.onConfirm();
       }))
-      .addButton((b) => b.setButtonText("Cancelar").onClick(() => this.close()));
+      .addButton((b) => b.setButtonText(t("Cancelar", "Cancel")).onClick(() => this.close()));
   }
 
   onClose(): void {
