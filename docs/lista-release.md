@@ -1,6 +1,6 @@
 # Preparar y verificar una versión
 
-La versión publicada es **0.9.13**. Los releases y el código fuente se mantienen en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). [Ficha en Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
+La versión publicada es **0.9.13**. El candidato **0.9.14** añade la interfaz en inglés. Los releases y el código fuente se mantienen en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). [Ficha en Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
 
 ## Preparar el candidato
 
@@ -14,6 +14,21 @@ La versión publicada es **0.9.13**. Los releases y el código fuente se mantien
 1. Crea el release de GitHub con el tag exacto de la versión, sin prefijo `v`, y con las notas de [CHANGELOG.md](../CHANGELOG.md). Adjunta `main.js`, `manifest.json` y `styles.css` como archivos independientes.
 2. Descarga los tres adjuntos sin iniciar sesión y comprueba sus SHA-256 contra el candidato. Revisa el CI y la atestación del tag. El release solo incluye los tres adjuntos instalables.
 3. Verifica en el panel del directorio que se detectó la versión y que terminó su análisis. Si la actualización aún no aparece, usa **Check for new releases** en la ficha. Confirma que la ficha pública muestra la versión actual. [Gestión de la ficha](https://docs.obsidian.md/community-directory/manage-entry).
+
+## Candidato 0.9.14
+
+Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12.18.0. Instalación con lockfile congelado, 620 pruebas en 39 archivos, dos compilaciones idénticas y cinco pruebas de humo correctas. La nota de referencia en español coincidió byte por byte.
+
+- **Obsidian 1.15.0:** actualización desde 0.9.13 en español. Se conservaron una nota preexistente, la plantilla personalizada y su selección en los ajustes.
+- **Obsidian 1.15.1:** instalación limpia en inglés. En ambos perfiles se comprobaron la paleta de comandos, los tres paneles, la búsqueda por título, las tarjetas, la exportación a una nota y el Explorador de datos con la API local sintética. Las copias instaladas tuvieron los mismos hashes que el candidato.
+
+| Adjunto | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `main.js` | 334754 | `98c280dcf4a3e03f65a7a67240beef9be637900afa0097ec3e883223879db979` |
+| `manifest.json` | 327 | `a44e28c05c8a40f5ff889b64292d39c66041781d08ce0c766f786fccb1206a85` |
+| `styles.css` | 21936 | `c1099df7b9ccc9e65149cb3e0fc0f440d7b3b2848cdb50a409c107309174c450` |
+
+El candidato local está en `dist/zotero-library-0.9.14/`. La ejecución del CI del tag, los adjuntos públicos y el análisis de Obsidian se comprueban al publicar.
 
 ## Validación de 0.9.13
 

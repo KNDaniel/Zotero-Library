@@ -2,7 +2,7 @@
 
 ## Base y alcance
 
-La versión **0.9.13** está publicada en el directorio de Obsidian y en el repositorio oficial. Paquete y manifiesto coinciden con la versión del release. [Versión 0.9.13 en GitHub](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.13).
+La versión **0.9.13** está publicada en el directorio de Obsidian y en el repositorio oficial. Esta copia prepara el candidato **0.9.14**. [Versión 0.9.13 en GitHub](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.13).
 
 El producto es un plugin de escritorio para explorar ítems, colecciones, etiquetas y anotaciones de Zotero en Obsidian y generar salidas mediante plantillas Nunjucks. El código de `src/` y sus pruebas definen los contratos concretos; esta especificación consolida los requisitos vigentes.
 
@@ -18,7 +18,7 @@ El producto es un plugin de escritorio para explorar ítems, colecciones, etique
 - Las etiquetas conservan su orden alfabético al seleccionarlas. El modo Y/O decide si las anotaciones cumplen todas o cualquiera de las etiquetas elegidas.
 - Una sincronización no debe destruir los flotantes mientras sus paneles sigan montados. Su destrucción corresponde al desmontaje o reconstrucción de los paneles.
 - La ayuda de búsqueda está en los botones «?». Contiene ejemplos de sintaxis como `@autor: Marx` y `|`, sin ejemplos pulsables ni ayuda duplicada en el campo.
-- Los campos estándar de Zotero tienen etiquetas en español con mayúscula inicial, incluidos `originalDate`, `originalPlace` y `originalPublisher`. Los identificadores originales siguen disponibles para buscar; los campos personalizados conservan su nombre.
+- El plugin usa español cuando Obsidian está configurado en español e inglés para los demás idiomas. Al recargar el plugin, los comandos, los ajustes, la interfaz y las plantillas incluidas toman ese idioma. Los campos estándar de Zotero tienen etiquetas localizadas. La búsqueda reconoce ambas traducciones y los identificadores originales. Los campos personalizados conservan su nombre.
 - Resultados: modos Ítems y Anotaciones; filtro, orden, dirección, agrupación y carga de anotaciones por lotes. El selector visual recuerda una plantilla por modo y es independiente de las plantillas de salida.
 - El contador de Resultados queda al extremo derecho. La distribución debe reservar espacio a la lista cuando crecen las condiciones de búsqueda.
 - Los adjuntos sin contenedor muestran «Sin archivo» junto a «Adjunto» cuando se confirma que el archivo local falta. No inferir ausencia solo por no poder comprobarlo.
@@ -53,29 +53,17 @@ Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas priv
 - Las adopciones de carga, caché y sincronización se coordinan dentro de la misma generación: una continuación tardía no sustituye un snapshot ya adoptado. El borrado de caché espera los guardados solicitados antes de él.
 - El último snapshot completo conserva su versión y fecha de éxito si fallan tanto el incremental como la recarga. La procedencia de anotaciones sobrevive al índice y a la caché. Las vías `itemType-filter`, `children`, `none` y `unknown` usan recarga completa cuando sube la versión; `unknown` identifica metadata ausente.
 - El incremental exige una versión conocida que avance. Ante versión desconocida o retroceso del servidor se descarga todo. Se validan claves únicas y versiones de páginas; sin total se avanza por el tamaño real hasta una página vacía. Para inferir bajas por `format=keys`, ambos inventarios deben declarar un total válido y coincidente; un `/deleted` sin los arrays esperados no prueba ausencia de bajas.
-- Las sugerencias se ordenan alfabéticamente por su etiqueta visible en español. Tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
+- Las sugerencias se ordenan alfabéticamente por su etiqueta visible según el idioma de la interfaz. Tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
 - Las opciones de salida actualizan sus controles y se guardan de forma independiente al dibujo. Las apariciones conservan su tarjeta cuando coinciden grupo, identidad y dependencias de plantilla. Para una anotación cuentan también la posición y el resaltado. Para un ítem cuenta la secuencia de anotaciones filtradas.
 - Las páginas contienen hasta 30 tarjetas. El Markdown se prepara en tandas cancelables. Si al filtrar u ordenar la tarjeta que se estaba leyendo pasa a una página lejana, el panel recupera esa zona y ofrece los resultados anteriores y posteriores. Un nuevo gesto de desplazamiento tiene prioridad sobre el ajuste final del ancla.
 - Cada petición de resultados captura estado, índice y revisión antes de esperar al motor. Una petición nueva, la invalidación o el cierre impiden pintar resultados o errores antiguos. Los lotes, observadores y guardados en caché del panel se invalidan desde que se solicita una revisión nueva.
 - El menú de seleccionados abierto usa el mismo estado derivado que su contador; actualiza títulos y bajas sin reemplazar el flotante ni su input. En modo O, el contador de etiqueta es el total propio, no el de la unión.
 
-El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) registra los pasos comprobados. El candidato se comprobó en Obsidian 1.15.1 para Windows: ajustes con URL fija y conexión con Zotero real mediante sondeos, sin cargar biblioteca ni generar caché en la bóveda sintética. Los recorridos completos con fixtures siguen siendo una puerta de publicación. Continúan abiertas la verificación remota de GitHub y la publicación; la matriz delimita la cobertura real y la limitación de rutas relativas. No se amplía el soporte de rutas relativas en este candidato.
+El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) recoge los contratos comprobados. «Encontrar local» conserva la limitación de rutas relativas documentada en la guía.
 
 ## Verificación de esta copia
 
-Los controles automatizados se pueden ejecutar en esta carpeta con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`.
-
-Verificación local del 11 de diciembre de 2026, en Windows con Node.js 26.13.1 y pnpm 12.18.0:
-
-| Control | Resultado |
-| --- | --- |
-| Instalación con lockfile congelado | Correcta, sin actualizar dependencias ni lockfile |
-| TypeScript y Vitest, mediante `pnpm run check` | Correctos: 617 pruebas en 38 archivos |
-| Compilación de producción | Correcta |
-| Smoke de bundle, vista, sincronización, salida y escala | Los cinco correctos |
-| Preparación y verificación del candidato local | Correctas; tres archivos instalables, versión 0.9.13 |
-
-La [matriz de publicación](lista-release.md) distingue Node/mocks de Obsidian real. Estos resultados corresponden a esta copia y sustituyen cifras anteriores; no constituyen un historial de auditorías. La interfaz se comprobó también en Obsidian 1.15.0 y 1.15.1 para Windows con una bóveda sintética por versión. No se certifican macOS/Linux ni accesibilidad exhaustiva. «Encontrar local» conserva la limitación documentada de rutas relativas.
+Los controles automatizados se pueden ejecutar con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`. La [lista de publicación](lista-release.md#candidato-0914) recoge la verificación del candidato 0.9.14 en Windows y distingue los controles automatizados de las pruebas en Obsidian.
 
 ## Selección de plantillas y controles
 

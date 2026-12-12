@@ -1,6 +1,8 @@
 # Guía de usuario
 
-Esta guía describe Zotero Library 0.9.13 para Obsidian de escritorio 1.15.0 o posterior. El plugin consulta la biblioteca mediante la API local de Zotero.
+Esta guía describe Zotero Library 0.9.14 para Obsidian de escritorio 1.15.0 o posterior. El plugin consulta la biblioteca mediante la API local de Zotero.
+
+A partir de 0.9.14, el complemento usa español si ese es el idioma de Obsidian e inglés en los demás idiomas. Tras cambiarlo en **Ajustes → General**, recarga el complemento. La interfaz, los diagnósticos y las plantillas incluidas siguen el idioma elegido. La búsqueda avanzada admite los nombres de los campos en ambos idiomas.
 
 ## Requisitos y conexión
 

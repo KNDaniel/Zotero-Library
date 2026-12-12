@@ -1,3 +1,17 @@
+# Cambios de 0.9.14
+
+## English
+
+- Zotero Library now follows Obsidian's language. It uses Spanish when Obsidian is set to Spanish and uses English for other languages. Reload the plugin after changing the language.
+- English covers the Zotero Library panels, commands, settings, dialogs, diagnostics, and built-in templates. Advanced search recognizes both English and Spanish field names.
+- Existing settings, Zotero data, and custom templates are preserved. Requires Obsidian Desktop 1.15.0 or later.
+
+## Español
+
+- Zotero Library sigue el idioma de Obsidian. Usa español si Obsidian está configurado en español e inglés en los demás idiomas. Recarga el complemento después de cambiar el idioma.
+- La traducción abarca paneles, comandos, ajustes, diálogos, diagnósticos y plantillas incluidas. La búsqueda avanzada reconoce los nombres de los campos en inglés y español.
+- Se conservan los ajustes existentes, los datos de Zotero y las plantillas personalizadas. Requiere Obsidian de escritorio 1.15.0 o posterior.
+
 # Cambios de 0.9.13
 
 Versión de escritorio para explorar una biblioteca local de Zotero y generar notas con plantillas Nunjucks. Requiere Obsidian 1.15.0 o posterior. La instalación y las funciones principales se comprobaron en Windows con Obsidian 1.15.0 y 1.15.1. La versión está disponible en [Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
