@@ -7,16 +7,16 @@ A partir de 0.9.14, el complemento usa español si ese es el idioma de Obsidian 
 ## Requisitos y conexión
 
 1. En Obsidian, entra en **Ajustes → Complementos de la comunidad → Explorar**, busca **Zotero Library**, instálalo y actívalo. Si ya está instalado, usa **Buscar actualizaciones** en la misma sección. [Ficha de Zotero Library](https://community.obsidian.md/plugins/zotero-library).
-2. Abre Zotero y activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero**.
+2. Para la primera sincronización, abre Zotero y activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero**.
 3. En **Ajustes → Zotero Library**, revisa:
    - **API local de Zotero**: punto de conexión fijo `http://localhost:23119/api/`. Se muestra como información; no hay que escribir ni cambiar la URL.
    - **Biblioteca**: `users/0` para la personal o `groups/<id>` para un grupo.
    - **Carpeta de datos de Zotero**: la que contiene `storage/` y `cache/`; el plugin consulta la existencia de algunos adjuntos e imágenes, y solo lee PNG de `cache/library/` al copiarlos al vault durante una salida.
-4. Pulsa **Probar conexión** o ejecuta **Probar conexión con Zotero** desde la paleta.
+4. Abre **Zotero Library** desde la cinta o la paleta para iniciar la primera carga. Si quieres comprobar la conexión, pulsa **Probar conexión** o ejecuta **Probar conexión con Zotero** desde la paleta.
 
 Al cambiar la biblioteca se retiran los datos anteriores y se cancelan las operaciones pendientes y se limpia el filtro de colecciones de la conexión anterior. Pulsa **Sincronizar con Zotero** para cargar la biblioteca elegida. Si una escritura ya había comenzado, puede terminar y un aviso visible informa de posibles efectos parciales aunque la vista se haya vaciado.
 
-La primera carga puede tardar; el estado aparece en la vista. Si la copia en disco está activada, el plugin puede mostrar datos de la última sincronización con Zotero cerrado.
+La primera carga puede tardar. La vista muestra el progreso y la fecha de la última sincronización. Con **Copia local comprimida** activada y una copia válida de esa biblioteca, puedes cerrar Zotero y seguir buscando, filtrando y consultando los datos guardados. Para actualizar la copia, vuelve a abrir Zotero y pulsa **Sincronizar con Zotero**. Al abrir la vista con una copia válida, el complemento también intenta sincronizar en segundo plano y conserva la copia si Zotero está cerrado.
 
 ## La vista
 
@@ -68,7 +68,7 @@ La barra **Salida** del panel de resultados ofrece:
 
 - **Metadata + anotaciones**, **Solo metadata**, **Solo anotaciones**, **Bibliografía** y **Enlace Markdown**.
 - **Copiar al portapapeles**, **Insertar en la nota activa** o **Nueva nota** en la carpeta configurada.
-- Plantillas y estilo CSL configurables. La bibliografía la genera Zotero.
+- Plantillas y estilo CSL configurables. La salida **Bibliografía** solicita a Zotero la bibliografía formateada y requiere que esté abierto.
 
 El plugin no lee el contenido previo del portapapeles. Solo escribe el resultado cuando eliges explícitamente **Copiar**.
 
@@ -78,7 +78,7 @@ Al generar una salida con anotaciones de imagen, el plugin puede copiar el PNG d
 
 ## Caché, datos y privacidad
 
-**Copia de la biblioteca en disco** guarda una copia comprimida en `.obsidian/plugins/zotero-library/library-cache.json.gz`. Contiene datos de la biblioteca. Puedes desactivarla, borrarla o solicitar una recarga completa desde los ajustes. La copia solo se reutiliza para la misma URL de origen y ruta de biblioteca. Las cachés antiguas sin identidad se descartan y requieren una nueva carga. Una descarga incompleta no sustituye el último snapshot completo ni avanza su versión. Si la versión del servidor es desconocida o retrocede al restaurar Zotero, se recarga la biblioteca completa. Borrar la copia espera a que terminen los guardados solicitados anteriormente. La caché se conserva dentro del vault; considera esto antes de sincronizar `.obsidian` o compartir el vault.
+**Copia local comprimida** guarda una copia de la biblioteca en `.obsidian/plugins/zotero-library/library-cache.json.gz`. Contiene datos de la biblioteca. Puedes desactivarla, borrarla o solicitar una recarga completa desde los ajustes. La copia solo se reutiliza para la misma URL de origen y ruta de biblioteca. Las cachés antiguas sin identidad se descartan y requieren una nueva carga. Una descarga incompleta no sustituye el último snapshot completo ni avanza su versión. Si la versión del servidor es desconocida o retrocede al restaurar Zotero, se recarga la biblioteca completa. Borrar la copia espera a que terminen los guardados solicitados anteriormente. La caché se conserva dentro del vault; considera esto antes de sincronizar `.obsidian` o compartir el vault.
 
 El plugin solo envía peticiones de lectura a `http://localhost:23119/api/`, la API local oficial de Zotero. No admite otros servidores ni puertos y no realiza escrituras a Zotero. Habilitar **Permitir que otras aplicaciones de este equipo se comuniquen con Zotero** permite esa lectura local. El plugin no envía datos a un servicio del proyecto. Consulta la [documentación oficial](https://www.zotero.org/support/dev/web_api/v3/local_api).
 

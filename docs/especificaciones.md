@@ -41,7 +41,7 @@ Flujo: API de Zotero → modelo normalizado → índice/caché → filtros y sel
 
 La API es de lectura y usa exclusivamente `http://localhost:23119/api/`, conforme a la [documentación de Zotero](https://www.zotero.org/support/dev/web_api/v3/local_api). No hay ajuste de servidor, puerto ni permiso remoto. Se usa HTTP nativo de Node sin seguir redirecciones; los 3xx no autorizan peticiones a otra ruta o servidor. La biblioteca personal y los grupos son recursos dentro de ese mismo punto de conexión. Nunjucks se ejecuta sin sandbox y con autoescape desactivado: usar plantillas de confianza.
 
-La caché opcional contiene datos bibliográficos y vive en la carpeta del plugin. La lectura de adjuntos e imágenes fuera del vault debe validar las rutas canónicas; la copia de PNG al vault es opcional. El portapapeles solo se escribe a petición del usuario. Los registros deben revisarse antes de compartirlos.
+La caché opcional contiene datos bibliográficos y vive en la carpeta del plugin. Una copia válida permite abrir y consultar la última biblioteca sincronizada con Zotero cerrado. La primera carga y las actualizaciones necesitan la API local. Si la sincronización en segundo plano falla al abrir una copia, la vista conserva los datos guardados. La lectura de adjuntos e imágenes fuera del vault debe validar las rutas canónicas; la copia de PNG al vault es opcional. El portapapeles solo se escribe a petición del usuario. Los registros deben revisarse antes de compartirlos.
 
 Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas privadas, cachés, registros ni configuraciones personales a esta carpeta o a bóvedas sintéticas.
 
