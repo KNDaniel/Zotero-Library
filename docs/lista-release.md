@@ -1,6 +1,6 @@
 # Preparar y verificar una versión
 
-La versión publicada es **0.9.13**. El candidato **0.9.14** añade la interfaz en inglés. Los releases y el código fuente se mantienen en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). [Ficha en Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
+La versión publicada es **0.9.14**. El candidato **0.9.15** pagina la descarga desde la primera consulta y aclara el funcionamiento de la caché local. Los releases y el código fuente se mantienen en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). [Ficha en Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
 
 ## Preparar el candidato
 
@@ -15,7 +15,22 @@ La versión publicada es **0.9.13**. El candidato **0.9.14** añade la interfaz 
 2. Descarga los tres adjuntos sin iniciar sesión y comprueba sus SHA-256 contra el candidato. Revisa el CI y la atestación del tag. El release solo incluye los tres adjuntos instalables.
 3. Verifica en el panel del directorio que se detectó la versión y que terminó su análisis. Si la actualización aún no aparece, usa **Check for new releases** en la ficha. Confirma que la ficha pública muestra la versión actual. [Gestión de la ficha](https://docs.obsidian.md/community-directory/manage-entry).
 
-## Candidato 0.9.14
+## Candidato 0.9.15
+
+Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12.18.0. Pasaron la instalación con lockfile congelado, 620 pruebas en 39 archivos y los cinco recorridos de humo. Dos builds produjeron el mismo `main.js`. La nota de referencia coincidió byte por byte.
+
+- En Obsidian 1.15.0, el ensayo aislado actualizó 0.9.14 a 0.9.15 con los tres adjuntos del candidato. Conservó los ajustes, una plantilla personalizada y una nota. Cargó 250 ítems, una anotación y 101 colecciones por páginas y guardó la caché con datos sintéticos. El ensayo final bloqueó las peticiones HTTP reales.
+- El `main.js` del candidato coincide por SHA-256 con el probado en `vault-pruebas` sobre Obsidian 1.15.1. La primera carga de la biblioteca real tardó 55,6 segundos en 123 peticiones y guardó una nueva caché comprimida.
+
+| Adjunto | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `main.js` | 334344 | `dc58541edc8b2cac7630bb4a3242d22a963b115054918b93a970ae453fb58e2e` |
+| `manifest.json` | 327 | `4318e6811351ed509109258743120ba4d2386e8fc2896e766200390c5e9c9daf` |
+| `styles.css` | 21936 | `c1099df7b9ccc9e65149cb3e0fc0f440d7b3b2848cdb50a409c107309174c450` |
+
+El candidato local está en `dist/zotero-library-0.9.15/`. El CI del tag, los adjuntos públicos y el análisis del directorio se comprueban al publicar.
+
+## Validación de 0.9.14
 
 Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12.18.0. Instalación con lockfile congelado, 620 pruebas en 39 archivos, dos compilaciones idénticas y cinco pruebas de humo correctas. La nota de referencia en español coincidió byte por byte.
 
@@ -28,7 +43,7 @@ Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12
 | `manifest.json` | 327 | `a44e28c05c8a40f5ff889b64292d39c66041781d08ce0c766f786fccb1206a85` |
 | `styles.css` | 21936 | `c1099df7b9ccc9e65149cb3e0fc0f440d7b3b2848cdb50a409c107309174c450` |
 
-El candidato local está en `dist/zotero-library-0.9.14/`. La ejecución del CI del tag, los adjuntos públicos y el análisis de Obsidian se comprueban al publicar.
+El [CI de Windows del tag](https://github.com/KNDaniel/Zotero-Library/actions/runs/48915895907) pasó y los tres [adjuntos públicos](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.14) coincidieron con los hashes locales. Obsidian publicó 0.9.14 con siete controles aprobados, una advertencia por acceso directo a archivos y dos recomendaciones sobre el portapapeles y Nunjucks. [Resultado en el directorio](https://community.obsidian.md/plugins/zotero-library#scorecard).
 
 ## Validación de 0.9.13
 

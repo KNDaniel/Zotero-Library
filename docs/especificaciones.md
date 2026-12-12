@@ -2,7 +2,7 @@
 
 ## Base y alcance
 
-La versión **0.9.13** está publicada en el directorio de Obsidian y en el repositorio oficial. Esta copia prepara el candidato **0.9.14**. [Versión 0.9.13 en GitHub](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.13).
+La versión **0.9.14** está publicada en el directorio de Obsidian y en el repositorio oficial. Esta copia prepara el candidato **0.9.15**. [Versión 0.9.14 en GitHub](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.14).
 
 El producto es un plugin de escritorio para explorar ítems, colecciones, etiquetas y anotaciones de Zotero en Obsidian y generar salidas mediante plantillas Nunjucks. El código de `src/` y sus pruebas definen los contratos concretos; esta especificación consolida los requisitos vigentes.
 
@@ -52,7 +52,7 @@ Las pruebas usan fixtures sintéticos de `tests/`. No trasladar bibliotecas priv
 - Los ajustes heredados `baseUrl` y `allowRemoteHost` se ignoran y no se exponen como controles. Si la URL antigua correspondía a otro destino, se descartan su fecha de sincronización y sus colecciones seleccionadas. La fuente construye la URL desde una constante; ni siquiera las propiedades antiguas inyectadas pueden cambiarla. El diagnóstico solo consulta la raíz oficial y el recurso de biblioteca elegido.
 - Las adopciones de carga, caché y sincronización se coordinan dentro de la misma generación: una continuación tardía no sustituye un snapshot ya adoptado. El borrado de caché espera los guardados solicitados antes de él.
 - El último snapshot completo conserva su versión y fecha de éxito si fallan tanto el incremental como la recarga. La procedencia de anotaciones sobrevive al índice y a la caché. Las vías `itemType-filter`, `children`, `none` y `unknown` usan recarga completa cuando sube la versión; `unknown` identifica metadata ausente.
-- El incremental exige una versión conocida que avance. Ante versión desconocida o retroceso del servidor se descarga todo. Se validan claves únicas y versiones de páginas; sin total se avanza por el tamaño real hasta una página vacía. Para inferir bajas por `format=keys`, ambos inventarios deben declarar un total válido y coincidente; un `/deleted` sin los arrays esperados no prueba ausencia de bajas.
+- Los listados de ítems, anotaciones y colecciones se piden por páginas desde la primera consulta. El límite de 15 segundos de inactividad se aplica a cada petición. El incremental exige una versión conocida que avance. Ante versión desconocida o retroceso del servidor se descarga todo. Se validan claves únicas y versiones de páginas; sin total se avanza por el tamaño real hasta una página vacía. Para inferir bajas por `format=keys`, ambos inventarios deben declarar un total válido y coincidente; un `/deleted` sin los arrays esperados no prueba ausencia de bajas.
 - Las sugerencias se ordenan alfabéticamente por su etiqueta visible según el idioma de la interfaz. Tienen identificador y etiqueta independientes, sin deduplicar campos distintos por su traducción. Se conservan los alias y la escritura manual.
 - Las opciones de salida actualizan sus controles y se guardan de forma independiente al dibujo. Las apariciones conservan su tarjeta cuando coinciden grupo, identidad y dependencias de plantilla. Para una anotación cuentan también la posición y el resaltado. Para un ítem cuenta la secuencia de anotaciones filtradas.
 - Las páginas contienen hasta 30 tarjetas. El Markdown se prepara en tandas cancelables. Si al filtrar u ordenar la tarjeta que se estaba leyendo pasa a una página lejana, el panel recupera esa zona y ofrece los resultados anteriores y posteriores. Un nuevo gesto de desplazamiento tiene prioridad sobre el ajuste final del ancla.
@@ -63,7 +63,7 @@ El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) rec
 
 ## Verificación de esta copia
 
-Los controles automatizados se pueden ejecutar con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`. La [lista de publicación](lista-release.md#candidato-0914) recoge la verificación del candidato 0.9.14 en Windows y distingue los controles automatizados de las pruebas en Obsidian.
+Los controles automatizados se pueden ejecutar con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`. La [lista de publicación](lista-release.md#candidato-0915) recoge la verificación del candidato 0.9.15 en Windows y distingue los controles automatizados de las pruebas en Obsidian.
 
 ## Selección de plantillas y controles
 

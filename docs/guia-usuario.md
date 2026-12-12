@@ -1,6 +1,6 @@
 # Guía de usuario
 
-Esta guía describe Zotero Library 0.9.14 para Obsidian de escritorio 1.15.0 o posterior. El plugin consulta la biblioteca mediante la API local de Zotero.
+Esta guía describe Zotero Library 0.9.15 para Obsidian de escritorio 1.15.0 o posterior. El plugin consulta la biblioteca mediante la API local de Zotero.
 
 A partir de 0.9.14, el complemento usa español si ese es el idioma de Obsidian e inglés en los demás idiomas. Tras cambiarlo en **Ajustes → General**, recarga el complemento. La interfaz, los diagnósticos y las plantillas incluidas siguen el idioma elegido. La búsqueda avanzada admite los nombres de los campos en ambos idiomas.
 
@@ -16,7 +16,7 @@ A partir de 0.9.14, el complemento usa español si ese es el idioma de Obsidian 
 
 Al cambiar la biblioteca se retiran los datos anteriores y se cancelan las operaciones pendientes y se limpia el filtro de colecciones de la conexión anterior. Pulsa **Sincronizar con Zotero** para cargar la biblioteca elegida. Si una escritura ya había comenzado, puede terminar y un aviso visible informa de posibles efectos parciales aunque la vista se haya vaciado.
 
-La primera carga puede tardar. La vista muestra el progreso y la fecha de la última sincronización. Con **Copia local comprimida** activada y una copia válida de esa biblioteca, puedes cerrar Zotero y seguir buscando, filtrando y consultando los datos guardados. Para actualizar la copia, vuelve a abrir Zotero y pulsa **Sincronizar con Zotero**. Al abrir la vista con una copia válida, el complemento también intenta sincronizar en segundo plano y conserva la copia si Zotero está cerrado.
+La primera carga descarga la biblioteca en páginas y puede tardar más de 15 segundos. La vista muestra el progreso y la fecha de la última sincronización. Con **Copia local comprimida** activada y una copia válida de esa biblioteca, puedes cerrar Zotero y seguir buscando, filtrando y consultando los datos guardados. Para actualizar la copia, vuelve a abrir Zotero y pulsa **Sincronizar con Zotero**. Al abrir la vista con una copia válida, el complemento también intenta sincronizar en segundo plano y conserva la copia si Zotero está cerrado.
 
 ## La vista
 

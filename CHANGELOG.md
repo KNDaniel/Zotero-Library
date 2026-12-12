@@ -1,3 +1,15 @@
+# Cambios de 0.9.15
+
+## English
+
+- Zotero Library requests items, annotations, and collections in pages of up to 100 records from the first request. The 15-second inactivity timeout applies to each request. A complete sync can take longer.
+- The documentation explains how to browse the last synced library with Zotero closed when a valid local cache is available. Open Zotero for the first sync or to refresh the cache.
+
+## Español
+
+- Zotero Library solicita los ítems, las anotaciones y las colecciones en páginas de hasta 100 registros desde la primera petición. El límite de 15 segundos de inactividad se aplica a cada petición. Una sincronización completa puede tardar más.
+- La documentación aclara cómo consultar la última biblioteca sincronizada con Zotero cerrado si hay una copia local válida. Abre Zotero para la primera sincronización o para actualizar la copia.
+
 # Cambios de 0.9.14
 
 ## English
