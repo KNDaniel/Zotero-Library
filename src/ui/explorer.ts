@@ -50,6 +50,8 @@ export class DataExplorer {
   private readonly tree: HTMLElement;
   private ctx: Record<string, unknown> = {};
   private choices: PickerChoice[] | null = null;
+  private pickMatches: PickerChoice[] = [];
+  private pickCursor = -1;
 
   constructor(
     parent: HTMLElement,
@@ -67,8 +69,13 @@ export class DataExplorer {
     const box = this.el.createDiv({ cls: "zl-ex-picker" });
     this.pickSearch = box.createEl("input", { cls: "zl-ex-pick-search", type: "search", placeholder: t("Buscar ítem…", "Search items…"), attr: { "aria-label": t("Buscar ítem", "Search items") } });
     this.pickSearch.addEventListener("input", () => this.drawPicker());
-    this.pickList = new VirtualList(box, { rowHeight: 28, renderRow: (row, choice) => {
+    this.pickSearch.addEventListener("keydown", event => this.navigatePicker(event));
+    this.pickList = new VirtualList(box, { rowHeight: 28, key: choice => choice.key, renderRow: (row, choice, index) => {
       row.addClass("zl-ex-pick-item"); row.setText(choice.label); row.setAttribute("title", choice.label);
+      row.id = `${this.pickList.el.id}-option-${index}`;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", String(index === this.pickCursor));
+      row.toggleClass("is-keyboard-active", index === this.pickCursor);
       row.toggleClass("is-selected-item", this.selectedKeys.has(choice.key));
       row.toggleClass("is-current", choice.key === this.itemKey);
       row.addEventListener("mousedown", event => { event.preventDefault(); this.pickItem(choice.key); });
@@ -79,11 +86,23 @@ export class DataExplorer {
       container: this.el.closest<HTMLElement>(".modal") ?? this.el,
       cls: "zl-float-explorer", maxHeight: 360,
       maxWidth: () => this.el.clientWidth || 320,
-      onClose: () => (this.pickSearch.value = ""),
+      onClose: () => {
+        this.pickSearch.value = "";
+        this.pickSearch.setAttribute("aria-expanded", "false");
+        this.pickSearch.removeAttribute("aria-activedescendant");
+      },
     });
+    this.pickList.el.id = `${this.pickFloat.el.id}-list`;
+    this.pickList.el.setAttribute("role", "listbox");
+    this.pickList.el.setAttribute("aria-label", t("Ítems de la biblioteca", "Library items"));
+    this.pickSearch.setAttribute("role", "combobox");
+    this.pickSearch.setAttribute("aria-autocomplete", "list");
+    this.pickSearch.setAttribute("aria-controls", this.pickList.el.id);
+    this.pickSearch.setAttribute("aria-expanded", "false");
     this.pickBtn.addEventListener("click", () => {
       this.pickFloat.toggle();
       if (this.pickFloat.isOpen) {
+        this.pickSearch.setAttribute("aria-expanded", "true");
         this.drawPicker();
         this.pickFloat.place();
         this.pickList.refresh();
@@ -109,6 +128,7 @@ export class DataExplorer {
 
   /** Retira el desplegable del selector (al cerrar el modal). */
   destroy(): void {
+    this.pickList.destroy();
     this.pickFloat.destroy();
   }
 
@@ -125,12 +145,33 @@ export class DataExplorer {
   private drawPicker(): void {
     const words = norm(this.pickSearch.value).split(/\s+/).filter(Boolean);
     const matches = this.pickerChoices().filter(c => words.every(w => c.folded.includes(w)));
+    this.pickMatches = matches;
+    this.pickCursor = -1;
+    this.pickSearch.removeAttribute("aria-activedescendant");
     this.pickList.setItems(matches, true);
     this.pickEmpty.toggleClass("is-hidden", matches.length > 0);
   }
 
+  private navigatePicker(event: KeyboardEvent): void {
+    if (!this.pickFloat.isOpen || !["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.pickMatches.length) return;
+    if (event.key === "Enter") {
+      this.pickItem(this.pickMatches[Math.max(0, this.pickCursor)].key);
+      return;
+    }
+    if (event.key === "Home") this.pickCursor = 0;
+    else if (event.key === "End") this.pickCursor = this.pickMatches.length - 1;
+    else if (event.key === "ArrowDown") this.pickCursor = Math.min(this.pickMatches.length - 1, this.pickCursor + 1);
+    else this.pickCursor = this.pickCursor < 0 ? this.pickMatches.length - 1 : Math.max(0, this.pickCursor - 1);
+    this.pickList.scrollToIndex(this.pickCursor);
+    this.pickSearch.setAttribute("aria-activedescendant", `${this.pickList.el.id}-option-${this.pickCursor}`);
+  }
+
   private pickItem(key: string): void {
     this.pickFloat.close();
+    this.pickBtn.focus({ preventScroll: true });
     if (key === this.itemKey) return;
     this.itemKey = key;
     this.search.value = "";

@@ -38,7 +38,8 @@
 .zl-row-tag { flex: 0 0 auto; margin-left: auto; padding: 0 6px; border-radius: var(--radius-s); background: var(--zl-border); color: var(--zl-muted); font-size: var(--font-ui-smaller); }
 
 /* ===== 3. Barra superior ===== */
-.zl-topbar { display: flex; align-items: center; gap: var(--size-4-3); padding: var(--zl-gap) var(--size-4-3); border-bottom: 1px solid var(--zl-border); }
+.zl-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-3); padding: var(--zl-gap) var(--size-4-3); border-bottom: 1px solid var(--zl-border); }
+.zl-topbar .zl-btn { max-width: 100%; white-space: normal; }
 .zl-status { margin-right: auto; }
 /* Solo la palabra «Local» / «Zotero» lleva color; el tiempo y el estado van en el tono normal de la barra */
 .zl-origin.is-local .zl-origin-name { color: var(--color-blue); }
@@ -101,6 +102,16 @@
 .zl-cond-field { flex: 1.3; min-width: 0; }
 .zl-cond-op { flex: 0 0 auto; }
 .zl-cond-value { flex: 1; min-width: 0; }
+.zl-items { container: zl-items / inline-size; }
+@container zl-items (max-width: 420px) {
+  .zl-cond { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .zl-cond-field { grid-column: 1 / 3; width: 100%; }
+  .zl-cond-op { grid-column: 1 / -1; grid-row: 2; min-width: 0; width: 100%; }
+  .zl-cond-value { grid-column: 1 / -1; grid-row: 3; width: 100%; }
+  .zl-cond[data-values="2"] .zl-cond-value:nth-child(3) { grid-column: 1; }
+  .zl-cond[data-values="2"] .zl-cond-value:nth-child(4) { grid-column: 2 / -1; }
+  .zl-cond > .zl-btn { grid-column: 3; grid-row: 1; }
+}
 .zl-content-search { display: flex; gap: var(--zl-gap); align-items: center; }
 mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; border-radius: 2px; padding: 0 1px; }
 
@@ -242,6 +253,7 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 .zl-selected-item-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zl-selected-item-row { padding: 2px var(--zl-gap-s); border-radius: var(--radius-s); cursor: pointer; transition: background-color 100ms ease; }
 .zl-selected-item-row:hover { background: var(--zl-hover); }
+.zl-selected-remove { flex: 0 0 auto; }
 .zl-help-examples { display: flex; flex-wrap: wrap; gap: var(--zl-gap-s); margin-top: var(--zl-gap); }
 
 .zl-float-chosen-tags { max-width: min(420px, calc(100vw - 16px)); }
@@ -256,6 +268,7 @@ mark.zl-hit { background: var(--text-highlight-bg, #ffd40066); color: inherit; b
 .zl-ex-pick-search { flex: 0 0 auto; box-sizing: border-box; }
 .zl-ex-pick-list.zl-vlist { min-height: 0; height: 300px; flex: 0 1 auto; overscroll-behavior: contain; }
 .zl-ex-pick-item { box-sizing: border-box; line-height: 22px; }
+.zl-ex-pick-item.is-keyboard-active { background: var(--zl-active); outline: 1px solid var(--zl-accent); outline-offset: -1px; }
 
 /* Listas por función en ajustes: rutas completas, con salto de línea. */
 .zl-template-setting { flex-wrap: wrap; }

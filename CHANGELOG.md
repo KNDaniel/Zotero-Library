@@ -1,3 +1,31 @@
+# Cambios de 0.9.16
+
+## English
+
+- Marking or unmarking an annotation updates every displayed copy when results are grouped by tag.
+- Closing a view saves its latest pending changes instead of dropping edits made just before closing.
+- Collapsing an item group keeps selected items in their dedicated menu without restoring the old Selected section.
+- Selecting an item preserves keyboard focus on its checkbox when list rows update.
+- Virtual lists redraw when their container changes size and release their observers when closed.
+- Escape closes a floating menu and returns focus. The Data explorer supports arrow keys, Home/End and Enter, and selected items have an accessible individual remove button.
+- Search within selected items ignores accents and case, matching the main search.
+- Advanced search rearranges its fields in narrow panels, and the top bar wraps to keep the sync button visible.
+
+Requires Obsidian Desktop 1.15.0 or later. Existing settings, custom templates, notes and Zotero data are preserved.
+
+## Español
+
+- Marcar o desmarcar una anotación actualiza todas sus copias visibles al agrupar los resultados por etiqueta.
+- Cerrar una vista guarda sus últimos cambios pendientes, incluidos los realizados justo antes del cierre.
+- Plegar un grupo de ítems conserva los seleccionados en su menú y no recupera la antigua sección «Seleccionados».
+- Seleccionar un ítem conserva el foco del teclado en su casilla al actualizar las filas.
+- Las listas virtuales se redibujan cuando cambia el tamaño del contenedor y liberan sus observadores al cerrarse.
+- Escape cierra los menús flotantes y devuelve el foco. El Explorador admite flechas, Inicio/Fin y Enter, y los seleccionados disponen de un botón individual accesible para quitarlos.
+- La búsqueda entre seleccionados ignora tildes y mayúsculas, igual que la búsqueda principal.
+- La búsqueda avanzada reorganiza sus campos en paneles estrechos y la barra superior admite varias líneas para mantener visible la sincronización.
+
+Requiere Obsidian de escritorio 1.15.0 o posterior. Se conservan ajustes, plantillas personalizadas, notas y datos de Zotero.
+
 # Cambios de 0.9.15
 
 ## English

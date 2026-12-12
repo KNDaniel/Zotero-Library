@@ -202,7 +202,7 @@ export class ResultsPanel {
       if (!card || !key || (kind !== "item" && kind !== "annotation")) return;
       // El doble clic selecciona una palabra: se quita para que no quede texto seleccionado.
       card.ownerDocument.defaultView?.getSelection()?.removeAllRanges();
-      this.toggleMark(kind, key, card);
+      this.toggleMark(kind, key);
     });
   }
 
@@ -240,10 +240,13 @@ export class ResultsPanel {
     return kind === "item" ? s.markedItems : s.markedAnnotations;
   }
 
-  private toggleMark(kind: "item" | "annotation", key: string, card: HTMLElement): void {
+  private toggleMark(kind: "item" | "annotation", key: string): void {
     const list = toggleInList(this.markList(kind), key);
     this.host.setMarks(kind === "item" ? { markedItems: list } : { markedAnnotations: list });
-    this.paintMark(card, list.includes(key));
+    const marked = list.includes(key);
+    for (const copy of this.body.querySelectorAll<HTMLElement>(".zl-card")) {
+      if (copy.dataset.kind === kind && copy.dataset.key === key) this.paintMark(copy, marked);
+    }
     this.refreshMarks();
   }
 

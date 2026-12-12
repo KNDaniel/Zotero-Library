@@ -34,6 +34,15 @@ const sync = (view: ZoteroLibraryView) => {
   button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 };
 
+it("cerrar antes del guardado diferido conserva la última búsqueda", async () => {
+  const h = pluginHarness(), view = await mount(h);
+  const input = view.contentEl.querySelector<HTMLInputElement>('.zl-simple input')!;
+  input.value = "Búsqueda recién escrita";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await view.onClose();
+  expect(h.plugin.settings.viewState.searchText).toBe("Búsqueda recién escrita");
+});
+
 describe.each(["openSearchPreview", "openCompare", "pickItemToExplore", "openReport"] as const)("comando %s", command => {
   it("muestra una sola vez el error de Zotero y no abre un modal sin biblioteca", async () => {
     const { plugin } = pluginHarness(async () => { throw new Error("Zotero desconectado"); });
@@ -246,10 +255,15 @@ async function annotationsView() {
   const data = [item("FIRST001", { title: "Libro" }), attachment("ATTAAA01", "FIRST001"), ...Array.from({ length: 71 }, (_, i) => annotation(`AN${String(i).padStart(6, "0")}`, "ATTAAA01", { annotationText: `Texto ${i}` }))];
   const h = pluginHarness(async ({ url }) => reply(new URL(url).pathname.endsWith("/collections") ? [] : data));
   h.plugin.settings.useDiskCache = false; const view = await mount(h);
+  const started = deferred<void>(), render = view.renderResults.bind(view);
+  let pending: Promise<void> | undefined;
+  view.renderResults = (...args) => { pending = render(...args); started.resolve(); return pending; };
   view.contentEl.querySelector<HTMLElement>(".zl-item-row")!.click();
   [...view.contentEl.querySelectorAll<HTMLButtonElement>(".zl-results .zl-panel-head button")].find(e => e.textContent === "Anotaciones")!.click();
-  await vi.waitFor(() => expect(view.contentEl.querySelectorAll(".zl-card-body")).toHaveLength(30));
-  await vi.waitFor(() => expect([...view.contentEl.querySelectorAll(".zl-card-body")].every(e => e.textContent!.length > 0)).toBe(true));
+  await started.promise; await pending;
+  view.renderResults = render;
+  expect(view.contentEl.querySelectorAll(".zl-card-body")).toHaveLength(30);
+  expect([...view.contentEl.querySelectorAll(".zl-card-body")].every(e => e.textContent!.length > 0)).toBe(true);
   return { ...h, view, body: view.contentEl.querySelector<HTMLElement>(".zl-results-body")! };
 }
 it("Mostrar más no guarda tarjetas vacías durante la preparación de otro render", async () => {

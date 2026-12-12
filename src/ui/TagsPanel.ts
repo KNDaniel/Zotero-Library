@@ -46,7 +46,7 @@ export class TagsPanel {
     });
     this.chosenHead.addEventListener("click", () => this.chosenFloat.toggle());
     this.empty = this.el.createDiv({ cls: "zl-empty" });
-    this.list = new VirtualList<TagRow>(this.el, { rowHeight: 28, renderRow: (row, t) => this.renderRow(row, t) });
+    this.list = new VirtualList<TagRow>(this.el, { rowHeight: 28, key: t => t.tag, renderRow: (row, t) => this.renderRow(row, t) });
   }
 
   update(d: Derived): void {
@@ -73,6 +73,12 @@ export class TagsPanel {
     this.list.setItems(rows, signature !== this.lastSignature);
     this.lastSignature = signature;
     this.chosenFloat.place();
+  }
+
+  /** Libera la lista y el flotante al desmontar el panel. */
+  destroy(): void {
+    this.list.destroy();
+    this.chosenFloat.destroy();
   }
 
   /** Redibuja la ventana visible al mostrar el panel después de estar oculto. */

@@ -115,6 +115,90 @@ const collMenu = () => (() => { const all = document.querySelectorAll(".zl-float
 const rows = (root: HTMLElement, panel: string) => [...root.querySelectorAll(`.${panel} .zl-vrow`)];
 const text = (el: Element | null) => el?.textContent ?? "";
 
+describe("regresiones de la auditoría de interfaz", () => {
+  it("sincroniza las marcas de todas las copias de una anotación agrupada por etiqueta", async () => {
+    const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"], mode: "annotation", annotationGroup: "tag" });
+    await h.settle();
+    const cards = [...h.root.querySelectorAll<HTMLElement>('.zl-card[data-key="ANNA0001"]')];
+    expect(cards).toHaveLength(2);
+    cards[0].querySelector(".zl-card-body")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(cards.map(c => c.classList.contains("is-marked"))).toEqual([true, true]);
+    cards[1].querySelector(".zl-card-body")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(h.state.markedAnnotations).toEqual([]);
+    expect(cards.map(c => c.classList.contains("is-marked"))).toEqual([false, false]);
+  });
+
+  it("plegar un grupo conserva los seleccionados exclusivamente en su desplegable", async () => {
+    const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"], listGroup: "year" });
+    await h.settle();
+    click(h.root.querySelector(".zl-items .zl-group-row")!);
+    expect(h.root.querySelectorAll(".zl-group-row.is-selected,.in-selected-section")).toHaveLength(0);
+  });
+
+  it("conserva el foco en la casilla del ítem seleccionado después de actualizar la lista", async () => {
+    const h = harness(sampleIndex()); await h.settle();
+    const box = h.root.querySelector<HTMLInputElement>(".zl-item-row input")!;
+    const label = box.parentElement!.querySelector(".zl-item-label")!.textContent;
+    box.focus(); box.click(); await h.settle();
+    expect(h.state.selectedItems).toHaveLength(1);
+    const active = document.activeElement as HTMLElement;
+    expect(active.matches('.zl-item-row input[type="checkbox"]')).toBe(true);
+    expect(active.parentElement!.querySelector(".zl-item-label")!.textContent).toBe(label);
+  });
+
+  it("la búsqueda de seleccionados ignora tildes como la principal", async () => {
+    const h = harness(sampleIndex(), { selectedItems: ["FENOMEN1"], searchText: "fenomenologia" });
+    await h.settle(); await expandSelected(h);
+    type(selectedMenu().querySelector("input")!, "fenomenologia");
+    expect(selectedMenu().querySelectorAll(".zl-selected-item-row")).toHaveLength(1);
+  });
+
+  it("Escape cierra el flotante y devuelve el foco al disparador sin vaciar la búsqueda", async () => {
+    const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"] });
+    await h.settle(); await expandSelected(h);
+    const menu = selectedMenu(), input = menu.querySelector<HTMLInputElement>("input")!;
+    type(input, "capital"); input.focus();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(menu.closest(".zl-float")!.classList.contains("is-hidden")).toBe(true);
+    expect(document.activeElement).toBe(h.root.querySelector(".zl-selected-button"));
+    expect(input.value).toBe("capital");
+  });
+
+  it("ofrece un botón accesible para quitar un seleccionado sin doble clic", async () => {
+    const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1", "FENOMEN1"] });
+    await h.settle(); await expandSelected(h);
+    const button = selectedMenu().querySelector<HTMLButtonElement>('.zl-selected-item-row button');
+    expect(button).not.toBeNull();
+    button!.click(); await h.settle();
+    expect(h.state.selectedItems).toHaveLength(1);
+    expect(document.activeElement?.matches('.zl-selected-item-row button')).toBe(true);
+  });
+
+  it("actualiza las filas al crecer el contenedor y deja de observarlo al destruir la lista", () => {
+    const original = window.ResizeObserver;
+    const observers = new Map<object, { callback: () => void; target?: Element }>();
+    class Observer {
+      constructor(callback: () => void) { observers.set(this, { callback }); }
+      observe(target: Element) { observers.get(this)!.target = target; }
+      disconnect() { observers.delete(this); }
+    }
+    Object.defineProperty(window, "ResizeObserver", { configurable: true, value: Observer });
+    try {
+      const parent = document.body.createDiv();
+      const list = new VirtualList<number>(parent, { rowHeight: 20, overscan: 0, renderRow: (row, n) => row.setText(String(n)) });
+      let height = 100;
+      Object.defineProperty(list.el, "clientHeight", { get: () => height });
+      list.setItems(Array.from({ length: 100 }, (_, i) => i));
+      expect(parent.querySelectorAll(".zl-vrow")).toHaveLength(5);
+      const resize = () => { for (const o of observers.values()) if (o.target === list.el) o.callback(); };
+      height = 500; resize();
+      expect(parent.querySelectorAll(".zl-vrow")).toHaveLength(25);
+      list.destroy(); height = 700; resize();
+      expect(parent.querySelectorAll(".zl-vrow")).toHaveLength(25);
+    } finally { Object.defineProperty(window, "ResizeObserver", { configurable: true, value: original }); }
+  });
+});
+
 describe("VirtualList", () => {
   it("solo dibuja una ventana de filas y la actualiza al desplazarse", () => {
     const parent = document.createElement("div");
@@ -1043,8 +1127,7 @@ describe("caché de tarjetas de anotación dibujadas", () => {
     const h = harness(sampleIndex(), { selectedItems: ["CAPITAL1"], mode: "annotation" }, first.renderer);
     await h.settle();
     const second = countingRenderer("sig-2");
-    h.results.update(derive(sampleIndex(), h.state), h.state, second.renderer);
-    await h.settle();
+    await h.results.update(derive(sampleIndex(), h.state), h.state, second.renderer);
     expect(second.calls.sort()).toEqual(["ANNA0001", "ANNA0002"]);
     expect(h.results.cachedCards).toBe(0);
   });
@@ -1292,7 +1375,7 @@ describe("0.9.3: panel de ítems", () => {
     await expandSelected(h);
     type(selectedMenu().querySelector("input")!, "Capital");
     const row = selectedMenu().querySelector<HTMLElement>(".zl-row-inline")!;
-    expect(row.querySelector("button")).toBeNull();
+    expect(row.querySelector("button")?.getAttribute("aria-label")).toContain("El Capital");
     dblclick(row);
     await h.settle();
     expect(h.state.selectedItems).toEqual(["FENOMEN1"]);
