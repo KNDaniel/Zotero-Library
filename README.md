@@ -1,6 +1,6 @@
 # Zotero Library para Obsidian
 
-Explora tu biblioteca de Zotero, filtra ítems y anotaciones y crea notas de lectura en Obsidian con plantillas Nunjucks. Requiere Zotero abierto con su API local habilitada y Obsidian de escritorio 1.15.0 o posterior.
+Explora tu biblioteca de Zotero, filtra ítems y anotaciones y crea notas de lectura en Obsidian con plantillas Nunjucks. Requiere Obsidian de escritorio 1.15.0 o posterior. Abre Zotero con su API local habilitada para la primera sincronización y para actualizar la biblioteca. Con una copia local válida, puedes consultar la última sincronización con Zotero cerrado.
 
 ## Funciones
 
@@ -17,7 +17,7 @@ El plugin hace solicitudes de lectura a la **API local de Zotero**, cuyo acceso 
 
 1. En Obsidian de escritorio, abre **Ajustes → Complementos de la comunidad → Explorar**.
 2. Busca **Zotero Library**, elige **Instalar** y después **Activar**. [Ficha en Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
-3. En Zotero, activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero** y deja Zotero abierto.
+3. Para la primera sincronización, abre Zotero y activa **Ajustes → Avanzado → Permitir que otras aplicaciones de este equipo se comuniquen con Zotero**.
 4. Abre **Zotero Library** desde la cinta o la paleta de comandos. Si necesitas comprobar la conexión, usa **Probar conexión con Zotero**.
 
 Para una instalación manual, copia `main.js`, `manifest.json` y `styles.css` desde los adjuntos de un [release de GitHub](https://github.com/KNDaniel/Zotero-Library/releases) o desde una compilación local a `<vault>/.obsidian/plugins/zotero-library/`. Activa el complemento desde los ajustes de Obsidian.
@@ -26,7 +26,9 @@ Para una instalación manual, copia `main.js`, `manifest.json` y `styles.css` de
 
 La conexión usa siempre `http://localhost:23119/api/`. No hace falta introducir una URL. En **Ajustes → Zotero Library** se muestra ese punto de conexión y puedes elegir la biblioteca (`users/0` personal o `groups/<id>`), la carpeta de datos, las plantillas y las salidas. Los ajustes antiguos de servidor se ignoran.
 
-Al abrir la vista, carga los datos de Zotero o, si está habilitada, muestra primero la última copia en disco y sincroniza los cambios. La caché se puede borrar o desactivar desde los ajustes. No sincronices `.obsidian` si no quieres que la copia de la biblioteca viaje con el vault.
+Con **Copia local comprimida** activada, puedes buscar y filtrar los ítems y anotaciones de la última sincronización con Zotero cerrado. Para traer cambios, abre Zotero y pulsa **Sincronizar con Zotero**. Si Zotero ya está abierto al abrir la vista, el complemento también intenta actualizar la copia. Si la copia está desactivada, se ha borrado o corresponde a otra biblioteca, abre Zotero para volver a cargar los datos.
+
+Puedes borrar o desactivar la copia desde los ajustes. No sincronices `.obsidian` si no quieres que la copia de la biblioteca viaje con el vault.
 
 ## Vista del plugin
 

@@ -2,7 +2,7 @@
 
 ## Repositorio y versión vigente
 
-El repositorio público [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library) contiene el historial de desarrollo y los releases de `0.9.6` a `0.9.13`. El [PR #7](https://github.com/KNDaniel/Zotero-Library/pull/7) integró `0.9.13` en el historial original. La distribución de Obsidian Community Plugins corresponde a ese repositorio y conserva el identificador `zotero-library`. [Ficha pública](https://community.obsidian.md/plugins/zotero-library).
+El repositorio público [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library) contiene el historial de desarrollo y los releases de `0.9.6` a `0.9.14`. El [PR #7](https://github.com/KNDaniel/Zotero-Library/pull/7) integró `0.9.13` en el historial original. La distribución de Obsidian Community Plugins corresponde a ese repositorio y conserva el identificador `zotero-library`. [Ficha pública](https://community.obsidian.md/plugins/zotero-library).
 
 ## Flujo de trabajo
 

@@ -69,8 +69,6 @@ export class LocalApiSource implements ZoteroSource {
   private readonly http: HttpClient;
   private readonly pageSize: number;
   private readonly concurrency: number;
-  /** null = aún no se sabe si la API entrega todo sin paginar */
-  private unpaged: boolean | null = null;
   requests = 0;
   private readonly assertCurrent: () => void;
 
@@ -141,31 +139,14 @@ export class LocalApiSource implements ZoteroSource {
   }
 
   /**
-   * Descarga un listado completo. La API local, a diferencia de la web, no
-   * pagina por defecto: se intenta primero una sola petición (mucho más rápida
-   * en bibliotecas grandes) y, si el servidor devuelve menos de lo anunciado,
-   * se pagina con el tamaño de página que el servidor realmente respeta.
+   * Descarga un listado completo con límite desde la primera petición. Si el
+   * servidor impone un límite menor, avanza con el tamaño de página recibido.
    */
   async getPaged(
     path: string,
     query: Query = {},
     onProgress?: ProgressCallback,
-  ): Promise<{ data: ZoteroApiObject[]; total: number; libraryVersion: number; truncated: boolean; mode: "unpaged" | "paged" }> {
-    if (this.unpaged !== false) {
-      const res = await this.getOk(path, query);
-      const data = this.asArray(res);
-      const total = num(res.headers["total-results"]);
-      const libraryVersion = num(res.headers["last-modified-version"]) ?? 0;
-      if (new Set(data.map(e => e.key)).size !== data.length) throw new IncompleteLibraryError(path);
-      if (total !== undefined && data.length > total) throw new IncompleteLibraryError(path);
-      if (total !== undefined && data.length === total) {
-        this.unpaged = true;
-        onProgress?.(data.length, total);
-        return { data, total, libraryVersion, truncated: false, mode: "unpaged" };
-      }
-      this.unpaged = false; // el servidor pagina por defecto (o no informa del total)
-    }
-
+  ): Promise<{ data: ZoteroApiObject[]; total: number; libraryVersion: number; truncated: boolean; mode: "paged" }> {
     const limit = this.pageSize;
     const first = await this.getOk(path, { ...query, limit, start: 0 });
     const firstData = this.asArray(first);
