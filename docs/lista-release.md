@@ -29,7 +29,7 @@ Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12
 | `manifest.json` | 327 | `9f086775f41afcf1c58bce3bc8e5dd66af88bc4a72d45a463aa58beeed5d5a8d` |
 | `styles.css` | 22776 | `572d8b30471a08af03f19cf18dac3232cb106b31cd8d879110e0913d31955225` |
 
-El candidato se genera en `dist/zotero-library-0.9.16/`. La publicación usa el [release 0.9.16](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.16). El CI y la atestación se ejecutan sobre el tag exacto; los adjuntos públicos se descargan sin autenticación y se comparan con esta tabla. La disponibilidad en el directorio se comprueba por separado en la ficha pública.
+El candidato se genera en `dist/zotero-library-0.9.16/`. La publicación usa el [release 0.9.16](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.16). El CI y la atestación se ejecutan sobre el tag exacto; los adjuntos públicos se descargan sin autenticación y se comparan con esta tabla. El [análisis del directorio](https://community.obsidian.md/account/plugins/zotero-library) terminó para el commit `8637ecb` y la ficha pública señala 0.9.16 como versión actual. El scorecard informa compilación reproducible byte por byte para `main.js`, atestaciones válidas para `main.js` y `styles.css`, y ninguna dependencia vulnerable detectada. También mantiene una advertencia por uso de `fs` para acceso fuera de la API de bóveda y recomendaciones por acceso al portapapeles y ejecución dinámica de plantillas Nunjucks; corresponden a capacidades presentes en el producto y no fueron parte de las ocho correcciones de UI de esta versión. El análisis declara aprobadas la lectura y escritura de archivos de bóveda.
 
 ## Validación de 0.9.15
 
