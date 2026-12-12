@@ -2,7 +2,7 @@
 
 ## Base y alcance
 
-La versión **0.9.14** está publicada en el directorio de Obsidian y en el repositorio oficial. Esta copia prepara el candidato **0.9.15**. [Versión 0.9.14 en GitHub](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.14).
+Esta copia corresponde a la versión **0.9.16**, con ocho correcciones de interfaz sobre 0.9.15. Los cambios abarcan marcas, guardado al cerrar, grupos, foco, tamaño de listas, teclado, búsqueda sin tildes y paneles estrechos. [Notas de 0.9.16](../CHANGELOG.md#cambios-de-0916).
 
 El producto es un plugin de escritorio para explorar ítems, colecciones, etiquetas y anotaciones de Zotero en Obsidian y generar salidas mediante plantillas Nunjucks. El código de `src/` y sus pruebas definen los contratos concretos; esta especificación consolida los requisitos vigentes.
 
@@ -12,11 +12,14 @@ El producto es un plugin de escritorio para explorar ítems, colecciones, etique
 - Ítems: filtros por colección, subcolecciones y campos; búsqueda simple y compleja; selección múltiple que puede conservar ítems fuera de la búsqueda.
 - «Todos» añade los ítems que pasan el filtro, conserva la selección previa y excluye adjuntos sin contenedor. «Ninguno» vacía toda la selección.
 - «Seleccionados» abre un menú flotante con el buscador fijo arriba y «Limpiar» fijo abajo; solo se desplaza la lista de ítems. Usa la plantilla de fila elegida, centra su título y limita su ancho al disparador/panel; los nombres largos terminan en puntos suspensivos.
-- En ese menú, el doble clic retira un ítem; no hay botón individual «Quitar». Las filas muestran un resaltado sutil al pasar el puntero.
+- En ese menú, el doble clic o el botón individual «Quitar» retiran un ítem. El botón acepta teclado y mantiene el foco en la siguiente fila o en el buscador. La búsqueda ignora mayúsculas y tildes. Las filas muestran un resaltado sutil al pasar el puntero.
 - Las etiquetas disponibles se muestran dentro del panel. «Etiquetas elegidas» abre únicamente los chips seleccionados; su título está centrado y su flotante toma el ancho del disparador.
 - Los chips tienen fondo transparente, borde de color y texto con el color normal del tema. No muestran una X; un clic en el chip quita la etiqueta.
 - Las etiquetas conservan su orden alfabético al seleccionarlas. El modo Y/O decide si las anotaciones cumplen todas o cualquiera de las etiquetas elegidas.
 - Una sincronización no debe destruir los flotantes mientras sus paneles sigan montados. Su destrucción corresponde al desmontaje o reconstrucción de los paneles.
+- Escape cierra el flotante que contiene el foco y lo devuelve a su disparador. El selector del Explorador permite recorrer con flechas, Inicio/Fin y elegir con Enter, conservando visible la opción activa.
+- Las listas conservan el foco por identidad al actualizarse y redibujan su ventana al cambiar el tamaño del contenedor; sus observadores se liberan al desmontarlas. Las condiciones avanzadas reorganizan sus campos en paneles estrechos y la barra superior permite varias líneas.
+- El cierre de una vista completa su guardado pendiente. Todas las copias visibles de una tarjeta reflejan la misma marca y el mismo alcance de salida.
 - La ayuda de búsqueda está en los botones «?». Contiene ejemplos de sintaxis como `@autor: Marx` y `|`, sin ejemplos pulsables ni ayuda duplicada en el campo.
 - El plugin usa español cuando Obsidian está configurado en español e inglés para los demás idiomas. Al recargar el plugin, los comandos, los ajustes, la interfaz y las plantillas incluidas toman ese idioma. Los campos estándar de Zotero tienen etiquetas localizadas. La búsqueda reconoce ambas traducciones y los identificadores originales. Los campos personalizados conservan su nombre.
 - Resultados: modos Ítems y Anotaciones; filtro, orden, dirección, agrupación y carga de anotaciones por lotes. El selector visual recuerda una plantilla por modo y es independiente de las plantillas de salida.
@@ -63,7 +66,7 @@ El [plan de estabilización](superpowers/plans/2026-12-09-estabilizacion.md) rec
 
 ## Verificación de esta copia
 
-Los controles automatizados se pueden ejecutar con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`. La [lista de publicación](lista-release.md#candidato-0915) recoge la verificación del candidato 0.9.15 en Windows y distingue los controles automatizados de las pruebas en Obsidian.
+Los controles automatizados se pueden ejecutar con los comandos de [desarrollo](desarrollo.md). Dependencias y compilados quedan excluidos de Git y se regeneran desde el lockfile y `src/`. La [lista de publicación](lista-release.md#validación-de-0916) recoge la verificación de 0.9.16 en Windows y distingue los controles automatizados de las pruebas en Obsidian.
 
 ## Selección de plantillas y controles
 

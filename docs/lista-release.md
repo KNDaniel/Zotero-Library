@@ -1,6 +1,6 @@
 # Preparar y verificar una versión
 
-La versión publicada es **0.9.14**. El candidato **0.9.15** pagina la descarga desde la primera consulta y aclara el funcionamiento de la caché local. Los releases y el código fuente se mantienen en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). [Ficha en Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
+La versión **0.9.16** incorpora ocho correcciones de interfaz: marcas, guardado al cerrar, grupos, foco, tamaño de listas, teclado, búsqueda sin tildes y paneles estrechos. Los releases y el código fuente se mantienen en [KNDaniel/Zotero-Library](https://github.com/KNDaniel/Zotero-Library). [Ficha en Obsidian Community Plugins](https://community.obsidian.md/plugins/zotero-library).
 
 ## Preparar el candidato
 
@@ -15,7 +15,23 @@ La versión publicada es **0.9.14**. El candidato **0.9.15** pagina la descarga 
 2. Descarga los tres adjuntos sin iniciar sesión y comprueba sus SHA-256 contra el candidato. Revisa el CI y la atestación del tag. El release solo incluye los tres adjuntos instalables.
 3. Verifica en el panel del directorio que se detectó la versión y que terminó su análisis. Si la actualización aún no aparece, usa **Check for new releases** en la ficha. Confirma que la ficha pública muestra la versión actual. [Gestión de la ficha](https://docs.obsidian.md/community-directory/manage-entry).
 
-## Candidato 0.9.15
+## Validación de 0.9.16
+
+Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12.18.0. Pasaron la instalación con lockfile congelado, tipos y 631 pruebas en 39 archivos, dos builds deterministas, los cinco smoke y la preparación/verificación del candidato. La nota dorada coincidió byte por byte. No se cambiaron dependencias.
+
+- En Obsidian 1.15.1, `vault-pruebas` actualizó la copia anterior a 0.9.16, conservó sus ajustes y archivos y abrió una vista sana. Los tres archivos instalados coincidieron por SHA-256 con el candidato.
+- El mismo JavaScript y CSS de este candidato pasaron 15 comprobaciones en esa instancia: marcas repetidas, cierre inmediato, grupos, foco con Espacio, crecimiento de la lista, búsqueda sin tildes, Escape, elección en el Explorador y retirada individual con teclado, diseño estrecho y restauración del estado. Se probaron Minimal claro/oscuro y el tema predeterminado, con viewport de 280 a 1280 px. La versión cambia en el manifiesto; el código ejecutable y los estilos son los ya comprobados.
+- No se registraron errores de JavaScript en la validación nativa. Los smoke y las pruebas automatizadas usan fixtures propios; no se copiaron datos ni cachés reales.
+
+| Adjunto | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `main.js` | 338506 | `bc7036240489183aa391ef3ff0e036114363da4696f21a27caf94e762677a6f9` |
+| `manifest.json` | 327 | `9f086775f41afcf1c58bce3bc8e5dd66af88bc4a72d45a463aa58beeed5d5a8d` |
+| `styles.css` | 22776 | `572d8b30471a08af03f19cf18dac3232cb106b31cd8d879110e0913d31955225` |
+
+El candidato se genera en `dist/zotero-library-0.9.16/`. La publicación usa el [release 0.9.16](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.16). El CI y la atestación se ejecutan sobre el tag exacto; los adjuntos públicos se descargan sin autenticación y se comparan con esta tabla. La disponibilidad en el directorio se comprueba por separado en la ficha pública.
+
+## Validación de 0.9.15
 
 Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12.18.0. Pasaron la instalación con lockfile congelado, 620 pruebas en 39 archivos y los cinco recorridos de humo. Dos builds produjeron el mismo `main.js`. La nota de referencia coincidió byte por byte.
 
@@ -28,7 +44,7 @@ Validación del 11 de diciembre de 2026 en Windows con Node.js 26.13.1 y pnpm 12
 | `manifest.json` | 327 | `4318e6811351ed509109258743120ba4d2386e8fc2896e766200390c5e9c9daf` |
 | `styles.css` | 21936 | `c1099df7b9ccc9e65149cb3e0fc0f440d7b3b2848cdb50a409c107309174c450` |
 
-El candidato local está en `dist/zotero-library-0.9.15/`. El CI del tag, los adjuntos públicos y el análisis del directorio se comprueban al publicar.
+El [release público 0.9.15](https://github.com/KNDaniel/Zotero-Library/releases/tag/0.9.15) contiene los tres adjuntos con los tamaños y SHA-256 de la tabla. La copia instalable local se genera en `dist/zotero-library-0.9.15/` con los comandos de la guía de desarrollo. La versión está disponible en Obsidian Community Plugins; su [ficha pública](https://community.obsidian.md/plugins/zotero-library#scorecard) recoge el análisis del directorio. Para cada actualización se vuelven a comprobar el CI del tag, los adjuntos y el análisis.
 
 ## Validación de 0.9.14
 

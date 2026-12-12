@@ -1,6 +1,6 @@
 # Guía de usuario
 
-Esta guía describe Zotero Library 0.9.15 para Obsidian de escritorio 1.15.0 o posterior. El plugin consulta la biblioteca mediante la API local de Zotero.
+Esta guía describe Zotero Library 0.9.16 para Obsidian de escritorio 1.15.0 o posterior. El plugin consulta la biblioteca mediante la API local de Zotero.
 
 A partir de 0.9.14, el complemento usa español si ese es el idioma de Obsidian e inglés en los demás idiomas. Tras cambiarlo en **Ajustes → General**, recarga el complemento. La interfaz, los diagnósticos y las plantillas incluidas siguen el idioma elegido. La búsqueda avanzada admite los nombres de los campos en ambos idiomas.
 
@@ -60,6 +60,8 @@ Pulsa **Datos** en una tarjeta o ejecuta **Explorar los datos de un ítem (varia
 
 Haz clic en el nombre para copiar una expresión como `{{ title }}`. Haz clic en el valor para copiar solo su contenido. Si abres el Explorador desde una anotación, muestra el contexto del ítem al que pertenece.
 
+En el selector de ítems puedes filtrar por texto, recorrer las opciones con las flechas o Inicio/Fin y elegir con Enter. Escape cierra el selector y devuelve el foco al botón que lo abrió.
+
 ![Explorador de datos con el selector de ítem, el buscador y el árbol de variables de plantilla](../screenshots/plugin-explorador-datos.png)
 
 ## Salidas
@@ -102,7 +104,7 @@ Para informar un problema, adjunta la versión de Obsidian/Zotero, la acción re
 
 «Todos» selecciona los ítems que pasan la búsqueda y conserva la selección previa. Los adjuntos sin contenedor se seleccionan manualmente o desde su propio grupo. «Ninguno» quita también los seleccionados fuera de la búsqueda.
 
-El desplegable «Seleccionados» permite buscar entre los ítems elegidos. El buscador queda siempre visible arriba y «Limpiar» abajo; el desplazamiento afecta solo a la lista. Haz doble clic en una fila para retirarla; no hay botón individual «Quitar». La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición. Al sincronizar, el menú abierto actualiza títulos, bajas y contador; conserva su búsqueda, foco y desplazamiento cuando la altura restante lo permite.
+El desplegable «Seleccionados» permite buscar entre los ítems elegidos sin distinguir mayúsculas ni tildes. El buscador queda siempre visible arriba y «Limpiar» abajo; el desplazamiento afecta solo a la lista. Haz doble clic en una fila o pulsa su botón «Quitar» para retirarla. El botón también funciona con teclado y conserva el foco en la siguiente fila o en el buscador. Escape cierra el menú y devuelve el foco al disparador. La fila se resalta suavemente al pasar el puntero. El menú usa la plantilla de fila elegida y limita su ancho al panel; los nombres largos terminan en puntos suspensivos. La lista principal conserva su posición. Al sincronizar, el menú abierto actualiza títulos, bajas y contador; conserva su búsqueda, foco y desplazamiento cuando la altura restante lo permite.
 
 El selector de visualización de Resultados cambia la plantilla de las tarjetas. Ítems y Anotaciones recuerdan su elección por separado; «por defecto» usa la plantilla incluida del plugin. Esta elección es independiente de la plantilla de salida para copiar, insertar o crear notas.
 

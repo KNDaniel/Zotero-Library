@@ -4,6 +4,8 @@ Explora tu biblioteca de Zotero, filtra ítems y anotaciones y crea notas de lec
 
 ## Funciones
 
+La versión 0.9.16 mejora la coherencia de selección y marcas, el guardado al cerrar, la navegación con teclado y los paneles estrechos. [Consulta las ocho correcciones](CHANGELOG.md#cambios-de-0916).
+
 - Tres paneles coordinados: ítems, etiquetas de anotaciones y resultados.
 - Búsqueda simple y filtros por colecciones, campos y etiquetas.
 - Plantillas compatibles con Zotero Integration para tarjetas y salidas.

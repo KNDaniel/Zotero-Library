@@ -11,7 +11,7 @@ pnpm run build
 pnpm run smoke
 ```
 
-`check` ejecuta TypeScript y Vitest. `build` genera `main.js`; no lo edites a mano. El lockfile fija las dependencias y `pnpm-workspace.yaml` autoriza la compilación de esbuild.
+`check` ejecuta TypeScript y Vitest. `vitest.config.mjs` conserva las exclusiones predeterminadas y excluye `.pnpm-store/` para no descubrir pruebas de otros proyectos a través de sus enlaces locales. `build` genera `main.js`; no lo edites a mano. El lockfile fija las dependencias y `pnpm-workspace.yaml` autoriza la compilación de esbuild.
 
 CI usa `pnpm/setup` fijado por SHA para descargar el ejecutable nativo de pnpm sin npm. Lee la versión del gestor de `package.json` y la de Node de `.nvmrc`; la instalación de dependencias se realiza después con el comando explícito de lockfile congelado.
 

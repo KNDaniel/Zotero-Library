@@ -41,3 +41,32 @@ it("limita el ancho flotante al contenido del explorador", () => {
   const { floating } = open(4);
   expect(parseFloat(floating.style.maxWidth)).toBeLessThanOrEqual(280);
 });
+
+it("permite recorrer con flechas y elegir con Enter sin perder el foco del modal", () => {
+  const { ex, floating } = open(4);
+  const input = floating.querySelector<HTMLInputElement>("input")!;
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(ex.el.querySelector(".zl-ex-head")?.textContent).toBe("K1");
+  expect(floating.classList.contains("is-hidden")).toBe(true);
+  expect(document.activeElement).toBe(ex.el.querySelector(".zl-ex-pick"));
+});
+
+it("elige el único resultado filtrado con Enter aunque esté lejos en la biblioteca", () => {
+  const { ex, floating } = open();
+  const input = floating.querySelector<HTMLInputElement>("input")!;
+  input.value = "0999"; input.dispatchEvent(new Event("input"));
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(ex.el.querySelector(".zl-ex-head")?.textContent).toBe("K999");
+});
+
+it("mantiene visible la opción activa al recorrer con teclado más de una ventana virtual", () => {
+  const { ex, floating } = open();
+  const input = floating.querySelector<HTMLInputElement>("input")!;
+  for (let i = 0; i < 40; i++) input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  const active = document.getElementById(input.getAttribute("aria-activedescendant") ?? "");
+  expect(active?.textContent).toBe("Ítem 0039");
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(ex.el.querySelector(".zl-ex-head")?.textContent).toBe("K39");
+});

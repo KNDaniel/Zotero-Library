@@ -145,6 +145,8 @@ export class ZoteroLibraryView extends ItemView {
       this.syncing = false;
       window.clearTimeout(this.resultsTimer);
       this.index = null;
+      this.items?.destroy();
+      this.tags?.destroy();
       this.items = null;
       this.tags = null;
       this.results?.invalidateRendering();
@@ -190,6 +192,8 @@ export class ZoteroLibraryView extends ItemView {
 
   async onClose(): Promise<void> {
     this.closed = true;
+    this.items?.destroy();
+    this.tags?.destroy();
     this.results?.invalidateRendering();
     this.sourceEpoch++;
     this.resultsRevision++;
@@ -198,6 +202,11 @@ export class ZoteroLibraryView extends ItemView {
     Floating.sweep(this.contentEl);
     window.clearTimeout(this.resultsTimer);
     window.clearTimeout(this.saveTimer);
+    if (this.saveTimer !== undefined) {
+      this.saveTimer = undefined;
+      this.host.settings.viewState = persistableState(this.state);
+      await this.host.saveSettings();
+    }
   }
 
   private setStatus(text: string, tooltip = ""): void {
@@ -464,6 +473,7 @@ export class ZoteroLibraryView extends ItemView {
   private scheduleSave(): void {
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
+      this.saveTimer = undefined;
       this.host.settings.viewState = persistableState(this.state);
       void this.host.saveSettings();
     }, 600);

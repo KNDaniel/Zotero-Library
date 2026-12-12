@@ -171,6 +171,7 @@ export class ItemsPanel {
     // --- Lista ---
     this.list = new VirtualList<ListRow>(this.el, {
       rowHeight: 30,
+      key: r => r.type === "header" ? `header:${r.id}` : `item:${r.section}:${r.item.key}`,
       renderRow: (row, r) => (r.type === "header" ? this.renderHeaderRow(row, r) : this.renderItemRow(row, r.item, r.section, !!r.hidden, !!r.last)),
     });
   }
@@ -178,15 +179,25 @@ export class ItemsPanel {
   private drawSelected(): void {
     const scroll = this.selectedBody.scrollTop;
     this.selectedBody.empty();
-    const query = this.selectedSearch.value.toLocaleLowerCase();
+    const query = norm(this.selectedSearch.value);
     const d = this.lastDerived;
     const items = d ? [...d.available, ...d.selectedHidden].filter((i) => this.selected.has(i.key)) : [];
     for (const item of items) {
       const label = this.host.rowLabel(item);
-      if (!label.toLocaleLowerCase().includes(query)) continue;
+      if (!norm(label).includes(query)) continue;
       const row = this.selectedBody.createDiv({ cls: "zl-row-inline zl-selected-item-row", attr: { title: t("Doble clic para quitar este ítem de la selección", "Double-click to deselect this item") } });
       row.createSpan({ cls: "zl-selected-item-label", text: label, attr: { title: label } });
-      row.addEventListener("dblclick", () => this.host.patch({ selectedItems: this.host.state().selectedItems.filter((k) => k !== item.key) }));
+      const remove = () => this.host.patch({ selectedItems: this.host.state().selectedItems.filter(k => k !== item.key) });
+      const button = actionButton(row, "✕", () => {
+        const buttons = [...this.selectedBody.querySelectorAll<HTMLButtonElement>(".zl-selected-remove")];
+        const position = buttons.indexOf(button as HTMLButtonElement);
+        remove();
+        const remaining = this.selectedBody.querySelectorAll<HTMLButtonElement>(".zl-selected-remove");
+        (remaining[Math.min(position, remaining.length - 1)] ?? this.selectedSearch).focus({ preventScroll: true });
+      }, t(`Quitar ${label} de la selección`, `Deselect ${label}`));
+      button.addClass("zl-selected-remove");
+      button.setAttribute("aria-label", t(`Quitar ${label} de la selección`, `Deselect ${label}`));
+      row.addEventListener("dblclick", event => { if (!(event.target as HTMLElement).closest("button")) remove(); });
     }
     if (!this.selectedBody.childElementCount) this.selectedBody.createDiv({ cls: "zl-empty", text: t("No hay ítems seleccionados que coincidan", "No selected items match") });
     this.selectedBody.scrollTop = scroll;
@@ -196,6 +207,12 @@ export class ItemsPanel {
   redrawRows(): void {
     this.list.refresh();
     if (this.selectedFloat.isOpen) this.drawSelected();
+  }
+
+  destroy(): void {
+    this.list.destroy();
+    this.fieldFloat?.destroy();
+    Floating.sweep(this.el);
   }
 
   /** Redibuja la ventana visible al mostrar el panel después de estar oculto. */
@@ -240,8 +257,13 @@ export class ItemsPanel {
 
     // Si cambia el conjunto disponible, su orden o su agrupación, la lista vuelve arriba; si solo cambia la selección, no.
     const key = `${d.available.map((i) => i.key).join(",")}|${s.listSort.key}${s.listSort.dir}|${s.listGroup}`;
-    this.list.setItems(buildListRows(d, this.collapsed, s.listGroup).filter((r) => r.type === "header" ? r.kind !== "selected" : r.section !== SELECTED_SECTION), key !== this.lastAvailableKey);
+    this.updateList(d, key !== this.lastAvailableKey);
     this.lastAvailableKey = key;
+  }
+
+  private updateList(d: Derived, resetScroll: boolean): void {
+    const rows = buildListRows(d, this.collapsed, this.host.state().listGroup);
+    this.list.setItems(rows.filter(r => r.type === "header" ? r.kind !== "selected" : r.section !== SELECTED_SECTION), resetScroll);
   }
 
   /** Los formatos de fila se eligen únicamente aquí y son siempre los incluidos. */
@@ -283,7 +305,7 @@ export class ItemsPanel {
     row.addEventListener("click", () => {
       if (this.collapsed.has(r.id)) this.collapsed.delete(r.id);
       else this.collapsed.add(r.id);
-      if (this.lastDerived) this.list.setItems(buildListRows(this.lastDerived, this.collapsed, this.host.state().listGroup), false);
+      if (this.lastDerived) this.updateList(this.lastDerived, false);
     });
   }
 
@@ -463,6 +485,7 @@ export class ItemsPanel {
     v2.value = c.value2 ?? "";
     const showValues = () => {
       const needs = operatorById(op.value).needs;
+      row.dataset.values = String(needs);
       v1.toggleClass("is-hidden", needs === 0);
       v2.toggleClass("is-hidden", needs !== 2);
     };

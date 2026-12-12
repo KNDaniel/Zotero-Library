@@ -20,6 +20,7 @@ export interface FloatingOptions {
 
 export class Floating {
   private static readonly all = new Set<Floating>();
+  private static nextId = 0;
 
   /**
    * Retira los desplegables cuyo disparador ya no está en el documento (o está dentro de `root`).
@@ -47,6 +48,15 @@ export class Floating {
     if (t === this.doc || (t instanceof Node && t.contains(this.trigger))) this.place();
   };
   private readonly onResize = (): void => this.close();
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    const target = event.target as Node | null;
+    if (!target || (!this.el.contains(target) && !this.trigger.contains(target))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.close();
+    this.trigger.focus({ preventScroll: true });
+  };
 
   constructor(
     private readonly trigger: HTMLElement,
@@ -56,6 +66,9 @@ export class Floating {
     this.doc = trigger.ownerDocument;
     this.win = this.doc.defaultView ?? window;
     this.el = (opts.container ?? this.doc.body).createDiv({ cls: `zl-float is-hidden ${opts.cls ?? ""}`.trim() });
+    this.el.id = `zl-float-${++Floating.nextId}`;
+    this.trigger.setAttribute("aria-controls", this.el.id);
+    this.trigger.setAttribute("aria-expanded", "false");
     this.el.appendChild(content);
     Floating.all.add(this);
   }
@@ -72,20 +85,24 @@ export class Floating {
   open(): void {
     if (this.opened) return;
     this.opened = true;
+    this.trigger.setAttribute("aria-expanded", "true");
     this.el.classList.remove("is-hidden");
     this.place();
     // Fase de captura: se entera aunque el panel detenga la propagación del clic.
     this.doc.addEventListener("mousedown", this.onDown, true);
     this.doc.addEventListener("scroll", this.onScroll, true);
+    this.doc.addEventListener("keydown", this.onKey, true);
     this.win.addEventListener("resize", this.onResize);
   }
 
   close(): void {
     if (!this.opened) return;
     this.opened = false;
+    this.trigger.setAttribute("aria-expanded", "false");
     this.el.classList.add("is-hidden");
     this.doc.removeEventListener("mousedown", this.onDown, true);
     this.doc.removeEventListener("scroll", this.onScroll, true);
+    this.doc.removeEventListener("keydown", this.onKey, true);
     this.win.removeEventListener("resize", this.onResize);
     this.opts.onClose?.();
   }
