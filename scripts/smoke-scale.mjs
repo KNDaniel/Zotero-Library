@@ -20,9 +20,10 @@ for (let k = 0; k < 10500; k++) { const key = `AN${String(k).padStart(6, "0")}`;
 const requestUrl = async ({ url }) => {
   const u = new URL(url); const path = u.pathname.replace("/api/users/0", "");
   const h = { "last-modified-version": "9757", "zotero-api-version": "3" };
-  if (path === "/collections") return { status: 200, headers: { ...h, "total-results": String(cols.length) }, text: "", json: cols };
+  const list = path === "/collections" ? cols : entities;
   const limit = Number(u.searchParams.get("limit") ?? Infinity);
-  return { status: 200, headers: { ...h, "total-results": String(entities.length) }, text: "", json: entities.slice(0, limit) };
+  const start = Number(u.searchParams.get("start") ?? 0);
+  return { status: 200, headers: { ...h, "total-results": String(list.length) }, text: "", json: list.slice(start, start + limit) };
 };
 const rendered = { n: 0 };
 const obsidian = makeObsidian({ requestUrl, MarkdownRenderer: { render: async (_a, md, el) => { rendered.n++; el.textContent = md; } } });

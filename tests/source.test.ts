@@ -11,13 +11,13 @@ function resp(json: unknown, headers: Record<string, string> = {}, status = 200)
 }
 
 /** Servidor falso: pagina /items y /collections respetando limit/start. */
-function fakeServer(items: ZoteroApiObject[], collections: ZoteroApiObject[], opts: { totalHeader?: boolean } = {}) {
+function fakeServer(items: ZoteroApiObject[], collections: ZoteroApiObject[], opts: { totalHeader?: boolean; cap?: number } = {}) {
   const calls: string[] = [];
   const http: HttpClient = async ({ url }) => {
     calls.push(url);
     const u = new URL(url);
     const list = u.pathname.endsWith("/collections") ? collections : items;
-    const limit = Number(u.searchParams.get("limit") ?? 25);
+    const limit = Math.min(Number(u.searchParams.get("limit") ?? 25), opts.cap ?? Infinity);
     const start = Number(u.searchParams.get("start") ?? 0);
     const headers: Record<string, string> = { "last-modified-version": "42" };
     if (opts.totalHeader !== false) headers["total-results"] = String(list.length);
@@ -155,53 +155,50 @@ describe("LibraryIndex", () => {
   });
 });
 
-describe("carga sin paginar y paginación adaptativa", () => {
+describe("carga paginada y límites del servidor", () => {
   const mkSrc = (http: HttpClient) =>
     new LocalApiSource({ libraryPath: "users/0", http });
 
-  /** Servidor que entrega todo si no se pide límite y respeta un tope si se pide. */
-  function server(items: ZoteroApiObject[], opts: { unpaged: boolean; cap?: number }) {
-    const calls: string[] = [];
-    const http: HttpClient = async ({ url }) => {
-      calls.push(url);
-      const u = new URL(url);
-      if (u.pathname.endsWith("/collections")) return resp([], { "total-results": "0" });
-      const hasLimit = u.searchParams.has("limit");
-      const limit = hasLimit ? Math.min(Number(u.searchParams.get("limit")), opts.cap ?? Infinity) : opts.unpaged ? Infinity : 25;
-      const start = Number(u.searchParams.get("start") ?? 0);
-      return resp(items.slice(start, start + limit), { "total-results": String(items.length), "last-modified-version": "5" });
+  it("completa la primera carga aunque las consultas sin paginar excedan el plazo", async () => {
+    const items = mk(250);
+    const collections = Array.from({ length: 101 }, (_, i) =>
+      collection("COLL" + String(i).padStart(4, "0"), "Colección " + i));
+    const { http } = fakeServer(items, collections);
+    const boundedHttp: HttpClient = async (request) => {
+      const params = new URL(request.url).searchParams;
+      if (!params.has("limit") || !params.has("start")) throw new Error("timeout");
+      return http(request);
     };
-    return { http, calls };
-  }
 
-  it("si el servidor entrega todo sin límite, basta una petición para los ítems", async () => {
-    const { http, calls } = server(mk(500), { unpaged: true });
-    const raw = await mkSrc(http).fetchLibrary();
-    expect(raw.entities).toHaveLength(500);
-    expect(raw.fetchMode).toBe("unpaged");
-    expect(calls.filter((c) => c.includes("/items")).length).toBeLessThanOrEqual(3); // ítems + (vías de anotaciones)
-    expect(calls.some((c) => c.includes("limit="))).toBe(false);
+    const raw = await mkSrc(boundedHttp).fetchLibrary();
+
+    expect(raw.entities.map((e) => e.key)).toEqual(items.map((e) => e.key));
+    expect(raw.collections.map((c) => c.key)).toEqual(collections.map((c) => c.key));
+    expect(raw.fetchMode).toBe("paged");
+    expect(raw.truncated).toBe(false);
   });
 
-  it("si pagina por defecto, cae a paginar y no se queda con la primera página", async () => {
-    const { http } = server(mk(250), { unpaged: false });
-    const raw = await mkSrc(http).fetchLibrary();
-    expect(raw.entities).toHaveLength(250);
-    expect(raw.fetchMode).toBe("paged");
+  it("si todos los ítems caben en una página, no pide páginas adicionales", async () => {
+    const items = mk(25);
+    const { http, calls } = fakeServer(items, []);
+    const page = await mkSrc(http).getPaged("/items");
+
+    expect(page.data).toEqual(items);
+    expect(calls).toEqual(["http://localhost:23119/api/users/0/items?limit=100&start=0"]);
   });
 
   it("si el servidor recorta las páginas por debajo del límite, avanza con su tamaño real", async () => {
     const items = mk(130);
-    const { http } = server(items, { unpaged: false, cap: 50 });
+    const { http } = fakeServer(items, [], { cap: 50 });
     const raw = await mkSrc(http).fetchLibrary();
     expect(raw.entities.map((e) => e.key)).toEqual(items.map((e) => e.key));
     expect(raw.truncated).toBe(false);
   });
 
   it("cuenta las peticiones realizadas", async () => {
-    const { http } = server(mk(10), { unpaged: true });
+    const { http, calls } = fakeServer(mk(10), []);
     const raw = await mkSrc(http).fetchLibrary();
-    expect(raw.requests).toBeGreaterThan(0);
+    expect(raw.requests).toBe(calls.length);
   });
 });
 

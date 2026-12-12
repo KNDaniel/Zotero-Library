@@ -32,9 +32,16 @@ const requestUrl = async ({ url }) => {
   let list = server.list;
   if (u.searchParams.has("since") && server.supportsSince) list = list.filter((e) => server.mods.get(e.key) > Number(u.searchParams.get("since")));
   const limit = Number(u.searchParams.get("limit") ?? Infinity);
-  return json(list.slice(0, limit), { ...h, "total-results": String(list.length) });
+  const start = Number(u.searchParams.get("start") ?? 0);
+  return json(list.slice(start, start + limit), { ...h, "total-results": String(list.length) });
 };
-const fullDownloads = () => calls.filter((c) => /\/items\?$|\/items$/.test(c)).length; // /items sin parámetros
+const fullDownloads = () => calls.filter((url) => {
+  const { pathname, searchParams } = new URL(url);
+  return pathname.endsWith("/items")
+    && searchParams.get("start") === "0"
+    && Number(searchParams.get("limit")) > 0
+    && !["since", "itemType", "format"].some((param) => searchParams.has(param));
+}).length;
 
 const rendered = [];
 const obsidian = makeObsidian({ requestUrl, MarkdownRenderer: { render: async (_a, md, el) => { rendered.push(md); el.textContent = md; } } });
@@ -84,7 +91,7 @@ async function session(label, tweak = (p) => {}) {
 // 1) Primera apertura: no hay copia, se carga todo y se guarda
 let s = await session("primera");
 await sleep(400);
-check("1ª apertura: carga completa desde Zotero", /^Zotero \d+\.\d s$/.test(s.origin()) && s.status() === "Sincronizado" && fullDownloads() >= 1, `${s.origin()} | ${s.status()}`);
+check("1ª apertura: carga completa por páginas desde Zotero", /^Zotero \d+\.\d s$/.test(s.origin()) && s.status() === "Sincronizado" && fullDownloads() >= 1, `${s.origin()} | ${s.status()}`);
 check("1ª apertura: se guarda la copia comprimida", disk.size === 1 && [...disk.keys()][0].endsWith("library-cache.json.gz"), `${[...disk.values()][0]?.byteLength} bytes`);
 check("1ª apertura: recuento", s.stats() === "2 ítems · 71 anotaciones", s.stats());
 
